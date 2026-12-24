@@ -1,0 +1,146 @@
+package de.pnientiedt.owncircle
+
+import de.pnientiedt.owncircle.account.Auth
+import de.pnientiedt.owncircle.account.SignInRequired
+import de.pnientiedt.owncircle.api.Backend
+import de.pnientiedt.owncircle.api.Circle
+import de.pnientiedt.owncircle.api.CircleRef
+import de.pnientiedt.owncircle.api.DeleteReply
+import de.pnientiedt.owncircle.api.Invitation
+import de.pnientiedt.owncircle.api.KeyInfo
+import de.pnientiedt.owncircle.api.Me
+import de.pnientiedt.owncircle.api.Member
+import de.pnientiedt.owncircle.api.NewKey
+import de.pnientiedt.owncircle.api.PlaceInput
+import de.pnientiedt.owncircle.tracking.Place
+import kotlinx.coroutines.CompletableDeferred
+
+class FakeAuth(override var signedIn: Boolean = true) : Auth {
+    var expired = false
+
+    override suspend fun idToken(): String = if (expired || !signedIn) throw SignInRequired() else "token"
+
+    override fun signOut() {
+        signedIn = false
+    }
+}
+
+/** A backend in memory: one person "me" and the circles it knows. Every change is noted in [calls]. */
+class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
+    val calls = mutableListOf<String>()
+    val circles = mutableListOf<Circle>()
+    val invitations = mutableListOf<Invitation>()
+    val devices = mutableListOf<KeyInfo>()
+    var deleteRounds = 1
+
+    /** Thrown by the next call. */
+    var failure: Exception? = null
+
+    /** While set, calls wait for it. */
+    var gate: CompletableDeferred<Unit>? = null
+
+    private suspend fun call(text: String? = null) {
+        gate?.await()
+        failure?.let { failure = null; throw it }
+        auth.idToken()
+        text?.let { calls += it }
+    }
+
+    fun circle(id: String = "c1", owner: String = "me", places: List<Place> = emptyList()) =
+        Circle(id, "Family", owner, listOf(Member("me", "Alex")), places = places).also { circles += it }
+
+    private fun change(id: String, change: (Circle) -> Circle) {
+        circles.replaceAll { if (it.id == id) change(it) else it }
+    }
+
+    override suspend fun me(): Me {
+        call()
+        return Me("me", "Alex", "alex@example.org", circles.map { CircleRef(it.id, it.name, it.ownerId == "me") }, invitations.toList())
+    }
+
+    override suspend fun createCircle(name: String): CircleRef {
+        call("createCircle $name")
+        circles += Circle("new", name, "me", listOf(Member("me", "Alex")))
+        return CircleRef("new", name, true)
+    }
+
+    override suspend fun circle(id: String): Circle {
+        call()
+        return circles.single { it.id == id }
+    }
+
+    override suspend fun invite(circleId: String, email: String) {
+        call("invite $email")
+        change(circleId) { it.copy(invitations = it.invitations + email) }
+    }
+
+    override suspend fun revokeInvitation(circleId: String, email: String) {
+        call("revokeInvitation $email")
+        change(circleId) { it.copy(invitations = it.invitations - email) }
+    }
+
+    override suspend fun acceptInvitation(circleId: String) {
+        call("accept $circleId")
+        invitations.removeAll { it.circleId == circleId }
+        circle(circleId, owner = "other")
+    }
+
+    override suspend fun declineInvitation(circleId: String) {
+        call("decline $circleId")
+        invitations.removeAll { it.circleId == circleId }
+    }
+
+    override suspend fun leave(circleId: String) {
+        call("leave $circleId")
+        circles.removeAll { it.id == circleId }
+    }
+
+    /** Like the backend: a circle has at most one home. */
+    override suspend fun putPlace(circleId: String, placeId: String, place: PlaceInput): Place {
+        call("putPlace ${place.name}")
+        val stored = Place(placeId, circleId, place.name, place.lat, place.lon, place.radius, place.home, place.wifis)
+        change(circleId) { circle ->
+            val others = circle.places.filter { it.id != placeId }.map { if (place.home) it.copy(home = false) else it }
+            circle.copy(places = others + stored)
+        }
+        return stored
+    }
+
+    override suspend fun deletePlace(circleId: String, placeId: String) {
+        call("deletePlace $placeId")
+        change(circleId) { circle -> circle.copy(places = circle.places.filter { it.id != placeId }) }
+    }
+
+    override suspend fun createAdapterKey(circleId: String, label: String): NewKey {
+        call("createAdapterKey $label")
+        change(circleId) { it.copy(adapterKeys = it.adapterKeys + KeyInfo("a1", label, 0)) }
+        return NewKey("a1", "oca_secret")
+    }
+
+    override suspend fun revokeAdapterKey(circleId: String, keyId: String) {
+        call("revokeAdapterKey $keyId")
+        change(circleId) { circle -> circle.copy(adapterKeys = circle.adapterKeys.filter { it.keyId != keyId }) }
+    }
+
+    override suspend fun createDevice(label: String): NewKey {
+        call("createDevice")
+        val id = "d${devices.size + 1}"
+        devices += KeyInfo(id, label, 0)
+        return NewKey(id, "ocd_$id")
+    }
+
+    override suspend fun devices(): List<KeyInfo> {
+        call()
+        return devices.toList()
+    }
+
+    override suspend fun revokeDevice(keyId: String) {
+        call("revokeDevice $keyId")
+        devices.removeAll { it.keyId == keyId }
+    }
+
+    override suspend fun deleteMe(): DeleteReply {
+        call("deleteMe")
+        return DeleteReply(done = --deleteRounds <= 0)
+    }
+}

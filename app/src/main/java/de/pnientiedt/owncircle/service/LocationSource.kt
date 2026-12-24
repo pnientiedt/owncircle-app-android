@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
 import android.os.Looper
+import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
@@ -44,12 +45,23 @@ class LocationSource(context: Context, private val config: TrackingConfig, onFix
     }
 
     companion object {
+        private const val MAX_AGE = 10_000L
+        private const val MAX_WAIT = 30_000L
+
         /** One fresh position, or null if none can be had. */
         fun current(context: Context, onResult: (Fix?) -> Unit) {
-            LocationServices.getFusedLocationProviderClient(context)
-                .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-                .addOnSuccessListener { onResult(it?.toFix()) }
-                .addOnFailureListener { onResult(null) }
+            val request = CurrentLocationRequest.Builder()
+                .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+                // Not an old cached position: a place is made where one stands now.
+                .setMaxUpdateAgeMillis(MAX_AGE)
+                .setDurationMillis(MAX_WAIT)
+                .build()
+            runCatching {
+                LocationServices.getFusedLocationProviderClient(context)
+                    .getCurrentLocation(request, null)
+                    .addOnSuccessListener { onResult(it?.toFix()) }
+                    .addOnFailureListener { onResult(null) }
+            }.onFailure { onResult(null) }
         }
     }
 }

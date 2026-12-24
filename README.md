@@ -1,8 +1,35 @@
 # OwnCircle for Android
 
-Android app for OwnCircle, a service for sharing your location within your own private circle.
+Android app for OwnCircle, a service for sharing your location within your own private circle. It recognises when you arrive at or leave a place and keeps your circle up to date, with as little battery and mobile data as it can.
 
-## Build
+The app is one part of a private setup: it talks to an OwnCircle server whose address is built into the APK, and only invited Google accounts can sign in. It is not a public service.
+
+Requires Android 12 or newer and Google Play services.
+
+## Install
+
+1. Download `owncircle.apk` from the latest [release](../../releases/latest) on the phone.
+2. Open it and allow your browser or file manager to install apps when Android asks.
+3. Open OwnCircle and follow the setup: sign in with Google, read and accept the notice, create a circle or accept an invitation, grant the permissions, exclude the app from battery optimisation and switch sharing on.
+
+Newer releases install over the old one and keep your settings.
+
+## Using it
+
+- **Status:** whether sharing is on, the last report the server confirmed, the place you are at, positions still waiting, and anything that is in the way, each with a way to fix it.
+- **Circle:** members, invitations (only the creator can invite; no e-mail is sent) and keys for the ioBroker adapter. A key is shown only once.
+- **Places:** create a place where you stand, with a radius and optionally the connected Wi-Fi, and mark one as home.
+- **Settings:** revoke devices, delete your data, and the diagnostics with the last tracking events.
+
+## Your data
+
+- While sharing is on, the app records your location, also when it is closed. A permanent notification shows this.
+- The members of your circle see your current location. The server keeps the history of your locations without time limit, until you delete your data.
+- Positions that could not be sent yet are kept on the phone (at most 10,000) and are removed once the server has confirmed them.
+- Nothing is included in Android backups or device transfers. The app writes no coordinates, network names, e-mail addresses or keys to the system log. The diagnostics hold times, the GPS mode and the number of places only.
+- "Delete my data" stops sharing and deletes your account and history on the server.
+
+## Build it yourself
 
 Needs JDK 21 and the Android SDK (`platforms;android-36`, `build-tools;36.0.0`). Point to the SDK with `ANDROID_HOME` or a `local.properties` file (`sdk.dir=…`), which is not part of the repository.
 
@@ -10,15 +37,25 @@ Needs JDK 21 and the Android SDK (`platforms;android-36`, `build-tools;36.0.0`).
 ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
+To talk to a server, set its address outside of the repository, for example in `~/.gradle/gradle.properties`:
+
+```properties
+owncircle.serverUrl=https://your.server.example
+```
+
+Without it the app builds and the tests run, but it cannot sign in.
+
+A release is made by pushing a tag like `v1.2.3`. The workflow needs the repository secrets `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` and `OWNCIRCLE_SERVER_URL`.
+
 ## Wi-Fi test while the phone sleeps
 
 The app should notice a known Wi-Fi going away and coming back even in deep sleep (Doze). This test measures how long that takes. It needs a real phone, a USB cable and access to the router.
 
 Prepare:
 
-1. Install the debug build: `./gradlew :app:installDebug`.
+1. Install the app (the release APK, or the debug build with `./gradlew :app:installDebug`).
 2. Open the app, grant all permissions and switch "Share location" on while the phone is connected to the Wi-Fi under test.
-3. Tap "Add connected Wi-Fi as a known place" (debug build only). The last events then show that the phone is at the place and GPS is off.
+3. On the "Places" tab, tap "New place here" and keep the connected Wi-Fi ticked. The events under "Settings", "Diagnostics" then show that the phone is at the place and GPS is off.
 4. For the run with the battery exemption, set the app to "Unrestricted" in the Android battery settings; for the run without it, to "Optimized".
 
 Run:
@@ -35,4 +72,4 @@ adb shell dumpsys deviceidle unforce
 adb shell dumpsys battery reset
 ```
 
-Read the result: the debug screen lists the last 100 events with the time to the second. `WifiLost` marks the moment the loss arrived (GPS changes to `CHECK`), `WifiConnected` the moment the Wi-Fi was back. The difference to your noted times is the delay. The clocks of the phone and of the device you read the time from should agree.
+Read the result: "Settings", "Diagnostics" lists the last 100 events with the time to the second. `WifiLost` marks the moment the loss arrived (GPS changes to `CHECK`), `WifiConnected` the moment the Wi-Fi was back. The difference to your noted times is the delay. The clocks of the phone and of the device you read the time from should agree.

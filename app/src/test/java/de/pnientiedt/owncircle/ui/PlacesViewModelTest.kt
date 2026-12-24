@@ -1,0 +1,120 @@
+package de.pnientiedt.owncircle.ui
+
+import de.pnientiedt.owncircle.FakeBackend
+import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.tracking.Fix
+import de.pnientiedt.owncircle.tracking.PlaceWifi
+import de.pnientiedt.owncircle.tracking.Places
+import de.pnientiedt.owncircle.tracking.WifiId
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class PlacesViewModelTest {
+    private val backend = FakeBackend()
+    private var fix: Fix? = Places.fix(0.0, accuracy = 20f)
+    private var wifi: WifiId? = Places.homeWifi
+    private var changes = 0
+
+    private fun model(vararg places: de.pnientiedt.owncircle.tracking.Place): PlacesViewModel {
+        backend.circle(places = places.toList())
+        return PlacesViewModel(backend, { fix }, { wifi }, { changes++ }).also { runBlocking { it.load() } }
+    }
+
+    private fun stored() = backend.circles.single().places
+
+    @Test
+    fun `a new place takes the fresh position, 100 m and the connected wifi`() = runBlocking {
+        val model = model()
+
+        model.startNewPlace()
+        model.draft = model.draft!!.copy(name = "Home")
+        model.save()
+
+        val place = stored().single()
+        assertEquals("Home", place.name)
+        assertEquals(Places.LAT, place.lat, 1e-9)
+        assertEquals(100.0, place.radius, 0.0)
+        assertEquals(listOf(PlaceWifi("HomeNet", listOf(Places.homeWifi.bssid))), place.wifis)
+        assertNull(model.draft)
+        assertEquals(listOf("Home"), model.places.map { it.name })
+        assertEquals(1, changes)
+    }
+
+    @Test
+    fun `the suggested wifi can be left out`() = runBlocking {
+        val model = model()
+
+        model.startNewPlace()
+        model.draft = model.draft!!.copy(name = "Office", useWifi = false)
+        model.save()
+
+        assertEquals(emptyList<PlaceWifi>(), stored().single().wifis)
+    }
+
+    @Test
+    fun `an inaccurate or missing position gives a hint and can be tried again`() = runBlocking {
+        fix = Places.fix(0.0, accuracy = 51f)
+        val model = model()
+
+        model.startNewPlace()
+        assertNull(model.draft)
+        assertEquals(R.string.hint_position, model.message)
+
+        fix = null
+        model.startNewPlace()
+        assertNull(model.draft)
+
+        fix = Places.fix(0.0, accuracy = 50f)
+        model.startNewPlace()
+        assertNotNull(model.draft)
+        assertNull(model.message)
+    }
+
+    @Test
+    fun `marking a home takes the mark from the previous one`() = runBlocking {
+        val model = model(Places.home("a").copy(home = true), Places.home("b").copy(name = "Cabin"))
+
+        model.makeHome(model.places.single { it.id == "b" })
+
+        assertEquals(listOf("b"), model.places.filter { it.home }.map { it.id })
+        assertEquals(2, model.places.size)
+    }
+
+    @Test
+    fun `editing keeps position and networks and adds the connected access point`() = runBlocking {
+        wifi = Places.foreignBssid
+        val model = model(Places.home())
+
+        model.edit(model.places.single())
+        model.draft = model.draft!!.copy(name = "Flat", radius = 200.0)
+        model.save()
+
+        val place = stored().single()
+        assertEquals("home" to "Flat", place.id to place.name)
+        assertEquals(200.0, place.radius, 0.0)
+        assertEquals(listOf(Places.homeWifi.bssid, Places.foreignBssid.bssid), place.wifis.single().bssids)
+    }
+
+    @Test
+    fun `deleting asks first`() = runBlocking {
+        val model = model(Places.home())
+
+        model.askDelete(model.places.single())
+        assertTrue(backend.calls.isEmpty())
+        model.cancel()
+        assertNull(model.confirmation)
+
+        model.askDelete(model.places.single())
+        model.confirm()
+
+        assertEquals(listOf("deletePlace home"), backend.calls)
+        assertEquals(emptyList<Any>(), model.places)
+    }
+}

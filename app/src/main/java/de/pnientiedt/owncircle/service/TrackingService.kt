@@ -6,14 +6,19 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.location.LocationManager
 import android.os.IBinder
 import android.os.PowerManager
-import de.pnientiedt.owncircle.BuildConfig
+import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.status.deviceState
+import de.pnientiedt.owncircle.status.problems
 import de.pnientiedt.owncircle.tracking.Effect
 import de.pnientiedt.owncircle.tracking.Event
 import de.pnientiedt.owncircle.tracking.Place
@@ -52,12 +57,17 @@ open class TrackingService : Service() {
     /** An event and the start of the service that brought it, 0 for the own sources. */
     private data class Command(val event: Event, val startId: Int)
 
+    /** Location switched off or on while sharing: the notification has to say so. */
+    private val locationMode = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = updateNotification()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         store = StateStore(this)
-        runtime = TrackingRuntime(store, TrackingEngine(config), CountingReportSink(this), ::execute)
+        runtime = TrackingRuntime(store, TrackingEngine(config), AppGraph.get(this).queue, ::execute)
         wifi = WifiMonitor(this) { id ->
             val now = System.currentTimeMillis()
             send(if (id == null) Event.WifiLost(now) else Event.WifiConnected(id, now))
@@ -75,6 +85,7 @@ open class TrackingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!goForeground()) {
+            if (store.load().sharing) reportStopped()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -103,6 +114,7 @@ open class TrackingService : Service() {
     private fun event(intent: Intent, now: Long): Event? = when (intent.action) {
         ACTION_START -> Event.SharingOn(now)
         ACTION_STOP -> Event.SharingOff(now)
+        ACTION_REFRESH -> null
         ACTION_PLACES -> intent.getStringExtra(EXTRA_PLACES)
             ?.let { Event.PlacesChanged(Json.decodeFromString<List<Place>>(it), now) }
         EventReceiver.ACTION_TIMER -> Event.TimerFired(now)
@@ -112,6 +124,7 @@ open class TrackingService : Service() {
     }
 
     override fun onDestroy() {
+        if (watching) unregisterReceiver(locationMode)
         wifi.stop()
         location.stop()
         scope.cancel()
@@ -124,12 +137,16 @@ open class TrackingService : Service() {
 
     private fun watch() {
         watching = true
+        registerReceiver(locationMode, IntentFilter(LocationManager.MODE_CHANGED_ACTION), RECEIVER_NOT_EXPORTED)
         motion.start()
         wifi.start()
+        // What could not be sent before goes out now.
+        AppGraph.get(this).send()
     }
 
     private fun unwatch() {
         watching = false
+        unregisterReceiver(locationMode)
         wifi.stop()
         location.stop()
         motion.stop()
@@ -140,8 +157,10 @@ open class TrackingService : Service() {
         val event = command.event
         runtime.dispatch(event)
         val state = store.load()
-        if (BuildConfig.DEBUG) EventLog(this).add(event.at, describe(event, state.gps.name, state.placeIds.size))
+        // Also in release builds: the diagnostics need the times. No network names, no positions.
+        EventLog(this).add(event.at, describe(event, state.gps.name, state.placeIds.size))
         if (state.sharing) {
+            updateNotification()
             if (!watching) watch()
         } else {
             if (watching) unwatch()
@@ -164,8 +183,10 @@ open class TrackingService : Service() {
             is Effect.SetGps -> location.set(effect.mode)
             is Effect.SetTimer -> setTimer(effect.at)
             is Effect.WatchArea -> geofence.watch(effect.lat, effect.lon, effect.radius)
-            // Sent to the backend once the app can talk to it; the engine already keeps it.
-            is Effect.LearnBssid -> Unit
+            is Effect.LearnBssid -> AppGraph.get(this).run {
+                deviceStore.addBssid(effect.place.circleId, effect.place.id, effect.wifi)
+                send()
+            }
             is Effect.Report -> Unit
         }
     }
@@ -184,46 +205,84 @@ open class TrackingService : Service() {
 
     /** Fails if the location permission was taken away. */
     private fun goForeground(): Boolean = runCatching {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.channel_tracking), NotificationManager.IMPORTANCE_LOW),
-        )
+        createChannel()
+        startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        getSystemService(NotificationManager::class.java).cancel(STOPPED_ID)
+    }.isSuccess
+
+    private fun createChannel() = getSystemService(NotificationManager::class.java).createNotificationChannel(
+        NotificationChannel(CHANNEL, getString(R.string.channel_tracking), NotificationManager.IMPORTANCE_LOW),
+    )
+
+    /** Says that sharing is on and, if something is in its way, what. */
+    private fun notification(): Notification {
+        val problems = problems(deviceState(this), AppGraph.get(this).deviceStore.blocked)
+            .joinToString { getString(it.text) }
+        val builder = builder().setContentTitle(getString(R.string.notification_sharing)).setOngoing(true)
+        if (problems.isNotEmpty()) {
+            builder.setContentText(problems).setStyle(Notification.BigTextStyle().bigText(problems))
+        }
+        return builder.build()
+    }
+
+    private fun builder(): Notification.Builder {
         val open = PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = Notification.Builder(this, CHANNEL)
+        return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.notification_sharing))
             .setContentIntent(open)
-            .setOngoing(true)
-            .build()
-        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-    }.isSuccess
+            .setOnlyAlertOnce(true)
+    }
+
+    private fun updateNotification() =
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+
+    /** Without the location permission there is no service, so an ordinary notification has to tell. */
+    internal fun reportStopped() {
+        createChannel()
+        val notification = builder().setContentTitle(getString(R.string.notification_stopped)).build()
+        getSystemService(NotificationManager::class.java).notify(STOPPED_ID, notification)
+    }
 
     companion object {
         private const val ACTION_START = "de.pnientiedt.owncircle.START"
         private const val ACTION_STOP = "de.pnientiedt.owncircle.STOP"
+        private const val ACTION_REFRESH = "de.pnientiedt.owncircle.REFRESH"
         private const val ACTION_PLACES = "de.pnientiedt.owncircle.PLACES"
         private const val EXTRA_PLACES = "places"
         private const val EXTRA_VEHICLE = "vehicle"
         private const val CHANNEL = "tracking"
         private const val NOTIFICATION_ID = 1
+        private const val STOPPED_ID = 2
         private const val WAKE_MILLIS = 5_000L
         private const val TIMER_SLACK = 50L
 
         /** Switches sharing on, or brings the service back if it is already on. */
-        fun start(context: Context) = launch(context, intent(context, ACTION_START))
+        fun start(context: Context) {
+            launch(context, intent(context, ACTION_START))
+        }
 
         fun stop(context: Context) {
-            if (mayRun(context)) return launch(context, intent(context, ACTION_STOP))
+            if (mayRun(context)) {
+                launch(context, intent(context, ACTION_STOP))
+                return
+            }
             // Without the permission there is no service to ask.
             val store = StateStore(context)
             store.save(store.load().copy(sharing = false))
         }
 
-        fun setPlaces(context: Context, places: List<Place>) =
+        /** Lets the running service look at the situation again, for its notification. */
+        fun refresh(context: Context) {
+            if (StateStore(context).load().sharing) launch(context, intent(context, ACTION_REFRESH))
+        }
+
+        /** False if the places could not be handed to the service. */
+        fun setPlaces(context: Context, places: List<Place>): Boolean =
             launch(context, intent(context, ACTION_PLACES).putExtra(EXTRA_PLACES, Json.encodeToString(places)))
 
         fun deliver(context: Context, action: String, vehicle: Boolean = false) {
@@ -238,11 +297,11 @@ open class TrackingService : Service() {
         private fun intent(context: Context, action: String) =
             Intent(context, TrackingService::class.java).setAction(action)
 
-        private fun launch(context: Context, intent: Intent) {
+        private fun launch(context: Context, intent: Intent): Boolean {
             // A location service that cannot go to the foreground would crash the app.
-            if (!mayRun(context)) return
+            if (!mayRun(context)) return false
             // Android refuses starts from the background in rare cases; the next event tries again.
-            runCatching { context.startForegroundService(intent) }
+            return runCatching { context.startForegroundService(intent) }.isSuccess
         }
     }
 }
