@@ -6,15 +6,19 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.location.LocationManager
 import android.os.IBinder
 import android.os.PowerManager
 import de.pnientiedt.owncircle.AppGraph
-import de.pnientiedt.owncircle.BuildConfig
 import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.status.deviceState
+import de.pnientiedt.owncircle.status.problems
 import de.pnientiedt.owncircle.tracking.Effect
 import de.pnientiedt.owncircle.tracking.Event
 import de.pnientiedt.owncircle.tracking.Place
@@ -53,6 +57,11 @@ open class TrackingService : Service() {
     /** An event and the start of the service that brought it, 0 for the own sources. */
     private data class Command(val event: Event, val startId: Int)
 
+    /** Location switched off or on while sharing: the notification has to say so. */
+    private val locationMode = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = updateNotification()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -76,6 +85,7 @@ open class TrackingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!goForeground()) {
+            if (store.load().sharing) reportStopped()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -114,6 +124,7 @@ open class TrackingService : Service() {
     }
 
     override fun onDestroy() {
+        if (watching) unregisterReceiver(locationMode)
         wifi.stop()
         location.stop()
         scope.cancel()
@@ -126,6 +137,7 @@ open class TrackingService : Service() {
 
     private fun watch() {
         watching = true
+        registerReceiver(locationMode, IntentFilter(LocationManager.MODE_CHANGED_ACTION), RECEIVER_NOT_EXPORTED)
         motion.start()
         wifi.start()
         // What could not be sent before goes out now.
@@ -134,6 +146,7 @@ open class TrackingService : Service() {
 
     private fun unwatch() {
         watching = false
+        unregisterReceiver(locationMode)
         wifi.stop()
         location.stop()
         motion.stop()
@@ -144,8 +157,10 @@ open class TrackingService : Service() {
         val event = command.event
         runtime.dispatch(event)
         val state = store.load()
-        if (BuildConfig.DEBUG) EventLog(this).add(event.at, describe(event, state.gps.name, state.placeIds.size))
+        // Also in release builds: the diagnostics need the times. No network names, no positions.
+        EventLog(this).add(event.at, describe(event, state.gps.name, state.placeIds.size))
         if (state.sharing) {
+            updateNotification()
             if (!watching) watch()
         } else {
             if (watching) unwatch()
@@ -190,23 +205,48 @@ open class TrackingService : Service() {
 
     /** Fails if the location permission was taken away. */
     private fun goForeground(): Boolean = runCatching {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.channel_tracking), NotificationManager.IMPORTANCE_LOW),
-        )
+        createChannel()
+        startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        getSystemService(NotificationManager::class.java).cancel(STOPPED_ID)
+    }.isSuccess
+
+    private fun createChannel() = getSystemService(NotificationManager::class.java).createNotificationChannel(
+        NotificationChannel(CHANNEL, getString(R.string.channel_tracking), NotificationManager.IMPORTANCE_LOW),
+    )
+
+    /** Says that sharing is on and, if something is in its way, what. */
+    private fun notification(): Notification {
+        val problems = problems(deviceState(this), AppGraph.get(this).deviceStore.blocked)
+            .joinToString { getString(it.text) }
+        val builder = builder().setContentTitle(getString(R.string.notification_sharing)).setOngoing(true)
+        if (problems.isNotEmpty()) {
+            builder.setContentText(problems).setStyle(Notification.BigTextStyle().bigText(problems))
+        }
+        return builder.build()
+    }
+
+    private fun builder(): Notification.Builder {
         val open = PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = Notification.Builder(this, CHANNEL)
+        return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.notification_sharing))
             .setContentIntent(open)
-            .setOngoing(true)
-            .build()
-        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-    }.isSuccess
+            .setOnlyAlertOnce(true)
+    }
+
+    private fun updateNotification() =
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+
+    /** Without the location permission there is no service, so an ordinary notification has to tell. */
+    internal fun reportStopped() {
+        createChannel()
+        val notification = builder().setContentTitle(getString(R.string.notification_stopped)).build()
+        getSystemService(NotificationManager::class.java).notify(STOPPED_ID, notification)
+    }
 
     companion object {
         private const val ACTION_START = "de.pnientiedt.owncircle.START"
@@ -217,6 +257,7 @@ open class TrackingService : Service() {
         private const val EXTRA_VEHICLE = "vehicle"
         private const val CHANNEL = "tracking"
         private const val NOTIFICATION_ID = 1
+        private const val STOPPED_ID = 2
         private const val WAKE_MILLIS = 5_000L
         private const val TIMER_SLACK = 50L
 

@@ -1,0 +1,100 @@
+package de.pnientiedt.owncircle.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import de.pnientiedt.owncircle.account.AppPrefs
+import de.pnientiedt.owncircle.account.Auth
+import de.pnientiedt.owncircle.account.Registration
+import de.pnientiedt.owncircle.api.Backend
+import de.pnientiedt.owncircle.api.Invitation
+import de.pnientiedt.owncircle.status.DeviceState
+
+/** The setup, in this order. */
+enum class Step { SIGN_IN, NOTICE, CIRCLE, LOCATION, BACKGROUND, ACTIVITY, NOTIFICATIONS, BATTERY, SHARING, DONE }
+
+class OnboardingViewModel(
+    private val backend: Backend,
+    private val auth: Auth,
+    private val registration: Registration,
+    private val prefs: AppPrefs,
+    private val device: () -> DeviceState,
+    private val startSharing: () -> Unit,
+    private val onCircleChanged: () -> Unit = {},
+) : ScreenModel() {
+    var invitations by mutableStateOf(emptyList<Invitation>())
+        private set
+
+    /** Derived from what is stored and granted, so the setup goes on where it was left. */
+    val step: Step
+        get() {
+            revision
+            if (prefs.onboarded) return Step.DONE
+            if (!auth.signedIn) return Step.SIGN_IN
+            if (!prefs.consent) return Step.NOTICE
+            if (!prefs.inCircle) return Step.CIRCLE
+            val state = device()
+            return when {
+                !state.fineLocation -> Step.LOCATION
+                !state.backgroundLocation -> Step.BACKGROUND
+                !state.activity && !prefs.skipped(Step.ACTIVITY.name) -> Step.ACTIVITY
+                !state.notifications && !prefs.skipped(Step.NOTIFICATIONS.name) -> Step.NOTIFICATIONS
+                !state.batteryExempt && !prefs.skipped(Step.BATTERY.name) -> Step.BATTERY
+                else -> Step.SHARING
+            }
+        }
+
+    /** After the sign in, and again whenever the circle step is shown. */
+    suspend fun signedIn() = attempt {
+        val me = backend.me()
+        invitations = me.invitations
+        prefs.inCircle = me.circles.isNotEmpty()
+        registration.ensure()
+    }
+
+    suspend fun load() = signedIn()
+
+    fun signInFailed(error: Exception) = failed(error)
+
+    fun consent() {
+        prefs.consent = true
+        changed()
+    }
+
+    suspend fun createCircle(name: String) = attempt {
+        backend.createCircle(name.trim())
+        joined()
+    }
+
+    suspend fun accept(circleId: String) = attempt {
+        backend.acceptInvitation(circleId)
+        joined()
+    }
+
+    suspend fun decline(circleId: String) = attempt {
+        backend.declineInvitation(circleId)
+        invitations = invitations.filter { it.circleId != circleId }
+    }
+
+    private fun joined() {
+        prefs.inCircle = true
+        onCircleChanged()
+    }
+
+    /** Puts an optional step off; the status page keeps reminding of it. */
+    fun skip() {
+        val current = step
+        if (current == Step.ACTIVITY || current == Step.NOTIFICATIONS || current == Step.BATTERY) {
+            prefs.skip(current.name)
+            changed()
+        }
+    }
+
+    suspend fun enableSharing() = attempt {
+        // Never without consent.
+        if (step != Step.SHARING) return@attempt
+        startSharing()
+        prefs.onboarded = true
+        registration.ensure()
+    }
+}

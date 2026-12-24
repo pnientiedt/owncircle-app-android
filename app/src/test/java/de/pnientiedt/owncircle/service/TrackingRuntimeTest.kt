@@ -71,15 +71,6 @@ class TrackingRuntimeTest {
     }
 
     @Test
-    fun `the counting sink counts across processes`() {
-        val report = Effect.Report(Position(Places.LAT, Places.LON, 1f), emptySet(), true, 0)
-        CountingReportSink(app).add(report)
-        CountingReportSink(app).add(report)
-
-        assertEquals(2, CountingReportSink(app).count())
-    }
-
-    @Test
     fun `the event log keeps the last hundred entries, newest first`() {
         val log = EventLog(app)
         repeat(105) { log.add(it.toLong(), "event $it") }
@@ -89,16 +80,5 @@ class TrackingRuntimeTest {
         assertEquals(100, entries.size)
         assertEquals(LogEntry(104, "event 104"), entries.first())
         assertEquals(LogEntry(5, "event 5"), entries.last())
-    }
-
-    @Test
-    fun `the connected wifi becomes a known place once`() {
-        val position = Position(Places.LAT, Places.LON, 12f)
-        val once = DebugPlaces.withWifiPlace(emptyList(), Places.homeWifi, position)
-        val twice = DebugPlaces.withWifiPlace(once, Places.foreignBssid, position)
-
-        val place = twice.single()
-        assertEquals(100.0, place.radius, 0.0)
-        assertEquals(listOf(Places.foreignBssid.bssid), place.wifis.single().bssids)
     }
 }

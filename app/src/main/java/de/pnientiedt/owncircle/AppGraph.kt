@@ -5,8 +5,13 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.BatteryManager
 import android.os.PowerManager
+import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.account.DeviceStore
+import de.pnientiedt.owncircle.account.Registration
+import de.pnientiedt.owncircle.account.Session
 import de.pnientiedt.owncircle.api.ApiClient
+import de.pnientiedt.owncircle.api.Backend
+import de.pnientiedt.owncircle.api.SignedInBackend
 import de.pnientiedt.owncircle.report.Delivery
 import de.pnientiedt.owncircle.report.FlushResult
 import de.pnientiedt.owncircle.report.ReportQueue
@@ -39,6 +44,10 @@ class AppGraph private constructor(private val context: Context) {
     }
     private val delivery = Delivery(scope, ::flushAwake) { TrackingService.refresh(context) }
     private var watchingNetwork = false
+    val prefs = AppPrefs(context)
+    val session = Session(context, api)
+    val backend: Backend = SignedInBackend(api, session)
+    val registration = Registration(backend, deviceStore, android.os.Build.MODEL.orEmpty(), ::send)
 
     init {
         queue.onAdded = delivery::trigger
@@ -57,6 +66,12 @@ class AppGraph private constructor(private val context: Context) {
             }
         }
         delivery.trigger()
+    }
+
+    /** Loads the places again after the circle or a place was changed here. */
+    fun reloadPlaces() {
+        deviceStore.placesStale = true
+        send()
     }
 
     /** Hands places from the backend to the tracking. Call on the main thread, like all state changes. */

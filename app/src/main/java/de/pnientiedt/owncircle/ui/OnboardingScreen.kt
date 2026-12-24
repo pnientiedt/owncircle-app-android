@@ -1,0 +1,116 @@
+package de.pnientiedt.owncircle.ui
+
+import android.Manifest
+import android.provider.Settings
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import de.pnientiedt.owncircle.R
+
+@Composable
+fun OnboardingScreen(model: OnboardingViewModel, step: Step, signIn: () -> Unit) {
+    val context = LocalContext.current
+    ScreenList {
+        item {
+            Title(
+                when (step) {
+                    Step.SIGN_IN -> R.string.app_name
+                    Step.NOTICE -> R.string.notice_title
+                    Step.CIRCLE -> R.string.circle
+                    Step.LOCATION -> R.string.permission_location
+                    Step.BACKGROUND -> R.string.permission_background
+                    Step.ACTIVITY -> R.string.permission_activity
+                    Step.NOTIFICATIONS -> R.string.permission_notifications
+                    Step.BATTERY -> R.string.battery_title
+                    Step.SHARING, Step.DONE -> R.string.share_location
+                },
+            )
+        }
+        item {
+            Text(
+                stringResource(
+                    when (step) {
+                        Step.SIGN_IN -> R.string.sign_in_text
+                        Step.NOTICE -> R.string.notice_text
+                        Step.CIRCLE -> R.string.circle_text
+                        Step.LOCATION -> R.string.location_text
+                        Step.BACKGROUND -> R.string.background_text
+                        Step.ACTIVITY -> R.string.activity_text
+                        Step.NOTIFICATIONS -> R.string.notifications_text
+                        Step.BATTERY -> R.string.battery_text
+                        Step.SHARING, Step.DONE -> R.string.sharing_text
+                    },
+                ),
+            )
+        }
+        item { Message(model) }
+        item {
+            when (step) {
+                Step.SIGN_IN -> Button(signIn, enabled = !model.busy) { Text(stringResource(R.string.sign_in)) }
+                Step.NOTICE -> Button(model::consent) { Text(stringResource(R.string.consent)) }
+                Step.CIRCLE -> CircleChoice(model)
+                Step.LOCATION -> PermissionButton(
+                    listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                )
+                Step.BACKGROUND -> PermissionButton(listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION))
+                Step.ACTIVITY -> Optional(model) { PermissionButton(listOf(Manifest.permission.ACTIVITY_RECOGNITION)) }
+                Step.NOTIFICATIONS -> Optional(model) {
+                    PermissionButton(listOf(Manifest.permission.POST_NOTIFICATIONS))
+                }
+                Step.BATTERY -> Optional(model) {
+                    Button({ context.openSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) }) {
+                        Text(stringResource(R.string.open_settings))
+                    }
+                }
+                Step.SHARING, Step.DONE -> Button({ model.act { model.enableSharing() } }, enabled = !model.busy) {
+                    Text(stringResource(R.string.share_location))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Optional(model: OnboardingViewModel, action: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        action()
+        TextButton(model::skip) { Text(stringResource(R.string.later)) }
+    }
+}
+
+@Composable
+private fun CircleChoice(model: OnboardingViewModel) {
+    var name by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(Unit) { model.load() }
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        model.invitations.forEach { invitation ->
+            Text(stringResource(R.string.invitation, invitation.circleName, invitation.invitedBy))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ model.act { model.accept(invitation.circleId) } }, enabled = !model.busy) {
+                    Text(stringResource(R.string.accept))
+                }
+                TextButton({ model.act { model.decline(invitation.circleId) } }) {
+                    Text(stringResource(R.string.decline))
+                }
+            }
+        }
+        OutlinedTextField(name, { name = it.take(50) }, label = { Text(stringResource(R.string.circle_name)) })
+        Button({ model.act { model.createCircle(name) } }, enabled = name.isNotBlank() && !model.busy) {
+            Text(stringResource(R.string.create_circle))
+        }
+        TextButton({ model.act { model.load() } }) { Text(stringResource(R.string.reload)) }
+    }
+}
