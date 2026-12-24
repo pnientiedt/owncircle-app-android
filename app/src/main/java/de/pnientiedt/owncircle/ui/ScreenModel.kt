@@ -45,6 +45,10 @@ abstract class ScreenModel : ViewModel() {
     protected var revision by mutableIntStateOf(0)
         private set
 
+    /** A new sign in was wanted and has not succeeded, whatever the message says by now. */
+    var signInPending by mutableStateOf(false)
+        private set
+
     var confirmation by mutableStateOf<Confirmation?>(null)
         private set
 
@@ -76,6 +80,7 @@ abstract class ScreenModel : ViewModel() {
         message = null
         try {
             block()
+            if (message == null) signInPending = false
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -89,6 +94,7 @@ abstract class ScreenModel : ViewModel() {
     /** A step of signing in: until it has succeeded, what asked for it stays on the screen. */
     suspend fun signingIn(step: suspend () -> Boolean) {
         val asked = message
+        signInPending = true
         attempt { if (!step()) message = asked }
     }
 

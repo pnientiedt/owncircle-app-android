@@ -36,8 +36,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import de.pnientiedt.owncircle.R
-import de.pnientiedt.owncircle.account.Session
+import de.pnientiedt.owncircle.account.SignInFlow
 import de.pnientiedt.owncircle.account.SignInMethod
+import de.pnientiedt.owncircle.account.SignInResult
 import de.pnientiedt.owncircle.api.CircleRef
 import kotlinx.coroutines.delay
 
@@ -98,7 +99,7 @@ fun Message(model: ScreenModel, signIn: ((SignInMethod) -> Unit)? = {}) {
     val message = model.message ?: return
     Column {
         Text(stringResource(message), color = MaterialTheme.colorScheme.error)
-        if (signIn != null && message in SIGN_IN_MESSAGES) SignInButtons(signIn, enabled = !model.busy)
+        if (signIn != null && (message in SIGN_IN_MESSAGES || model.signInPending)) SignInButtons(signIn, enabled = !model.busy)
     }
 }
 
@@ -160,22 +161,33 @@ fun PermissionButton(
     ) { Text(stringResource(label)) }
 }
 
-/** Starts the sign in the chosen way; [then] runs once it has succeeded. */
+/**
+ * Starts the sign in the chosen way. Once it has succeeded, [then] goes on with what was wanted; if
+ * somebody else signed in, [onSwitched] starts over instead.
+ */
 @Composable
-fun rememberSignIn(session: Session, model: ScreenModel, then: suspend () -> Unit): (SignInMethod) -> Unit {
+fun rememberSignIn(
+    flow: SignInFlow,
+    model: ScreenModel,
+    onSwitched: () -> Unit,
+    then: suspend () -> Unit,
+): (SignInMethod) -> Unit {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         model.act {
+            var switched = false
             model.signingIn {
-                val signedIn = session.completeSignIn(result.data)
-                if (signedIn) then()
-                signedIn
+                val outcome = flow.completeSignIn(result.data)
+                switched = outcome == SignInResult.SWITCHED
+                if (outcome == SignInResult.SIGNED_IN) then()
+                outcome != SignInResult.CANCELLED
             }
+            if (switched) onSwitched()
         }
     }
     return { method ->
         model.act {
             model.signingIn {
-                launcher.launch(session.signInIntent(method))
+                launcher.launch(flow.signInIntent(method))
                 false
             }
         }

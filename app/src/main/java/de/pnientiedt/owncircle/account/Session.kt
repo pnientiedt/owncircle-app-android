@@ -37,23 +37,50 @@ fun signInRequest(config: Config, method: SignInMethod): AuthorizationRequest {
         .build()
 }
 
+enum class SignInResult {
+    /** The person closed the page. */
+    CANCELLED,
+    SIGNED_IN,
+
+    /** Signed in as somebody else than before; the phone was emptied for them. */
+    SWITCHED,
+}
+
+/** The sign in as the screens drive it. */
+interface SignInFlow {
+    /** Opens the sign in page; its result goes to [completeSignIn]. */
+    suspend fun signInIntent(method: SignInMethod): Intent
+
+    suspend fun completeSignIn(data: Intent?): SignInResult
+}
+
 /** Sign in through Cognito, authorization code flow with PKCE. Call on the main thread. */
-class Session(context: Context, private val api: ApiClient) : Auth {
+class Session(
+    context: Context,
+    private val api: ApiClient,
+    /** The device key this phone reports with, if it has one. */
+    private val deviceKeyId: () -> String?,
+    /**
+     * Forgets everything about the person before and calls [signIn] while nothing can be sent or
+     * registered, so that the two are never mixed.
+     */
+    private val handOver: suspend (signIn: () -> Unit) -> Unit,
+) : Auth, SignInFlow {
     private val preferences = context.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val service by lazy { AuthorizationService(context.applicationContext) }
 
     override val signedIn: Boolean get() = preferences.contains(KEY)
 
-    /** Opens the sign in page; its result goes to [completeSignIn]. */
-    suspend fun signInIntent(method: SignInMethod): Intent =
+    override suspend fun signInIntent(method: SignInMethod): Intent =
         service.getAuthorizationRequestIntent(signInRequest(api.config(), method))
 
-    /** False if the person closed the page. */
-    suspend fun completeSignIn(data: Intent?): Boolean {
+    override suspend fun completeSignIn(data: Intent?): SignInResult {
         val response = data?.let { AuthorizationResponse.fromIntent(it) }
         val failure = data?.let { AuthorizationException.fromIntent(it) }
         if (response == null) {
-            if (failure == null || failure == AuthorizationException.GeneralErrors.USER_CANCELED_AUTH_FLOW) return false
+            if (failure == null || failure == AuthorizationException.GeneralErrors.USER_CANCELED_AUTH_FLOW) {
+                return SignInResult.CANCELLED
+            }
             throw signInError(failure.error, failure.errorDescription)
         }
         val state = AuthState(response, null)
@@ -67,17 +94,53 @@ class Session(context: Context, private val api: ApiClient) : Auth {
                 }
             }
         }
-        save(state)
-        return true
+        return accept(state)
     }
 
+    /**
+     * Takes over a completed sign in. If it is somebody else's, the phone is emptied first. Nothing
+     * changes if that cannot be found out.
+     */
+    suspend fun accept(state: AuthState): SignInResult {
+        val person = state.parsedIdToken?.subject ?: throw SignInFailed()
+        val signIn = {
+            preferences.edit {
+                putString(KEY, state.jsonSerializeString())
+                putString(PERSON, person)
+            }
+        }
+        if (isSamePerson(person, state)) {
+            signIn()
+            return SignInResult.SIGNED_IN
+        }
+        handOver(signIn)
+        return SignInResult.SWITCHED
+    }
+
+    private suspend fun isSamePerson(person: String, state: AuthState): Boolean {
+        preferences.getString(PERSON, null)?.let { return it == person }
+        // Nobody is stored as such: a new install, or version 0.1.0 which kept the sign in only.
+        val before = stored() ?: return true
+        val previous = before.parsedIdToken?.subject
+        if (previous != null && previous != person) return false
+        val keyId = deviceKeyId() ?: return previous == person
+        // Version 0.1.0 could sign in somebody else on top of a device key, so only the server
+        // knows whose it is.
+        val token = state.idToken ?: throw SignInFailed()
+        api.me(token) // Creates the person on the first call.
+        return api.devices(token).any { it.keyId == keyId }
+    }
+
+    private fun stored(): AuthState? = preferences.getString(KEY, null)
+        ?.let { runCatching { AuthState.jsonDeserialize(it) }.getOrNull() }
+
     override suspend fun idToken(): String {
-        val state = preferences.getString(KEY, null)
-            ?.let { runCatching { AuthState.jsonDeserialize(it) }.getOrNull() }
-            ?: throw SignInRequired()
+        val loaded = preferences.getString(KEY, null)
+        val state = stored() ?: throw SignInRequired()
         return suspendCoroutine { continuation ->
             state.performActionWithFreshTokens(service) { _, idToken, error ->
-                save(state)
+                // Not if somebody else signed in or out in the meantime.
+                if (preferences.getString(KEY, null) == loaded) save(state)
                 when {
                     idToken != null -> continuation.resume(idToken)
                     // Cognito refused the refresh token; anything else is most likely the network.
@@ -95,5 +158,6 @@ class Session(context: Context, private val api: ApiClient) : Auth {
 
     private companion object {
         const val KEY = "state"
+        const val PERSON = "person"
     }
 }

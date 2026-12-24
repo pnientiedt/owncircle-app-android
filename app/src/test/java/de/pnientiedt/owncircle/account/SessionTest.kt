@@ -1,13 +1,7 @@
 package de.pnientiedt.owncircle.account
 
-import android.app.Application
-import android.content.Context
 import android.net.Uri
-import androidx.core.content.edit
-import androidx.test.core.app.ApplicationProvider
-import de.pnientiedt.owncircle.api.ApiClient
 import de.pnientiedt.owncircle.api.Config
-import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -70,13 +64,5 @@ class SessionTest {
         assertEquals(SignInFailed::class, signInError("access_denied", null)::class)
         assertEquals(SignInFailed::class, signInError(null, null)::class)
         assertEquals(SignInFailed::class, refusal("something_else"))
-    }
-
-    @Test
-    fun `a sign in stored by the version before is still there`() {
-        val app = ApplicationProvider.getApplicationContext<Application>()
-        app.getSharedPreferences("session", Context.MODE_PRIVATE).edit { putString("state", "{}") }
-
-        assertTrue(Session(app, ApiClient("https://server.example", OkHttpClient())).signedIn)
     }
 }

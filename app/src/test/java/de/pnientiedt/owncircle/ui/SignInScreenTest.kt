@@ -134,6 +134,19 @@ class SignInScreenTest {
         assertEquals(R.string.error_sign_in, model.message)
     }
 
+    @Test
+    fun `a sign in that cannot start keeps both ways`() = runBlocking {
+        val model = onboarding()
+        model.signInFailed(SignInRequired())
+        compose.setContent { Message(model) { chosen += it } }
+
+        model.signingIn { throw java.io.IOException("offline") }
+        compose.waitForIdle()
+
+        assertEquals(R.string.error_network, model.message)
+        tapBoth()
+    }
+
     private fun messages() = listOf(NotInvited(), UseGoogle(), UsePassword(), EmailNotVerified())
         .map { app.getString(messageFor(it)) }
 

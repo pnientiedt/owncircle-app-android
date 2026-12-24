@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
                     val step = remember(tick, onboarding.busy, onboarding.step) { onboarding.step }
                     Box(Modifier.safeDrawingPadding()) {
                         if (step != Step.DONE) {
-                            val signIn = rememberSignIn(graph.session, onboarding) { onboarding.signedIn() }
+                            val signIn = rememberSignIn(graph.session, onboarding, ::startOver) { onboarding.signedIn() }
                             OnboardingScreen(onboarding, step, signIn)
                         } else {
                             Tabs()
@@ -127,16 +127,22 @@ class MainActivity : ComponentActivity() {
                     }
             }
             when (tab) {
-                0 -> StatusScreen(status, rememberSignIn(graph.session, status) { status.registerAgain() })
-                1 -> CircleScreen(circle, rememberSignIn(graph.session, circle) { circle.load() })
-                2 -> PlacesScreen(places, rememberSignIn(graph.session, places) { places.load() })
+                0 -> StatusScreen(status, rememberSignIn(graph.session, status, ::startOver) { status.registerAgain() })
+                1 -> CircleScreen(circle, rememberSignIn(graph.session, circle, ::startOver) { circle.load() })
+                2 -> PlacesScreen(places, rememberSignIn(graph.session, places, ::startOver) { places.load() })
                 else -> SettingsScreen(
                     settings,
                     graph.deviceStore.keyId,
-                    rememberSignIn(graph.session, settings) { settings.load() },
+                    rememberSignIn(graph.session, settings, ::startOver) { settings.load() },
                 )
             }
         }
+    }
+
+    /** Somebody else signed in: nothing the screens hold may be shown to them. */
+    private fun startOver() {
+        viewModelStore.clear()
+        recreate()
     }
 
     override fun onResume() {

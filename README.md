@@ -23,6 +23,8 @@ There are two ways, and each address uses one of them:
 
 The address has to be invited. Signing in again always asks anew, so you can choose another account.
 
+If somebody else signs in on a phone, sharing stops, everything the app kept about the person before is removed from the phone (positions not yet sent included), and the setup starts again.
+
 ## Using it
 
 - **Status:** whether sharing is on, the last report the server confirmed, the place you are at, positions still waiting, and anything that is in the way, each with a way to fix it.
