@@ -56,7 +56,7 @@ fun OnboardingScreen(model: OnboardingViewModel, step: Step, signIn: () -> Unit)
                 ),
             )
         }
-        item { Message(model) }
+        item { Message(model, signIn) }
         item {
             when (step) {
                 Step.SIGN_IN -> Button(signIn, enabled = !model.busy) { Text(stringResource(R.string.sign_in)) }

@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -15,6 +16,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +47,11 @@ fun CircleScreen(model: CircleViewModel, signIn: () -> Unit = {}) {
     var label by rememberSaveable { mutableStateOf("ioBroker") }
     var name by rememberSaveable { mutableStateOf("") }
     val circle = model.circle
+    // Leaving the screen ends the one showing of a key; turning the phone does not.
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        onDispose { if ((context as? Activity)?.isChangingConfigurations != true) model.dismissKey() }
+    }
     ScreenList {
         item { CircleChips(model.circles, circle?.id) { model.act { model.select(it) } } }
         item { Message(model, signIn) }

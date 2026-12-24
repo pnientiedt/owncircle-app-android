@@ -93,8 +93,9 @@ class OnboardingViewModel(
     suspend fun enableSharing() = attempt {
         // Never without consent.
         if (step != Step.SHARING) return@attempt
+        // Without a key nothing would ever be sent.
+        registration.ensure()
         startSharing()
         prefs.onboarded = true
-        registration.ensure()
     }
 }

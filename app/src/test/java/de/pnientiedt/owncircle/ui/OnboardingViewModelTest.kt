@@ -145,6 +145,29 @@ class OnboardingViewModelTest {
         assertTrue(text.contains("invite"))
     }
 
+    @Test
+    fun `sharing is only switched on once the device is registered`() = runBlocking {
+        device = DeviceState(true, true, true, true, true, true)
+        backend.circle()
+        auth.signedIn = true
+        viewModel().consent()
+        // Signed in, but the registration did not get through.
+        AppPrefs(app).inCircle = true
+        backend.failure = java.io.IOException("offline")
+        val model = viewModel()
+
+        model.enableSharing()
+
+        assertEquals(0, starts)
+        assertEquals(Step.SHARING, model.step)
+        assertEquals(R.string.error_network, model.message)
+
+        model.enableSharing()
+
+        assertEquals(1, starts)
+        assertEquals("ocd_d1", DeviceStore(app).key)
+    }
+
     private fun notice() = app.getString(R.string.notice_text)
 
     @Test

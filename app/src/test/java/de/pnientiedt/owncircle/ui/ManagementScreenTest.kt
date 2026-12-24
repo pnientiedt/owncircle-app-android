@@ -2,6 +2,9 @@ package de.pnientiedt.owncircle.ui
 
 import android.app.Application
 import android.content.ClipboardManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -60,6 +63,25 @@ class ManagementScreenTest {
 
         val clipboard = app.getSystemService(ClipboardManager::class.java)
         assertEquals("oca_secret", clipboard.primaryClip?.getItemAt(0)?.text.toString())
+    }
+
+    @Test
+    fun `a key is gone once the screen was left`() {
+        backend.circle()
+        val model = CircleViewModel(backend, "https://server.example", {})
+        var visible by mutableStateOf(true)
+        compose.setContent { if (visible) CircleScreen(model) }
+        compose.waitForIdle()
+        runBlocking { model.createAdapterKey("ioBroker") }
+        compose.waitForIdle()
+
+        visible = false
+        compose.waitForIdle()
+        visible = true
+        compose.waitForIdle()
+
+        assertEquals(null, model.newKey)
+        assertEquals(0, compose.onAllNodesWithText("oca_secret").fetchSemanticsNodes().size)
     }
 
     @Test
