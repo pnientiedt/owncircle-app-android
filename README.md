@@ -2,7 +2,7 @@
 
 Android app for OwnCircle, a service for sharing your location within your own private circle. It recognises when you arrive at or leave a place and keeps your circle up to date, with as little battery and mobile data as it can.
 
-The app is one part of a private setup: it talks to an OwnCircle server whose address is built into the APK, and only invited Google accounts can sign in. It is not a public service.
+The app is one part of a private setup: it talks to an OwnCircle server whose address is built into the APK, and only invited e-mail addresses can sign in. It is not a public service.
 
 Requires Android 12 or newer and Google Play services.
 
@@ -10,9 +10,27 @@ Requires Android 12 or newer and Google Play services.
 
 1. Download `owncircle.apk` from the latest [release](../../releases/latest) on the phone.
 2. Open it and allow your browser or file manager to install apps when Android asks.
-3. Open OwnCircle and follow the setup: sign in with Google, read and accept the notice, create a circle or accept an invitation, grant the permissions, exclude the app from battery optimisation and switch sharing on.
+3. Open OwnCircle and follow the setup: sign in (see below), read and accept the notice, create a circle or accept an invitation, grant the permissions, exclude the app from battery optimisation and switch sharing on.
 
-Newer releases install over the old one and keep your settings.
+## Updates
+
+The app tells you when there is a newer release: a banner "Update to … available" with the button "Install". Android asks once to allow OwnCircle to install apps; after that you confirm each update in Android's own dialog. Nothing is loaded or installed without your tap.
+
+- The app asks GitHub for the latest release of this repository only when you open it, at most every six hours, never in the background. No sign-in, identifier, key or location goes to GitHub; as with any download, GitHub sees your IP address.
+- Before installing, the app checks that the file has the same package name and signature as the installed app and is newer.
+- An update keeps your sign-in, places and waiting positions, and sharing goes on without opening the app.
+- The installed version is shown under "Settings". Debug builds offer no updates.
+
+## Signing in
+
+There are two ways, and each address uses one of them:
+
+- **Sign in with e-mail:** a page in the browser, where you create an account with e-mail address and password, confirm it with the code sent to you and can reset a forgotten password. The app never sees the password.
+- **Sign in with Google:** your Google account.
+
+The address has to be invited. Signing in again always asks anew, so you can choose another account.
+
+If somebody else signs in on a phone, sharing stops, everything the app kept about the person before is removed from the phone (positions not yet sent included), and the setup starts again.
 
 ## Using it
 

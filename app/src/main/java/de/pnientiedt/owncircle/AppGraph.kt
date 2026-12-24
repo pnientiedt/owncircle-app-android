@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.BatteryManager
 import android.os.PowerManager
+import androidx.annotation.VisibleForTesting
 import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.account.DeviceStore
 import de.pnientiedt.owncircle.account.Registration
@@ -22,6 +23,8 @@ import de.pnientiedt.owncircle.service.TrackingService
 import de.pnientiedt.owncircle.tracking.Place
 import de.pnientiedt.owncircle.tracking.TrackingConfig
 import de.pnientiedt.owncircle.tracking.TrackingState
+import de.pnientiedt.owncircle.update.Updater
+import de.pnientiedt.owncircle.update.Updates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,9 +50,16 @@ class AppGraph private constructor(private val context: Context) {
     private val delivery = Delivery(scope, ::flushAwake) { TrackingService.refresh(context) }
     private var watchingNetwork = false
     val prefs = AppPrefs(context)
-    val session = Session(context, api)
+    val session: Session = Session(context, api, { deviceStore.keyId }, ::handOver)
     val backend: Backend = SignedInBackend(api, session)
-    val registration = Registration(backend, deviceStore, android.os.Build.MODEL.orEmpty(), ::send)
+    val registration: Registration = Registration(backend, deviceStore, android.os.Build.MODEL.orEmpty(), ::send)
+
+    /** For what must go on when a screen is left or drawn anew, a download for example. */
+    val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    var updates = Updates(
+        context, Updater(Updater.client()), BuildConfig.VERSION_CODE, BuildConfig.UPDATES, System::currentTimeMillis,
+    )
+        @VisibleForTesting set
 
     init {
         queue.onAdded = delivery::trigger
@@ -73,6 +83,31 @@ class AppGraph private constructor(private val context: Context) {
     /** Forgets the account and everything recorded on this device. */
     fun wipe() {
         session.signOut()
+        forgetPerson()
+    }
+
+    /** Somebody else is signing in. Call on the main thread. */
+    private suspend fun handOver(signIn: () -> Unit) = registration.held {
+        // At once, so that nothing new is recorded while a running flush finishes.
+        stopSharing()
+        sender.held {
+            forgetPerson()
+            signIn()
+        }
+    }
+
+    /**
+     * Ends sharing without a last report: the state is emptied first, so that the service has
+     * nothing left to report when it hears of it.
+     */
+    private fun stopSharing() {
+        val store = StateStore(context)
+        val wasSharing = store.load().sharing
+        store.save(TrackingState())
+        if (wasSharing) TrackingService.stop(context)
+    }
+
+    private fun forgetPerson() {
         deviceStore.clear()
         queue.clear()
         prefs.clear()

@@ -11,6 +11,9 @@ class Registration(
     private val label: String,
     private val onRegistered: () -> Unit = {},
 ) {
+    /** Runs [block] once a running registration is through; none starts until it returns. */
+    suspend fun <T> held(block: suspend () -> T): T = running.withLock { block() }
+
     /** Registers if there is no key yet, or only one the backend refuses. */
     suspend fun ensure() = running.withLock {
         if (store.key != null && !store.blocked) return@withLock

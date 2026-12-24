@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.account.SignInMethod
 
 /** Puts a text on the clipboard; secrets are hidden in the preview Android shows. */
 private fun Context.copy(text: String, secret: Boolean) {
@@ -40,7 +41,7 @@ private fun Context.copy(text: String, secret: Boolean) {
 }
 
 @Composable
-fun CircleScreen(model: CircleViewModel, signIn: () -> Unit = {}) {
+fun CircleScreen(model: CircleViewModel, signIn: (SignInMethod) -> Unit = {}) {
     LaunchedEffect(Unit) { model.load() }
     ConfirmDialog(model)
     var email by rememberSaveable { mutableStateOf("") }

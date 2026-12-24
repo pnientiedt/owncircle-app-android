@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
+import de.pnientiedt.owncircle.BuildConfig
 import de.pnientiedt.owncircle.FakeAuth
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.service.EventLog
@@ -111,6 +112,14 @@ class ManagementScreenTest {
         compose.setContent { SettingsScreen(model, null) }
 
         scrollTo("$time  WifiLost")
+    }
+
+    @Test
+    fun `the settings show the installed version`() {
+        val model = SettingsViewModel(backend, FakeAuth(), {}, {})
+        compose.setContent { SettingsScreen(model, null) }
+
+        scrollTo("Version ${BuildConfig.VERSION_NAME}")
     }
 
     /** Answers every permission question with [result], as Android would. */

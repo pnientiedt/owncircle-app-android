@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -35,7 +36,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import de.pnientiedt.owncircle.R
-import de.pnientiedt.owncircle.account.Session
+import de.pnientiedt.owncircle.account.SignInFlow
+import de.pnientiedt.owncircle.account.SignInMethod
+import de.pnientiedt.owncircle.account.SignInResult
 import de.pnientiedt.owncircle.api.CircleRef
 import kotlinx.coroutines.delay
 
@@ -67,13 +70,36 @@ fun ScreenList(content: LazyListScope.() -> Unit) = LazyColumn(
 @Composable
 fun Title(text: Int) = Text(stringResource(text), style = MaterialTheme.typography.titleLarge)
 
-/** The failure or hint of a screen, with the way back in if the sign in has expired. */
+/** The failures that only a new sign in can get past. */
+private val SIGN_IN_MESSAGES = setOf(
+    R.string.error_sign_in_again,
+    R.string.error_sign_in,
+    R.string.error_not_invited,
+    R.string.error_use_google,
+    R.string.error_use_password,
+    R.string.error_email_not_verified,
+)
+
+/** The two ways to sign in, neither preferred. */
 @Composable
-fun Message(model: ScreenModel, signIn: () -> Unit = {}) {
+fun SignInButtons(signIn: (SignInMethod) -> Unit, enabled: Boolean = true) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button({ signIn(SignInMethod.EMAIL) }, Modifier.fillMaxWidth(), enabled) {
+            Text(stringResource(R.string.sign_in_email))
+        }
+        Button({ signIn(SignInMethod.GOOGLE) }, Modifier.fillMaxWidth(), enabled) {
+            Text(stringResource(R.string.sign_in_google))
+        }
+    }
+}
+
+/** The failure or hint of a screen, with the ways back in if it takes a new sign in. */
+@Composable
+fun Message(model: ScreenModel, signIn: ((SignInMethod) -> Unit)? = {}) {
     val message = model.message ?: return
     Column {
         Text(stringResource(message), color = MaterialTheme.colorScheme.error)
-        if (message == R.string.error_sign_in_again) Button(signIn) { Text(stringResource(R.string.sign_in)) }
+        if (signIn != null && (message in SIGN_IN_MESSAGES || model.signInPending)) SignInButtons(signIn, enabled = !model.busy)
     }
 }
 
@@ -135,11 +161,35 @@ fun PermissionButton(
     ) { Text(stringResource(label)) }
 }
 
-/** Starts the sign in; [then] runs once it has succeeded. */
+/**
+ * Starts the sign in the chosen way. Once it has succeeded, [then] goes on with what was wanted; if
+ * somebody else signed in, [onSwitched] starts over instead.
+ */
 @Composable
-fun rememberSignIn(session: Session, model: ScreenModel, then: suspend () -> Unit): () -> Unit {
+fun rememberSignIn(
+    flow: SignInFlow,
+    model: ScreenModel,
+    onSwitched: () -> Unit,
+    then: suspend () -> Unit,
+): (SignInMethod) -> Unit {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        model.act { model.attempt { if (session.completeSignIn(result.data)) then() } }
+        model.act {
+            var switched = false
+            model.signingIn {
+                val outcome = flow.completeSignIn(result.data)
+                switched = outcome == SignInResult.SWITCHED
+                if (outcome == SignInResult.SIGNED_IN) then()
+                outcome != SignInResult.CANCELLED
+            }
+            if (switched) onSwitched()
+        }
     }
-    return { model.act { model.attempt { launcher.launch(session.signInIntent()) } } }
+    return { method ->
+        model.act {
+            model.signingIn {
+                launcher.launch(flow.signInIntent(method))
+                false
+            }
+        }
+    }
 }

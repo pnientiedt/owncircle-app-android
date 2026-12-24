@@ -48,7 +48,7 @@ class CircleViewModelTest {
         val hint = app.getString(R.string.invite_hint)
 
         assertTrue(hint.contains("No e-mail is sent"))
-        assertTrue(hint.contains("Google"))
+        assertTrue(hint.contains("address the person signs in with"))
     }
 
     @Test

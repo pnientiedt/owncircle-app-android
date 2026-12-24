@@ -17,10 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.account.SignInMethod
 import kotlin.math.roundToInt
 
 @Composable
-fun PlacesScreen(model: PlacesViewModel, signIn: () -> Unit = {}) {
+fun PlacesScreen(model: PlacesViewModel, signIn: (SignInMethod) -> Unit = {}) {
     LaunchedEffect(Unit) { model.load() }
     ConfirmDialog(model)
     ScreenList {

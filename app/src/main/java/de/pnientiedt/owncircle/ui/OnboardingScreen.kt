@@ -19,9 +19,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.account.SignInMethod
 
 @Composable
-fun OnboardingScreen(model: OnboardingViewModel, step: Step, signIn: () -> Unit) {
+fun OnboardingScreen(model: OnboardingViewModel, step: Step, signIn: (SignInMethod) -> Unit) {
     val context = LocalContext.current
     ScreenList {
         item {
@@ -56,10 +57,11 @@ fun OnboardingScreen(model: OnboardingViewModel, step: Step, signIn: () -> Unit)
                 ),
             )
         }
-        item { Message(model, signIn) }
+        // The sign in step has the buttons anyway.
+        item { Message(model, signIn.takeIf { step != Step.SIGN_IN }) }
         item {
             when (step) {
-                Step.SIGN_IN -> Button(signIn, enabled = !model.busy) { Text(stringResource(R.string.sign_in)) }
+                Step.SIGN_IN -> SignInButtons(signIn, enabled = !model.busy)
                 Step.NOTICE -> Button(model::consent) { Text(stringResource(R.string.consent)) }
                 Step.CIRCLE -> CircleChoice(model)
                 Step.LOCATION -> PermissionButton(
