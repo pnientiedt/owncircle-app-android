@@ -73,10 +73,12 @@ fun StartScreen() {
     val state = remember(tick) { store.load() }
     val fine = remember(tick) { context.granted(Manifest.permission.ACCESS_FINE_LOCATION) }
     val background = remember(tick) { context.granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }
+    val activity = remember(tick) { context.granted(Manifest.permission.ACTIVITY_RECOGNITION) }
     val ready = fine && background
 
     // Sharing that is on but lost its service (force stop) comes back when the app is opened.
-    LaunchedEffect(ready) { if (ready && store.load().sharing) TrackingService.start(context) }
+    // The service also has to hear of a new permission to register motion detection again.
+    LaunchedEffect(ready, activity) { if (ready && store.load().sharing) TrackingService.start(context) }
 
     LazyColumn(
         Modifier
@@ -101,8 +103,7 @@ fun StartScreen() {
         }
         item {
             PermissionRow(
-                R.string.permission_activity,
-                context.granted(Manifest.permission.ACTIVITY_RECOGNITION), tick,
+                R.string.permission_activity, activity, tick,
                 Manifest.permission.ACTIVITY_RECOGNITION,
             )
         }

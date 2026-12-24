@@ -34,7 +34,7 @@ import kotlinx.serialization.json.Json
  * Foreground service that feeds the engine with what Android reports and carries out its orders.
  * All events pass one after the other through a single coroutine.
  */
-class TrackingService : Service() {
+open class TrackingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val events = Channel<Command>(Channel.UNLIMITED)
     private val config = TrackingConfig()
@@ -43,7 +43,7 @@ class TrackingService : Service() {
     private lateinit var runtime: TrackingRuntime
     private lateinit var wifi: WifiMonitor
     private lateinit var location: LocationSource
-    private lateinit var motion: MotionSource
+    private lateinit var motion: MotionDetection
     private lateinit var geofence: GeofenceSource
     private lateinit var alarm: AlarmScheduler
     private var timer: Job? = null
@@ -63,13 +63,15 @@ class TrackingService : Service() {
             send(if (id == null) Event.WifiLost(now) else Event.WifiConnected(id, now))
         }
         location = LocationSource(this, config) { send(Event.NewFix(it)) }
-        motion = MotionSource(this)
+        motion = createMotion()
         geofence = GeofenceSource(this)
         alarm = AlarmScheduler(this)
         scope.launch {
             for (command in events) handle(command)
         }
     }
+
+    protected open fun createMotion(): MotionDetection = MotionSource(this)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!goForeground()) {
@@ -87,6 +89,8 @@ class TrackingService : Service() {
             runtime.resume()
             watch()
         }
+        // Registering fails silently without the permission, which may have been granted since.
+        if (intent?.action == ACTION_START && watching) motion.start()
         val event = intent?.let { event(it, now) }
         if (event != null) {
             send(event, startId)

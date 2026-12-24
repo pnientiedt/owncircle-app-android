@@ -44,8 +44,9 @@ class TrackingEngine(private val config: TrackingConfig) {
                 is Event.SharingOff -> sharingOff(event.at)
                 is Event.WifiConnected -> wifiConnected(event.wifi, event.at)
                 is Event.WifiLost -> {
+                    val check = leavingCouldGoUnnoticed()
                     s = s.copy(wifi = null)
-                    if (atWifiPlace) startCheck(event.at)
+                    if (check) startCheck(event.at)
                 }
                 is Event.NewFix -> newFix(event.fix)
                 is Event.MotionStarted -> motion(event.vehicle, event.at)
@@ -72,7 +73,18 @@ class TrackingEngine(private val config: TrackingConfig) {
             s = TrackingState(places = s.places)
         }
 
+        /**
+         * True if losing the connected wifi may mean that a place is left while gps is not following:
+         * the wifi proves the place, or is named like one of its networks (a roam not yet confirmed).
+         */
+        private fun leavingCouldGoUnnoticed(): Boolean {
+            if (atWifiPlace) return true
+            val ssid = s.wifi?.ssid ?: return false
+            return !moving && s.places.any { place -> place.id in s.placeIds && place.wifis.any { it.ssid == ssid } }
+        }
+
         private fun wifiConnected(wifi: WifiId, at: Long) {
+            val check = leavingCouldGoUnnoticed()
             s = s.copy(wifi = wifi)
             when (val match = PlaceMatcher.byWifi(s.places, wifi)) {
                 is WifiMatch.Known -> arrive(match.placeIds, wifi, at, before = s.placeIds)
@@ -81,7 +93,7 @@ class TrackingEngine(private val config: TrackingConfig) {
                     if (fix != null && learn(fix, at)) return
                     if (atWifiPlace || s.gps == Gps.OFF) startCheck(at)
                 }
-                WifiMatch.None -> if (atWifiPlace) startCheck(at)
+                WifiMatch.None -> if (check) startCheck(at)
             }
         }
 
@@ -190,6 +202,7 @@ class TrackingEngine(private val config: TrackingConfig) {
             s = s.copy(places = event.places)
             if (!s.sharing) return
             val before = s.placeIds
+            val proven = s.wifiPlaceIds
             val position = s.position?.let { Fix(it.lat, it.lon, it.accuracy, null, event.at) }
             val kept = event.places
                 .filter { it.id in before && (position == null || !PlaceMatcher.surelyOutside(it, position)) }
@@ -206,7 +219,12 @@ class TrackingEngine(private val config: TrackingConfig) {
                 s = s.copy(placeIds = kept + here.map { it.id })
             }
             if (s.placeIds != before) report(event.at)
-            if (s.gps == Gps.OFF) watchArea()
+            // A place that loses its proof by wifi has to be confirmed by a position.
+            if (s.placeIds.any { it in proven }) {
+                startCheck(event.at)
+            } else if (s.gps == Gps.OFF) {
+                watchArea()
+            }
         }
 
         private fun startMoving(vehicle: Boolean, at: Long) {
@@ -253,7 +271,13 @@ class TrackingEngine(private val config: TrackingConfig) {
         fun schedule(consumed: Boolean) {
             val standstill = if (moving) s.stillSince + config.standstillMillis else null
             val next = listOfNotNull(s.checkUntil, standstill, s.heartbeatAt).minOrNull()
-            if (next == s.timerAt && !consumed) return
+            if (!consumed) {
+                if (next == s.timerAt) return
+                // While moving the deadline moves later with almost every fix. The alarm that is set
+                // fires first and the next one is set then, instead of setting it anew each time.
+                val set = s.timerAt
+                if (moving && set != null && next != null && next > set) return
+            }
             s = s.copy(timerAt = next)
             out += Effect.SetTimer(next)
         }

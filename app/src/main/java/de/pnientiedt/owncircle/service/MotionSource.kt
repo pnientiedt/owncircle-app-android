@@ -7,12 +7,18 @@ import com.google.android.gms.location.ActivityTransition
 import com.google.android.gms.location.ActivityTransitionRequest
 import com.google.android.gms.location.DetectedActivity
 
+interface MotionDetection {
+    /** May be called again, for instance once the permission was granted. */
+    fun start()
+    fun stop()
+}
+
 /** Tells when the device starts to walk, run, cycle or drive. */
 @SuppressLint("MissingPermission") // Without the permission the request fails and the geofence remains.
-class MotionSource(private val context: Context) {
+class MotionSource(private val context: Context) : MotionDetection {
     private val client = ActivityRecognition.getClient(context)
 
-    fun start() {
+    override fun start() {
         val transitions = (VEHICLES + ON_FOOT).map {
             ActivityTransition.Builder()
                 .setActivityType(it)
@@ -24,7 +30,7 @@ class MotionSource(private val context: Context) {
         }
     }
 
-    fun stop() {
+    override fun stop() {
         runCatching { client.removeActivityTransitionUpdates(intent()) }
     }
 

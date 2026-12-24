@@ -13,7 +13,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.service.EventLog
+import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.service.TrackingService
+import de.pnientiedt.owncircle.tracking.TrackingState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -61,5 +63,24 @@ class StartScreenTest {
 
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add connected Wi-Fi as a known place"))
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("$time  WifiLost"))
+    }
+
+    @Test
+    fun `granting physical activity while sharing tells the service`() {
+        shadowOf(app).grantPermissions(
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+        )
+        StateStore(app).save(TrackingState(sharing = true))
+        compose.setContent { StartScreen() }
+        compose.waitForIdle()
+        shadowOf(app).clearStartedServices()
+
+        shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.waitForIdle()
+
+        assertEquals(TrackingService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
     }
 }

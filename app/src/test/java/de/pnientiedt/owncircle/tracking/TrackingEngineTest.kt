@@ -294,4 +294,36 @@ class TrackingEngineTest {
         assertEquals(emptyList<Effect.Report>(), run.reports)
         assertEquals(listOf(Gps.FOOT), run.gps)
     }
+
+    @Test
+    fun `losing the wifi after an unconfirmed roam still starts a check`() {
+        val run = atHomeOverWifi()
+            .send(Event.WifiConnected(foreignBssid, MIN))
+            .send(Event.TimerFired(3 * MIN))
+
+        run.send(Event.WifiLost(10 * MIN))
+
+        assertEquals(listOf(Gps.CHECK), run.gps)
+    }
+
+    @Test
+    fun `places that no longer know the connected access point start a check`() {
+        val relearn = home().copy(wifis = listOf(PlaceWifi("HomeNet", listOf(foreignBssid.bssid))))
+        val run = atHomeOverWifi().send(Event.PlacesChanged(listOf(relearn), MIN))
+
+        assertEquals(listOf(Gps.CHECK), run.gps)
+        assertEquals(emptyList<Effect.Report>(), run.reports)
+        assertEquals(setOf("home"), run.state.placeIds)
+    }
+
+    @Test
+    fun `a standstill deadline that only moves later leaves the alarm alone`() {
+        val run = Run(emptyList()).send(Event.NewFix(fix(500.0, at = 0)))
+
+        run.send(Event.NewFix(fix(900.0, at = 30 * SEC)))
+        assertEquals(emptyList<Long?>(), run.timers)
+
+        run.send(Event.TimerFired(5 * MIN))
+        assertEquals(listOf<Long?>(5 * MIN + 30 * SEC), run.timers)
+    }
 }
