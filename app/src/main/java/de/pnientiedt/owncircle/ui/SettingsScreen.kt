@@ -6,6 +6,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
+import de.pnientiedt.owncircle.BuildConfig
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.account.SignInMethod
 
@@ -32,6 +33,8 @@ fun SettingsScreen(model: SettingsViewModel, ownKeyId: String?, signIn: (SignInM
         item {
             TextButton(model::askDeleteData, enabled = !model.busy) { Text(stringResource(R.string.delete_data)) }
         }
+        item { HorizontalDivider() }
+        item { Text(stringResource(R.string.installed_version, BuildConfig.VERSION_NAME)) }
         item { HorizontalDivider() }
         diagnostics(events)
     }

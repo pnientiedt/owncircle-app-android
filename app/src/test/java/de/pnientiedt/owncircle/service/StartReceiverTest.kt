@@ -4,6 +4,11 @@ import android.Manifest
 import android.app.Application
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import de.pnientiedt.owncircle.account.DeviceStore
+import de.pnientiedt.owncircle.report.ReportQueue
+import de.pnientiedt.owncircle.tracking.Effect
+import de.pnientiedt.owncircle.tracking.Places
+import de.pnientiedt.owncircle.tracking.Position
 import de.pnientiedt.owncircle.tracking.TrackingState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,6 +46,20 @@ class StartReceiverTest {
     @Test
     fun `app update starts the service when sharing is on`() {
         assertEquals(TrackingService::class.java.name, startedAfter(Intent.ACTION_MY_PACKAGE_REPLACED, sharing = true))
+    }
+
+    @Test
+    fun `an app update keeps the registration, the places and the waiting positions`() {
+        DeviceStore(app).saveKey("key-id", "key")
+        val queue = ReportQueue(app, 100, { 50 })
+        queue.add(Effect.Report(Position(10.0, 20.0, 5f), setOf("home"), true, 1_000))
+        StateStore(app).save(TrackingState(sharing = true, places = listOf(Places.home())))
+
+        StartReceiver().onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+
+        assertEquals("key", DeviceStore(app).key)
+        assertEquals(1, queue.count())
+        assertEquals(listOf(Places.home()), StateStore(app).load().places)
     }
 
     @Test

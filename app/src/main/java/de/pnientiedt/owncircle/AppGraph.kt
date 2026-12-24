@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.BatteryManager
 import android.os.PowerManager
+import androidx.annotation.VisibleForTesting
 import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.account.DeviceStore
 import de.pnientiedt.owncircle.account.Registration
@@ -22,6 +23,8 @@ import de.pnientiedt.owncircle.service.TrackingService
 import de.pnientiedt.owncircle.tracking.Place
 import de.pnientiedt.owncircle.tracking.TrackingConfig
 import de.pnientiedt.owncircle.tracking.TrackingState
+import de.pnientiedt.owncircle.update.Updater
+import de.pnientiedt.owncircle.update.Updates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,6 +53,13 @@ class AppGraph private constructor(private val context: Context) {
     val session: Session = Session(context, api, { deviceStore.keyId }, ::handOver)
     val backend: Backend = SignedInBackend(api, session)
     val registration: Registration = Registration(backend, deviceStore, android.os.Build.MODEL.orEmpty(), ::send)
+
+    /** For what must go on when a screen is left or drawn anew, a download for example. */
+    val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    var updates = Updates(
+        context, Updater(Updater.client()), BuildConfig.VERSION_CODE, BuildConfig.UPDATES, System::currentTimeMillis,
+    )
+        @VisibleForTesting set
 
     init {
         queue.onAdded = delivery::trigger

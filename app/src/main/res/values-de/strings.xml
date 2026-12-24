@@ -93,4 +93,12 @@
     <string name="confirm_revoke">„%1$s“ sperren? Danach ist keine Verbindung mehr möglich.</string>
     <string name="confirm_leave">Circle „%1$s“ verlassen? Die Mitglieder sehen deinen Standort dann nicht mehr.</string>
     <string name="confirm_delete_data">Dein Konto und alle deine Daten samt Standortverlauf löschen? Das Teilen wird beendet. Das lässt sich nicht rückgängig machen.</string>
+    <string name="update_available">Update auf %1$s verfügbar</string>
+    <string name="install">Installieren</string>
+    <string name="loading">Lädt…</string>
+    <string name="loading_percent">Lädt… %1$d %%</string>
+    <string name="error_update_download">Das Laden hat nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.</string>
+    <string name="error_update_invalid">Die geladene Datei passt nicht zu dieser App und wurde nicht installiert.</string>
+    <string name="error_update_install">Der Installer ließ sich nicht öffnen.</string>
+    <string name="installed_version">Version %1$s</string>
 </resources>

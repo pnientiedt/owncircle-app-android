@@ -46,9 +46,12 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            // Another application id: the released APK would not replace it.
+            buildConfigField("boolean", "UPDATES", "false")
         }
         release {
             isMinifyEnabled = false
+            buildConfigField("boolean", "UPDATES", "true")
             signingConfig = signingConfigs.getByName("release")
         }
     }

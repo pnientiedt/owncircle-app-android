@@ -6,7 +6,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +31,7 @@ import de.pnientiedt.owncircle.service.LocationSource
 import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.service.TrackingService
 import de.pnientiedt.owncircle.status.deviceState
+import kotlinx.coroutines.launch
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
@@ -103,7 +103,8 @@ class MainActivity : ComponentActivity() {
                 Surface {
                     val tick = rememberTick()
                     val step = remember(tick, onboarding.busy, onboarding.step) { onboarding.step }
-                    Box(Modifier.safeDrawingPadding()) {
+                    Column(Modifier.safeDrawingPadding()) {
+                        Update()
                         if (step != Step.DONE) {
                             val signIn = rememberSignIn(graph.session, onboarding, ::startOver) { onboarding.signedIn() }
                             OnboardingScreen(onboarding, step, signIn)
@@ -113,6 +114,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun Update() {
+        val updates = graph.updates
+        val release = updates.offer ?: return
+        UpdateBanner(release.version, updates.busy, updates.progress, updates.error) {
+            graph.main.launch { updates.install() }
         }
     }
 
@@ -145,8 +155,19 @@ class MainActivity : ComponentActivity() {
         recreate()
     }
 
+    override fun onStart() {
+        super.onStart()
+        graph.main.launch { graph.updates.check() }
+    }
+
     override fun onResume() {
         super.onResume()
         graph.send()
+        graph.main.launch { graph.updates.resumed() }
+    }
+
+    override fun onPause() {
+        graph.updates.paused()
+        super.onPause()
     }
 }
