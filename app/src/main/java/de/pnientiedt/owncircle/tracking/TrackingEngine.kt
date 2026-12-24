@@ -1,0 +1,260 @@
+package de.pnientiedt.owncircle.tracking
+
+/**
+ * Takes all decisions of the tracking: an event goes in, the new state and the orders come out.
+ *
+ * Three situations exist while sharing: a known wifi proves the places (gps off), the device moves
+ * (FOOT, VEHICLE or a CHECK after the wifi was lost) or it rests (gps off).
+ */
+class TrackingEngine(private val config: TrackingConfig) {
+
+    fun handle(state: TrackingState, event: Event): Pair<TrackingState, List<Effect>> {
+        val step = Step(state)
+        step.apply(event)
+        if (step.s.sharing) step.schedule(consumed = event is Event.TimerFired)
+        return step.s to step.out
+    }
+
+    /** The orders that bring a fresh process back in line with a stored state. */
+    fun resume(state: TrackingState): List<Effect> {
+        if (!state.sharing) return emptyList()
+        val step = Step(state)
+        step.out += Effect.SetGps(state.gps)
+        step.out += Effect.SetTimer(state.timerAt)
+        if (state.gps == Gps.OFF) step.watchArea()
+        return step.out
+    }
+
+    private inner class Step(var s: TrackingState) {
+        val out = mutableListOf<Effect>()
+
+        private val moving get() = s.gps == Gps.FOOT || s.gps == Gps.VEHICLE
+        private val atWifiPlace get() = s.wifiPlaceIds.isNotEmpty()
+
+        fun apply(event: Event) {
+            if (event is Event.PlacesChanged) return placesChanged(event)
+            if (event is Event.SharingOn) return sharingOn(event.at)
+            if (!s.sharing) {
+                // The wifi is remembered so that switching sharing on knows where it is.
+                if (event is Event.WifiConnected) s = s.copy(wifi = event.wifi)
+                if (event is Event.WifiLost) s = s.copy(wifi = null)
+                return
+            }
+            when (event) {
+                is Event.SharingOff -> sharingOff(event.at)
+                is Event.WifiConnected -> wifiConnected(event.wifi, event.at)
+                is Event.WifiLost -> {
+                    s = s.copy(wifi = null)
+                    if (atWifiPlace) startCheck(event.at)
+                }
+                is Event.NewFix -> newFix(event.fix)
+                is Event.MotionStarted -> motion(event.vehicle, event.at)
+                is Event.LeftGeofence -> if (!atWifiPlace && s.gps == Gps.OFF) startMoving(false, event.at)
+                is Event.TimerFired -> timerFired(event.at)
+                is Event.SharingOn, is Event.PlacesChanged -> Unit
+            }
+        }
+
+        private fun sharingOn(at: Long) {
+            if (s.sharing) return
+            val wifi = s.wifi
+            s = TrackingState(sharing = true, places = s.places)
+            startMoving(false, at)
+            if (wifi != null) wifiConnected(wifi, at)
+        }
+
+        private fun sharingOff(at: Long) {
+            s = s.copy(sharing = false)
+            report(at)
+            out += Effect.SetGps(Gps.OFF)
+            out += Effect.SetTimer(null)
+            s = TrackingState(places = s.places, wifi = s.wifi)
+        }
+
+        private fun wifiConnected(wifi: WifiId, at: Long) {
+            s = s.copy(wifi = wifi)
+            when (val match = PlaceMatcher.byWifi(s.places, wifi)) {
+                is WifiMatch.Known -> arrive(match.placeIds, wifi, at, before = s.placeIds)
+                is WifiMatch.SsidOnly -> {
+                    val fix = s.lastFix?.takeIf { at - it.at <= config.freshFixMillis }
+                    if (fix != null && learn(fix, at)) return
+                    if (atWifiPlace || s.gps == Gps.OFF) startCheck(at)
+                }
+                WifiMatch.None -> if (atWifiPlace) startCheck(at)
+            }
+        }
+
+        /** Learns the connected access point for every place with its network name that the fix is in. */
+        private fun learn(fix: Fix, at: Long): Boolean {
+            val wifi = s.wifi ?: return false
+            val match = PlaceMatcher.byWifi(s.places, wifi) as? WifiMatch.SsidOnly ?: return false
+            val here = match.places.filter { PlaceMatcher.inside(it, fix, config.sufficientAccuracy) }
+            if (here.isEmpty()) return false
+            here.forEach { addBssid(it, wifi) }
+            arrive(here.map { it.id }.toSet(), wifi, at, before = s.placeIds)
+            return true
+        }
+
+        private fun addBssid(place: Place, wifi: WifiId) {
+            out += Effect.LearnBssid(place, wifi)
+            val learned = place.copy(
+                wifis = place.wifis.map {
+                    if (it.ssid == wifi.ssid) it.copy(bssids = it.bssids + wifi.bssid.lowercase()) else it
+                },
+            )
+            s = s.copy(places = s.places.map { if (it.id == place.id && it.circleId == place.circleId) learned else it })
+        }
+
+        private fun arrive(ids: Set<String>, wifi: WifiId, at: Long, before: Set<String>) {
+            val main = s.places.filter { it.id in ids }.minBy { it.radius }
+            val centre = Fix(main.lat, main.lon, main.radius.toFloat(), null, at)
+            // The same network in another circle's place at the same spot is learned right away.
+            val twins = s.places.filter { place ->
+                place.id !in ids && place.wifis.any { it.ssid == wifi.ssid } &&
+                    !PlaceMatcher.knows(place, wifi) &&
+                    PlaceMatcher.distance(place.lat, place.lon, centre.lat, centre.lon) <= place.radius
+            }
+            twins.forEach { addBssid(it, wifi) }
+            val proven = ids + twins.map { it.id }
+            val kept = s.places.filter { it.id in s.placeIds && !PlaceMatcher.surelyOutside(it, centre) }.map { it.id }
+            val now = proven + kept
+            val changed = now != before
+            val gpsChanged = s.gps != Gps.OFF
+            s = s.copy(
+                placeIds = now,
+                wifiPlaceIds = proven,
+                position = centre.position,
+                checkUntil = null,
+                anchor = null,
+            )
+            setGps(Gps.OFF)
+            if (changed) report(at)
+            // The geofence is the second line of defence if the loss of the wifi is noticed late.
+            if (changed || gpsChanged) watchArea()
+        }
+
+        private fun newFix(fix: Fix) {
+            s = s.copy(lastFix = fix)
+            if (atWifiPlace || s.gps == Gps.OFF) return
+            if (learn(fix, fix.at)) return
+
+            val left = s.places.filter { it.id in s.placeIds && PlaceMatcher.surelyOutside(it, fix) }.map { it.id }
+            val entered = s.places.filter { PlaceMatcher.inside(it, fix, config.sufficientAccuracy) }.map { it.id }
+            val now = s.placeIds - left.toSet() + entered
+            val changed = now != s.placeIds
+
+            if (moving) {
+                s = s.copy(placeIds = now, position = fix.position)
+                report(fix.at)
+                if ((fix.speed ?: 0f) >= config.vehicleSpeed) setGps(Gps.VEHICLE)
+                followStandstill(fix)
+                return
+            }
+
+            // Checking: only changes matter, and an uncertain fix must not move the position.
+            if (changed) {
+                s = s.copy(placeIds = now, position = fix.position)
+                report(fix.at)
+            }
+            if (left.isNotEmpty() && now.all { it in entered }) {
+                startMoving((fix.speed ?: 0f) >= config.vehicleSpeed, fix.at)
+            } else if (s.checkUntil?.let { fix.at >= it } == true) {
+                rest(fix.at)
+            }
+        }
+
+        private fun followStandstill(fix: Fix) {
+            if (fix.accuracy > config.sufficientAccuracy) return
+            val anchor = s.anchor
+            if (anchor == null || PlaceMatcher.distance(anchor.lat, anchor.lon, fix.lat, fix.lon) > config.movementRadius) {
+                s = s.copy(anchor = fix.position, stillSince = fix.at)
+            } else if (fix.at - s.stillSince >= config.standstillMillis) {
+                rest(fix.at)
+            }
+        }
+
+        private fun motion(vehicle: Boolean, at: Long) {
+            if (atWifiPlace || s.gps == Gps.CHECK) return
+            startMoving(vehicle, at)
+        }
+
+        private fun timerFired(at: Long) {
+            val checkOver = s.checkUntil?.let { at >= it } == true
+            val stoodStill = moving && at - s.stillSince >= config.standstillMillis
+            if (checkOver || stoodStill) rest(at)
+            if (s.heartbeatAt?.let { at >= it } == true) report(at)
+        }
+
+        private fun placesChanged(event: Event.PlacesChanged) {
+            s = s.copy(places = event.places)
+            if (!s.sharing) return
+            val before = s.placeIds
+            val position = s.position?.let { Fix(it.lat, it.lon, it.accuracy, null, event.at) }
+            val kept = event.places
+                .filter { it.id in before && (position == null || !PlaceMatcher.surelyOutside(it, position)) }
+                .map { it.id }
+                .toSet()
+            s = s.copy(placeIds = kept, wifiPlaceIds = emptySet())
+
+            val wifi = s.wifi
+            val match = wifi?.let { PlaceMatcher.byWifi(event.places, it) }
+            if (wifi != null && match is WifiMatch.Known) return arrive(match.placeIds, wifi, event.at, before)
+
+            if (position != null) {
+                val here = event.places.filter { PlaceMatcher.inside(it, position, config.sufficientAccuracy) }
+                s = s.copy(placeIds = kept + here.map { it.id })
+            }
+            if (s.placeIds != before) report(event.at)
+            if (s.gps == Gps.OFF) watchArea()
+        }
+
+        private fun startMoving(vehicle: Boolean, at: Long) {
+            setGps(if (vehicle) Gps.VEHICLE else Gps.FOOT)
+            s = s.copy(checkUntil = null, anchor = null, stillSince = at)
+        }
+
+        private fun startCheck(at: Long) {
+            val running = s.checkUntil.takeIf { s.gps == Gps.CHECK }
+            s = s.copy(wifiPlaceIds = emptySet(), checkUntil = running ?: (at + config.checkMillis), anchor = null)
+            setGps(Gps.CHECK)
+        }
+
+        private fun rest(at: Long) {
+            setGps(Gps.OFF)
+            s = s.copy(checkUntil = null, anchor = null, heartbeatAt = s.heartbeatAt ?: (at + config.heartbeatMillis))
+            watchArea()
+        }
+
+        private fun setGps(mode: Gps) {
+            if (s.gps == mode) return
+            s = s.copy(gps = mode)
+            out += Effect.SetGps(mode)
+        }
+
+        /** Without any known position there is nothing to report, only the next heartbeat. */
+        private fun report(at: Long) {
+            s = s.copy(heartbeatAt = at + config.heartbeatMillis)
+            val position = s.position ?: return
+            out += Effect.Report(position, s.placeIds, s.sharing, at)
+        }
+
+        fun watchArea() {
+            val place = s.places.filter { it.id in s.placeIds }.minByOrNull { it.radius }
+            val position = s.position
+            if (place != null) {
+                out += Effect.WatchArea(place.lat, place.lon, place.radius)
+            } else if (position != null) {
+                out += Effect.WatchArea(position.lat, position.lon, config.defaultRadius)
+            }
+        }
+
+        /** There is one alarm; it is set to whatever is due first. */
+        fun schedule(consumed: Boolean) {
+            val standstill = if (moving) s.stillSince + config.standstillMillis else null
+            val next = listOfNotNull(s.checkUntil, standstill, s.heartbeatAt).minOrNull()
+            if (next == s.timerAt && !consumed) return
+            s = s.copy(timerAt = next)
+            out += Effect.SetTimer(next)
+        }
+    }
+}
