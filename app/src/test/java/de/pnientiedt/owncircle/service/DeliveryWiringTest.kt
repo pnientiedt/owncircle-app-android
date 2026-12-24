@@ -59,6 +59,22 @@ class DeliveryWiringTest {
     }
 
     @Test
+    fun `places that cannot be handed to the service are reported as such`() {
+        StateStore(app).save(TrackingState(sharing = true))
+
+        assertEquals(false, AppGraph.get(app).applyPlaces(listOf(Places.home())))
+    }
+
+    @Test
+    fun `wiping forgets the events too`() {
+        EventLog(app).add(1, "WifiLost")
+
+        AppGraph.get(app).wipe()
+
+        assertEquals(emptyList<LogEntry>(), EventLog(app).entries())
+    }
+
+    @Test
     fun `places loaded while sharing go through the service`() {
         shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
         StateStore(app).save(TrackingState(sharing = true))

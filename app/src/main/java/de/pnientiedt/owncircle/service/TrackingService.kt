@@ -262,10 +262,15 @@ open class TrackingService : Service() {
         private const val TIMER_SLACK = 50L
 
         /** Switches sharing on, or brings the service back if it is already on. */
-        fun start(context: Context) = launch(context, intent(context, ACTION_START))
+        fun start(context: Context) {
+            launch(context, intent(context, ACTION_START))
+        }
 
         fun stop(context: Context) {
-            if (mayRun(context)) return launch(context, intent(context, ACTION_STOP))
+            if (mayRun(context)) {
+                launch(context, intent(context, ACTION_STOP))
+                return
+            }
             // Without the permission there is no service to ask.
             val store = StateStore(context)
             store.save(store.load().copy(sharing = false))
@@ -276,7 +281,8 @@ open class TrackingService : Service() {
             if (StateStore(context).load().sharing) launch(context, intent(context, ACTION_REFRESH))
         }
 
-        fun setPlaces(context: Context, places: List<Place>) =
+        /** False if the places could not be handed to the service. */
+        fun setPlaces(context: Context, places: List<Place>): Boolean =
             launch(context, intent(context, ACTION_PLACES).putExtra(EXTRA_PLACES, Json.encodeToString(places)))
 
         fun deliver(context: Context, action: String, vehicle: Boolean = false) {
@@ -291,11 +297,11 @@ open class TrackingService : Service() {
         private fun intent(context: Context, action: String) =
             Intent(context, TrackingService::class.java).setAction(action)
 
-        private fun launch(context: Context, intent: Intent) {
+        private fun launch(context: Context, intent: Intent): Boolean {
             // A location service that cannot go to the foreground would crash the app.
-            if (!mayRun(context)) return
+            if (!mayRun(context)) return false
             // Android refuses starts from the background in rare cases; the next event tries again.
-            runCatching { context.startForegroundService(intent) }
+            return runCatching { context.startForegroundService(intent) }.isSuccess
         }
     }
 }

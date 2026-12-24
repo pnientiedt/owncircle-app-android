@@ -6,19 +6,15 @@ import android.location.LocationManager
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.account.Registration
-import de.pnientiedt.owncircle.service.EventLog
 import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.service.TrackingService
 import de.pnientiedt.owncircle.status.StatusProblem
@@ -30,9 +26,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 class StatusScreenTest {
@@ -105,14 +98,5 @@ class StatusScreenTest {
         compose.waitForIdle()
 
         assertEquals(TrackingService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
-    }
-
-    @Test
-    fun `the diagnostics show events to the second`() {
-        EventLog(app).add(1_000_000, "WifiLost")
-        val time = SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date(1_000_000))
-        compose.setContent { Diagnostics() }
-
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("$time  WifiLost"))
     }
 }

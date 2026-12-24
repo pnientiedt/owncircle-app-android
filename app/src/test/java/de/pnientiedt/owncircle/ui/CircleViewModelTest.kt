@@ -6,6 +6,10 @@ import de.pnientiedt.owncircle.FakeAuth
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.api.KeyInfo
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -127,6 +131,34 @@ class CircleViewModelTest {
         model.confirm()
 
         assertEquals(listOf("stop sharing", "deleteMe", "deleteMe", "deleteMe", "wipe"), log)
+    }
+
+    @Test
+    fun `the sender is held back for the whole deletion`() = runBlocking {
+        val model = SettingsViewModel(
+            backend, auth, stopSharing = { log += "stop sharing" }, wipe = { log += "wipe" },
+            holdSending = { deletion -> log += "hold"; deletion(); log += "release" },
+        )
+
+        model.askDeleteData()
+        model.confirm()
+
+        assertEquals(listOf("stop sharing", "hold", "deleteMe", "wipe", "release"), log)
+    }
+
+    @Test
+    fun `a double tap creates one adapter key`() = runBlocking {
+        backend.circle()
+        val model = circle()
+        val gate = CompletableDeferred<Unit>()
+        backend.gate = gate
+
+        val first = launch(start = CoroutineStart.UNDISPATCHED) { model.createAdapterKey("ioBroker") }
+        val second = launch(start = CoroutineStart.UNDISPATCHED) { model.createAdapterKey("ioBroker") }
+        gate.complete(Unit)
+        listOf(first, second).joinAll()
+
+        assertEquals(listOf("createAdapterKey ioBroker"), log)
     }
 
     @Test

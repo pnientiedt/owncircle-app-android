@@ -14,6 +14,8 @@ class EventLog(context: Context) {
         preferences.edit { putString(KEY, entries.take(LIMIT).joinToString("\n") { "${it.at} ${it.text}" }) }
     }
 
+    fun clear() = preferences.edit { clear() }
+
     /** Newest first. */
     fun entries(): List<LogEntry> = preferences.getString(KEY, null).orEmpty()
         .lineSequence()

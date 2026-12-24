@@ -30,8 +30,10 @@ class StatusViewModelTest {
     private var device = DeviceState(true, true, true, true, true, true)
     private var queued = 0
 
+    private var refreshed = 0
+
     private fun viewModel() = StatusViewModel(
-        StateStore(app), store, { queued }, { device }, Registration(backend, store, "Phone"),
+        StateStore(app), store, { queued }, { device }, Registration(backend, store, "Phone"), { refreshed++ },
     )
 
     @Test
@@ -84,6 +86,7 @@ class StatusViewModelTest {
 
         assertEquals("ocd_d1", store.key)
         assertEquals(emptyList<StatusProblem>(), model.status.problems)
+        assertEquals(1, refreshed)
     }
 
     @Test

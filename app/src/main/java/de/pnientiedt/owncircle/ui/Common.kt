@@ -118,7 +118,8 @@ fun PermissionButton(
     val context = LocalContext.current
     var refused by remember(permissions) { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        refused = result.values.none { it }
+        // "Approximate only" for the precise location is a refusal too.
+        refused = !result.values.all { it }
     }
     Button(
         modifier = modifier,

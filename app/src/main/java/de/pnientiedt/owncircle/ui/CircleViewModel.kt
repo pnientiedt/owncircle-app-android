@@ -75,8 +75,10 @@ class CircleViewModel(
 
     suspend fun revokeInvitation(email: String) = attempt { change { backend.revokeInvitation(it, email) } }
 
-    suspend fun createAdapterKey(label: String) = attempt {
-        change { newKey = backend.createAdapterKey(it, label.trim()).key }
+    suspend fun createAdapterKey(label: String) {
+        // A second tap while the first is under way would make a second key.
+        if (busy) return
+        attempt { change { newKey = backend.createAdapterKey(it, label.trim()).key } }
     }
 
     fun dismissKey() {

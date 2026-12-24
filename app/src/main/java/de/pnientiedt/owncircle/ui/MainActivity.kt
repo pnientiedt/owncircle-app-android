@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
                 val app = applicationContext
                 StatusViewModel(
                     StateStore(app), graph.deviceStore, graph.queue::count, { deviceState(app) }, graph.registration,
+                    { TrackingService.refresh(app) },
                 )
             }
         }
@@ -88,6 +89,7 @@ class MainActivity : ComponentActivity() {
                 val app = applicationContext
                 SettingsViewModel(
                     graph.backend, graph.session, { TrackingService.stop(app) }, graph::wipe,
+                    { deletion -> graph.sender.held(deletion) },
                 )
             }
         }

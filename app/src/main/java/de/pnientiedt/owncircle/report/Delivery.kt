@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.report
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -22,14 +23,25 @@ class Delivery(
             while (true) {
                 val pause = wait
                 if (pause == null) triggers.receive() else withTimeoutOrNull(pause) { triggers.receive() }
-                val result = flush()
-                if (result == FlushResult.Blocked) onBlocked()
-                wait = (result as? FlushResult.Retry)?.afterMs
+                wait = try {
+                    val result = flush()
+                    if (result == FlushResult.Blocked) onBlocked()
+                    (result as? FlushResult.Retry)?.afterMs
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A broken database, say. Nothing is lost by waiting; a new report tries at once.
+                    FAILED_WAIT
+                }
             }
         }
     }
 
     fun trigger() {
         triggers.trySend(Unit)
+    }
+
+    private companion object {
+        const val FAILED_WAIT = 900_000L
     }
 }

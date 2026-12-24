@@ -16,6 +16,7 @@ import de.pnientiedt.owncircle.report.Delivery
 import de.pnientiedt.owncircle.report.FlushResult
 import de.pnientiedt.owncircle.report.ReportQueue
 import de.pnientiedt.owncircle.report.ReportSender
+import de.pnientiedt.owncircle.service.EventLog
 import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.service.TrackingService
 import de.pnientiedt.owncircle.tracking.Place
@@ -75,6 +76,7 @@ class AppGraph private constructor(private val context: Context) {
         deviceStore.clear()
         queue.clear()
         prefs.clear()
+        EventLog(context).clear()
         StateStore(context).save(TrackingState())
     }
 
@@ -85,11 +87,13 @@ class AppGraph private constructor(private val context: Context) {
     }
 
     /** Hands places from the backend to the tracking. Call on the main thread, like all state changes. */
-    fun applyPlaces(places: List<Place>) {
+    fun applyPlaces(places: List<Place>): Boolean {
         val store = StateStore(context)
         val state = store.load()
         // With sharing off nobody has to act on them, and no service is started for it.
-        if (state.sharing) TrackingService.setPlaces(context, places) else store.save(state.copy(places = places))
+        if (state.sharing) return TrackingService.setPlaces(context, places)
+        store.save(state.copy(places = places))
+        return true
     }
 
     private suspend fun flushAwake(): FlushResult {

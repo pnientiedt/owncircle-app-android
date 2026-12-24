@@ -29,9 +29,3 @@ fun rememberEvents(context: Context = LocalContext.current): List<LogEntry> {
     val tick = rememberTick()
     return remember(tick) { EventLog(context).entries() }
 }
-
-@Composable
-fun Diagnostics() {
-    val entries = rememberEvents()
-    ScreenList { diagnostics(entries) }
-}

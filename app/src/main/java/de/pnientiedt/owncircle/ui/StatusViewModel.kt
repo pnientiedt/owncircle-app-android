@@ -23,6 +23,7 @@ class StatusViewModel(
     private val queued: () -> Int,
     private val device: () -> DeviceState,
     private val registration: Registration,
+    private val onRegistered: () -> Unit = {},
 ) : ScreenModel() {
     val status: Status
         get() {
@@ -40,5 +41,9 @@ class StatusViewModel(
     /** Permissions and state change outside of the app's screens. */
     fun refresh() = changed()
 
-    suspend fun registerAgain() = attempt { registration.ensure() }
+    suspend fun registerAgain() = attempt {
+        registration.ensure()
+        // The notification still says that the device is blocked.
+        onRegistered()
+    }
 }

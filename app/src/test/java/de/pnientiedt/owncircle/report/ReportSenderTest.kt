@@ -11,6 +11,8 @@ import de.pnientiedt.owncircle.tracking.Position
 import de.pnientiedt.owncircle.tracking.WifiId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -38,6 +40,7 @@ class ReportSenderTest {
     private val queue = ReportQueue(app, 10_000, battery = { 80 })
     private val store = DeviceStore(app)
     private val places = mutableListOf<List<Place>>()
+    private var placesArrive = true
 
     private class Request(val method: String, val path: String, val auth: String?, val body: String) {
         val ids get() = Json.parseToJsonElement(body).jsonObject.getValue("reports").jsonArray
@@ -81,7 +84,7 @@ class ReportSenderTest {
         ),
         store,
         clock = { 123_456 },
-        onPlaces = { places += it },
+        onPlaces = { places += it; placesArrive },
     )
 
     private fun add(vararg times: Long) = times.forEach {
@@ -266,6 +269,59 @@ class ReportSenderTest {
     }
 
     @Test
+    fun `places that did not reach the tracking are not taken as loaded`() {
+        add(1)
+        val sender = sender()
+        answer = { if (it.path == "/v1/device/places") MockResponse().setBody(placesJson) else ok("v2") }
+        placesArrive = false
+        flush(sender)
+        assertEquals("v1", store.placesVersion)
+
+        placesArrive = true
+        flush(sender)
+        flush(sender)
+
+        assertEquals("v2", store.placesVersion)
+        assertEquals(2, places.size)
+    }
+
+    @Test
+    fun `a refusal of the old key does not block a new one`() {
+        add(1)
+        val sender = sender()
+        answer = {
+            if (it.auth == "Device ocd_test") {
+                // The new key is saved while the request with the old one is under way.
+                store.saveKey("k2", "ocd_new")
+                status(401)
+            } else {
+                ok()
+            }
+        }
+
+        assertEquals(FlushResult.Retry(0), flush(sender))
+        assertEquals(false, store.blocked)
+        assertEquals(FlushResult.Done, flush(sender))
+        assertEquals(0, queue.count())
+    }
+
+    @Test
+    fun `nothing is sent while the sender is held back`() = runBlocking {
+        add(1)
+        val sender = sender()
+
+        val waiting = sender.held {
+            val flush = async(Dispatchers.IO) { sender.flush() }
+            delay(200)
+            assertEquals(0, requests.size)
+            flush
+        }
+
+        assertEquals(FlushResult.Done, waiting.await())
+        assertEquals(1, positions.size)
+    }
+
+    @Test
     fun `places can be refreshed without a report`() {
         store.placesVersion = null
         answer = { MockResponse().setBody(placesJson) }
@@ -302,6 +358,17 @@ class ReportSenderTest {
         flush(sender)
 
         assertEquals(1, requests.size)
+    }
+
+    @Test
+    fun `access points noted at the same time are all kept`() {
+        val threads = (0 until 8).map { thread ->
+            Thread { repeat(25) { DeviceStore(app).addBssid("c1", "p$thread-$it", WifiId("HomeNet", "aa")) } }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join() }
+
+        assertEquals(200, store.pendingBssids().size)
     }
 
     @Test

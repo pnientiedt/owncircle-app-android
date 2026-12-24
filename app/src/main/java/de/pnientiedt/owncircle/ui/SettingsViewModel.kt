@@ -14,6 +14,8 @@ class SettingsViewModel(
     private val stopSharing: () -> Unit,
     /** Forgets everything on the device, the sign in included. */
     private val wipe: () -> Unit,
+    /** Runs the deletion while no report is on its way to the backend. */
+    private val holdSending: suspend (suspend () -> Unit) -> Unit = { it() },
 ) : ScreenModel() {
     var devices by mutableStateOf(emptyList<KeyInfo>())
         private set
@@ -29,11 +31,15 @@ class SettingsViewModel(
         // With an expired sign in nothing could be deleted, so tracking stays on.
         auth.idToken()
         stopSharing()
-        // The backend deletes in portions and says whether it is through.
-        do {
-            val reply = backend.deleteMe()
-        } while (!reply.done)
-        wipe()
+        // A report arriving during the deletion could be stored again, the last one of
+        // stopSharing included. After the wipe there is no key to send it with.
+        holdSending {
+            // The backend deletes in portions and says whether it is through.
+            do {
+                val reply = backend.deleteMe()
+            } while (!reply.done)
+            wipe()
+        }
         devices = emptyList()
     }
 }

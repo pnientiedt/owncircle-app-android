@@ -58,6 +58,21 @@ class DeliveryTest {
     }
 
     @Test
+    fun `an unexpected failure does not end the sending and is not repeated at once`() = runTest {
+        var broken = true
+        val delivery = Delivery(backgroundScope, { flushes++; check(!broken); FlushResult.Done }, {})
+
+        delivery.trigger()
+        runCurrent()
+        advanceTimeBy(899_999)
+        assertEquals(1, flushes)
+
+        broken = false
+        advanceTimeBy(2)
+        assertEquals(2, flushes)
+    }
+
+    @Test
     fun `a blocked device is told once per attempt and not retried on its own`() = runTest {
         result = FlushResult.Blocked
         delivery().trigger()

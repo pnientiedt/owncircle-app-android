@@ -13,6 +13,7 @@ import de.pnientiedt.owncircle.api.Member
 import de.pnientiedt.owncircle.api.NewKey
 import de.pnientiedt.owncircle.api.PlaceInput
 import de.pnientiedt.owncircle.tracking.Place
+import kotlinx.coroutines.CompletableDeferred
 
 class FakeAuth(override var signedIn: Boolean = true) : Auth {
     var expired = false
@@ -35,7 +36,11 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     /** Thrown by the next call. */
     var failure: Exception? = null
 
+    /** While set, calls wait for it. */
+    var gate: CompletableDeferred<Unit>? = null
+
     private suspend fun call(text: String? = null) {
+        gate?.await()
         failure?.let { failure = null; throw it }
         auth.idToken()
         text?.let { calls += it }

@@ -36,18 +36,29 @@ class DeviceStore(context: Context) {
         get() = preferences.getBoolean("blocked", false)
         set(value) = preferences.edit { putBoolean("blocked", value) }
 
-    fun saveKey(keyId: String, key: String) = preferences.edit {
-        putString("keyId", keyId)
-        putString("key", key)
-        remove("blocked")
-        // The places may belong to another account or be outdated.
-        remove("placesVersion")
+    fun saveKey(keyId: String, key: String) = synchronized(lock) {
+        preferences.edit {
+            putString("keyId", keyId)
+            putString("key", key)
+            remove("blocked")
+            // The places may belong to another account or be outdated.
+            remove("placesVersion")
+        }
     }
 
-    fun addBssid(circleId: String, placeId: String, wifi: WifiId) =
-        saveBssids(pendingBssids() + PendingBssid(circleId, placeId, wifi.ssid, wifi.bssid))
+    /** Blocks sending if [refused] still is the key; false if there is a newer one. */
+    fun block(refused: String): Boolean = synchronized(lock) {
+        if (key != refused) return false
+        blocked = true
+        true
+    }
 
-    fun removeBssid(pending: PendingBssid) = saveBssids(pendingBssids() - pending)
+    // Added by the service and removed by the sender, on different threads.
+    fun addBssid(circleId: String, placeId: String, wifi: WifiId) = synchronized(lock) {
+        saveBssids(pendingBssids() + PendingBssid(circleId, placeId, wifi.ssid, wifi.bssid))
+    }
+
+    fun removeBssid(pending: PendingBssid) = synchronized(lock) { saveBssids(pendingBssids() - pending) }
 
     fun pendingBssids(): Set<PendingBssid> = preferences.getStringSet("bssids", emptySet()).orEmpty()
         .map { Json.decodeFromString<PendingBssid>(it) }
@@ -57,4 +68,8 @@ class DeviceStore(context: Context) {
         preferences.edit { putStringSet("bssids", bssids.map { Json.encodeToString(it) }.toSet()) }
 
     fun clear() = preferences.edit { clear() }
+
+    private companion object {
+        val lock = Any()
+    }
 }

@@ -28,10 +28,14 @@ class ReportSender(
     private val api: ApiClient,
     private val deviceStore: DeviceStore,
     private val clock: () -> Long,
-    private val onPlaces: suspend (List<Place>) -> Unit,
+    /** False if the places did not arrive; they are loaded again then. */
+    private val onPlaces: suspend (List<Place>) -> Boolean,
 ) {
     private val running = Mutex()
     private var failures = 0
+
+    /** Runs [block] once a running flush is through; nothing is sent until it returns. */
+    suspend fun <T> held(block: suspend () -> T): T = running.withLock { block() }
 
     suspend fun flush(): FlushResult = running.withLock {
         val key = deviceStore.key ?: return FlushResult.NotRegistered
@@ -48,11 +52,11 @@ class ReportSender(
             failures = 0
             FlushResult.Done
         } catch (e: ApiException) {
-            if (e.status == 401) {
-                deviceStore.blocked = true
-                FlushResult.Blocked
-            } else {
-                retry()
+            when {
+                e.status != 401 -> retry()
+                deviceStore.block(key) -> FlushResult.Blocked
+                // There is a new key by now: once more, with that one.
+                else -> FlushResult.Retry(0)
             }
         } catch (e: IOException) {
             retry()
@@ -89,7 +93,10 @@ class ReportSender(
 
     private suspend fun loadPlaces(key: String) {
         val loaded = api.devicePlaces(key)
-        onPlaces(loaded.places)
+        if (!onPlaces(loaded.places)) {
+            deviceStore.placesStale = true
+            return
+        }
         deviceStore.placesVersion = loaded.placesVersion
         deviceStore.placesStale = false
     }

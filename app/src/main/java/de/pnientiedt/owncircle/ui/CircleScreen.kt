@@ -111,7 +111,10 @@ fun CircleScreen(model: CircleViewModel, signIn: () -> Unit = {}) {
                             { label = it.take(50) },
                             label = { Text(stringResource(R.string.key_label)) },
                         )
-                        Button({ model.act { model.createAdapterKey(label) } }, enabled = label.isNotBlank()) {
+                        Button(
+                            { model.act { model.createAdapterKey(label) } },
+                            enabled = label.isNotBlank() && !model.busy,
+                        ) {
                             Text(stringResource(R.string.create_key))
                         }
                     }
