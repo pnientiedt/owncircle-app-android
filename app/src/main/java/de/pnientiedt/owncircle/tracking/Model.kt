@@ -1,0 +1,76 @@
+package de.pnientiedt.owncircle.tracking
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class PlaceWifi(val ssid: String, val bssids: List<String>)
+
+@Serializable
+data class Place(
+    val id: String,
+    val circleId: String,
+    val name: String,
+    val lat: Double,
+    val lon: Double,
+    val radius: Double,
+    val home: Boolean = false,
+    val wifis: List<PlaceWifi> = emptyList(),
+)
+
+@Serializable
+data class Position(val lat: Double, val lon: Double, val accuracy: Float)
+
+@Serializable
+data class Fix(val lat: Double, val lon: Double, val accuracy: Float, val speed: Float?, val at: Long) {
+    val position get() = Position(lat, lon, accuracy)
+}
+
+@Serializable
+data class WifiId(val ssid: String, val bssid: String)
+
+/** CHECK is high accuracy every few seconds, to find out whether a place was left. */
+enum class Gps { OFF, CHECK, FOOT, VEHICLE }
+
+sealed interface Event {
+    val at: Long
+
+    data class SharingOn(override val at: Long) : Event
+    data class SharingOff(override val at: Long) : Event
+    data class WifiConnected(val wifi: WifiId, override val at: Long) : Event
+    data class WifiLost(override val at: Long) : Event
+    data class NewFix(val fix: Fix) : Event {
+        override val at get() = fix.at
+    }
+    data class MotionStarted(val vehicle: Boolean, override val at: Long) : Event
+    data class LeftGeofence(override val at: Long) : Event
+    data class TimerFired(override val at: Long) : Event
+    data class PlacesChanged(val places: List<Place>, override val at: Long) : Event
+}
+
+sealed interface Effect {
+    data class SetGps(val mode: Gps) : Effect
+    data class Report(val position: Position, val placeIds: Set<String>, val sharing: Boolean, val at: Long) : Effect
+    data class LearnBssid(val place: Place, val wifi: WifiId) : Effect
+    data class SetTimer(val at: Long?) : Effect
+    data class WatchArea(val lat: Double, val lon: Double, val radius: Double) : Effect
+}
+
+@Serializable
+data class TrackingState(
+    val sharing: Boolean = false,
+    val placeIds: Set<String> = emptySet(),
+    /** Places currently proven by the connected wifi; while not empty, positions are ignored. */
+    val wifiPlaceIds: Set<String> = emptySet(),
+    val gps: Gps = Gps.OFF,
+    val places: List<Place> = emptyList(),
+    val wifi: WifiId? = null,
+    val position: Position? = null,
+    val lastFix: Fix? = null,
+    /** End of the running position check. */
+    val checkUntil: Long? = null,
+    /** Position and time since which the device has not moved away. */
+    val anchor: Position? = null,
+    val stillSince: Long = 0,
+    val heartbeatAt: Long? = null,
+    val timerAt: Long? = null,
+)

@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">OwnCircle</string>
+    <string name="channel_tracking">Location sharing</string>
+    <string name="notification_sharing">Sharing your location</string>
+    <string name="permissions">Permissions</string>
+    <string name="permission_location">Precise location</string>
+    <string name="permission_background">Location all the time</string>
+    <string name="permission_activity">Physical activity</string>
+    <string name="permission_notifications">Notifications</string>
+    <string name="allow">Allow</string>
+    <string name="granted">Granted</string>
+    <string name="share_location">Share location</string>
+    <string name="debug_section">Debug</string>
+    <string name="debug_add_wifi">Add connected Wi-Fi as a known place</string>
+    <string name="debug_no_wifi">No Wi-Fi known. Switch sharing on while connected.</string>
+    <string name="debug_no_position">No position available</string>
+    <string name="debug_added">Place added (±%1$d m)</string>
+    <string name="debug_status">Places: %1$d · here: %2$d · reports: %3$d</string>
+    <string name="debug_events">Last events</string>
+</resources>
