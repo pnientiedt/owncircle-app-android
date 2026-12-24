@@ -284,4 +284,14 @@ class TrackingEngineTest {
 
         assertNull(run.reports.singleOrNull())
     }
+
+    @Test
+    fun `switching sharing on again does not assume the wifi from before`() {
+        val run = atHomeOverWifi().send(Event.SharingOff(MIN))
+
+        run.send(Event.SharingOn(60 * MIN))
+
+        assertEquals(emptyList<Effect.Report>(), run.reports)
+        assertEquals(listOf(Gps.FOOT), run.gps)
+    }
 }

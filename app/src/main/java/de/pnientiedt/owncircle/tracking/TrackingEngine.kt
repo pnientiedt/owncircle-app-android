@@ -68,7 +68,8 @@ class TrackingEngine(private val config: TrackingConfig) {
             report(at)
             out += Effect.SetGps(Gps.OFF)
             out += Effect.SetTimer(null)
-            s = TrackingState(places = s.places, wifi = s.wifi)
+            // Nothing watches the wifi while sharing is off, so it must not be assumed later.
+            s = TrackingState(places = s.places)
         }
 
         private fun wifiConnected(wifi: WifiId, at: Long) {

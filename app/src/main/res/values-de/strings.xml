@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">OwnCircle</string>
+    <string name="channel_tracking">Standort teilen</string>
+    <string name="notification_sharing">Dein Standort wird geteilt</string>
+    <string name="permissions">Berechtigungen</string>
+    <string name="permission_location">Genauer Standort</string>
+    <string name="permission_background">Standort immer zulassen</string>
+    <string name="permission_activity">Körperliche Aktivität</string>
+    <string name="permission_notifications">Benachrichtigungen</string>
+    <string name="allow">Erlauben</string>
+    <string name="granted">Erteilt</string>
+    <string name="share_location">Standort teilen</string>
+    <string name="debug_section">Debug</string>
+    <string name="debug_add_wifi">Verbundenes WLAN als bekannten Ort anlegen</string>
+    <string name="debug_no_wifi">Kein WLAN bekannt. Teilen einschalten, während das WLAN verbunden ist.</string>
+    <string name="debug_no_position">Keine Position verfügbar</string>
+    <string name="debug_added">Ort angelegt (±%1$d m)</string>
+    <string name="debug_status">Orte: %1$d · hier: %2$d · Meldungen: %3$d</string>
+    <string name="debug_events">Letzte Ereignisse</string>
+</resources>
