@@ -53,13 +53,16 @@ class Updates(
     /** The wait is for the permission to install: without it, the return ends the wait. */
     private var askedPermission = false
 
+    /** A question to GitHub is on its way. */
+    private var asking = false
+
     /** On opening the app. Asks GitHub at most every six hours; failures are silent. */
     suspend fun check() {
         if (!enabled) return
         offer = stored()
         val since = now() - preferences.getLong("checked", 0)
         // A negative time means the clock was set back.
-        if (since !in 0 until INTERVAL) ask()
+        if (!asking && since !in 0 until INTERVAL) ask()
         if (!busy) withContext(io) { updater.cleanUp(dir, offer) }
     }
 
@@ -85,11 +88,19 @@ class Updates(
 
     suspend fun resumed() {
         foreground = true
+        if (busy) return
         val file = waiting ?: return
         waiting = null
         val declined = askedPermission && !installer.allowed()
         askedPermission = false
-        if (!declined && file.exists()) handOver(file)
+        if (declined || !file.exists()) return
+        busy = true
+        progress = null
+        try {
+            handOver(file)
+        } finally {
+            busy = false
+        }
     }
 
     fun paused() {
@@ -97,17 +108,16 @@ class Updates(
     }
 
     private suspend fun handOver(file: File) {
-        // Android does not let an app in the background open anything.
-        if (!foreground) {
-            waiting = file
-            return
-        }
         try {
+            val fits = withContext(io) { installer.fits(file) }
             when {
-                !withContext(io) { installer.fits(file) } -> {
+                !fits -> {
                     file.delete()
                     error = R.string.error_update_invalid
                 }
+                // Android does not let an app in the background open anything. Asked after the
+                // check, as the app can be left during it.
+                !foreground -> waiting = file
                 !installer.allowed() -> {
                     waiting = file
                     askedPermission = true
@@ -123,7 +133,12 @@ class Updates(
     }
 
     private suspend fun ask() {
-        val answer = withContext(io) { runCatching { updater.latest(installed) }.getOrNull() } ?: return
+        asking = true
+        val answer = try {
+            withContext(io) { runCatching { updater.latest(installed) }.getOrNull() }
+        } finally {
+            asking = false
+        } ?: return
         preferences.edit {
             putLong("checked", now())
             if (answer.known) putString("release", answer.release?.let { Json.encodeToString(it) })

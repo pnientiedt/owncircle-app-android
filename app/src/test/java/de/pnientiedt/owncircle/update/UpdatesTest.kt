@@ -7,7 +7,10 @@ import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.R
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import java.io.File
+import kotlin.coroutines.CoroutineContext
 
 private const val HOUR = 3_600_000L
 
@@ -29,8 +33,36 @@ class UpdatesTest {
     private val dir = File(app.cacheDir, "updates")
     private val apk = File(dir, "owncircle-9.0.0.apk")
 
-    private fun updates(enabled: Boolean = true, installed: Int = 100) =
-        Updates(app, Updater(github.client), installed, enabled, { now }, Dispatchers.Unconfined)
+    private fun updates(
+        enabled: Boolean = true,
+        installed: Int = 100,
+        io: CoroutineDispatcher = Dispatchers.Unconfined,
+    ) = Updates(app, Updater(github.client), installed, enabled, { now }, io)
+
+    /** Background work that waits while [hold] is set, until [release]. */
+    private class Held : CoroutineDispatcher() {
+        var hold = false
+        private val blocks = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            if (hold) blocks.add(block) else block.run()
+        }
+
+        fun release() {
+            hold = false
+            while (blocks.isNotEmpty()) blocks.removeFirst().run()
+        }
+    }
+
+    private fun startedAll() = generateSequence(::started).map { it.action }.toList()
+
+    /** Loaded while the app was in the background, so that it waits for the return. */
+    private fun waitingForReturn(io: Held) = updates(io = io).also {
+        runBlocking {
+            it.check()
+            it.install()
+        }
+    }
 
     @Before
     fun device() {
@@ -255,5 +287,54 @@ class UpdatesTest {
 
         runBlocking { updates.resumed() }
         assertEquals(Intent.ACTION_VIEW, started()?.action)
+    }
+
+    @Test
+    fun `a tap while the return is still checking does not hand over twice`() {
+        val io = Held()
+        val updates = waitingForReturn(io)
+
+        runBlocking {
+            io.hold = true
+            launch(start = CoroutineStart.UNDISPATCHED) { updates.resumed() }
+            launch(start = CoroutineStart.UNDISPATCHED) { updates.install() }
+            io.release()
+        }
+
+        assertEquals(listOf(Intent.ACTION_VIEW), startedAll())
+        assertFalse(updates.busy)
+    }
+
+    @Test
+    fun `leaving during the check keeps the install for the next return`() {
+        val io = Held()
+        val updates = waitingForReturn(io)
+
+        runBlocking {
+            io.hold = true
+            launch(start = CoroutineStart.UNDISPATCHED) { updates.resumed() }
+            updates.paused()
+            io.release()
+        }
+        assertEquals(emptyList<String>(), startedAll())
+
+        runBlocking { updates.resumed() }
+        assertEquals(listOf(Intent.ACTION_VIEW), startedAll())
+    }
+
+    @Test
+    fun `opening again during a slow answer does not ask twice`() {
+        val io = Held()
+        val updates = updates(io = io)
+
+        runBlocking {
+            io.hold = true
+            launch(start = CoroutineStart.UNDISPATCHED) { updates.check() }
+            launch(start = CoroutineStart.UNDISPATCHED) { updates.check() }
+            io.release()
+        }
+
+        assertEquals(1, github.requests.size)
+        assertEquals("9.0.0", updates.offer?.version)
     }
 }

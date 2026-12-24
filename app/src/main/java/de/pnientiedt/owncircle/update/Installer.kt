@@ -15,7 +15,7 @@ class Installer(private val context: Context) {
 
     /** Whether [file] is this app, signed like the installed one, and newer than it. */
     fun fits(file: File): Boolean {
-        val apk = packages.getPackageArchiveInfo(file.path, FLAGS) ?: return false
+        val apk = packages.getPackageArchiveInfo(file.path, ARCHIVE_FLAGS) ?: return false
         val own = packages.getPackageInfo(context.packageName, FLAGS)
         val signers = signers(own)
         return apk.packageName == context.packageName &&
@@ -43,5 +43,10 @@ class Installer(private val context: Context) {
 
     private companion object {
         const val FLAGS = PackageManager.GET_SIGNING_CERTIFICATES
+
+        // Android 13 before its first quarterly release reads the certificates of an APK file only
+        // when the old flag is set too; signingInfo stays empty otherwise.
+        @Suppress("DEPRECATION")
+        const val ARCHIVE_FLAGS = FLAGS or PackageManager.GET_SIGNATURES
     }
 }
