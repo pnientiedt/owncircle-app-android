@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
+import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.BuildConfig
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.tracking.Effect
@@ -57,7 +58,7 @@ open class TrackingService : Service() {
     override fun onCreate() {
         super.onCreate()
         store = StateStore(this)
-        runtime = TrackingRuntime(store, TrackingEngine(config), CountingReportSink(this), ::execute)
+        runtime = TrackingRuntime(store, TrackingEngine(config), AppGraph.get(this).queue, ::execute)
         wifi = WifiMonitor(this) { id ->
             val now = System.currentTimeMillis()
             send(if (id == null) Event.WifiLost(now) else Event.WifiConnected(id, now))
@@ -103,6 +104,7 @@ open class TrackingService : Service() {
     private fun event(intent: Intent, now: Long): Event? = when (intent.action) {
         ACTION_START -> Event.SharingOn(now)
         ACTION_STOP -> Event.SharingOff(now)
+        ACTION_REFRESH -> null
         ACTION_PLACES -> intent.getStringExtra(EXTRA_PLACES)
             ?.let { Event.PlacesChanged(Json.decodeFromString<List<Place>>(it), now) }
         EventReceiver.ACTION_TIMER -> Event.TimerFired(now)
@@ -126,6 +128,8 @@ open class TrackingService : Service() {
         watching = true
         motion.start()
         wifi.start()
+        // What could not be sent before goes out now.
+        AppGraph.get(this).send()
     }
 
     private fun unwatch() {
@@ -164,8 +168,10 @@ open class TrackingService : Service() {
             is Effect.SetGps -> location.set(effect.mode)
             is Effect.SetTimer -> setTimer(effect.at)
             is Effect.WatchArea -> geofence.watch(effect.lat, effect.lon, effect.radius)
-            // Sent to the backend once the app can talk to it; the engine already keeps it.
-            is Effect.LearnBssid -> Unit
+            is Effect.LearnBssid -> AppGraph.get(this).run {
+                deviceStore.addBssid(effect.place.circleId, effect.place.id, effect.wifi)
+                send()
+            }
             is Effect.Report -> Unit
         }
     }
@@ -205,6 +211,7 @@ open class TrackingService : Service() {
     companion object {
         private const val ACTION_START = "de.pnientiedt.owncircle.START"
         private const val ACTION_STOP = "de.pnientiedt.owncircle.STOP"
+        private const val ACTION_REFRESH = "de.pnientiedt.owncircle.REFRESH"
         private const val ACTION_PLACES = "de.pnientiedt.owncircle.PLACES"
         private const val EXTRA_PLACES = "places"
         private const val EXTRA_VEHICLE = "vehicle"
@@ -221,6 +228,11 @@ open class TrackingService : Service() {
             // Without the permission there is no service to ask.
             val store = StateStore(context)
             store.save(store.load().copy(sharing = false))
+        }
+
+        /** Lets the running service look at the situation again, for its notification. */
+        fun refresh(context: Context) {
+            if (StateStore(context).load().sharing) launch(context, intent(context, ACTION_REFRESH))
         }
 
         fun setPlaces(context: Context, places: List<Place>) =

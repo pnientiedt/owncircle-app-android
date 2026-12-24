@@ -1,0 +1,96 @@
+package de.pnientiedt.owncircle
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.BatteryManager
+import android.os.PowerManager
+import de.pnientiedt.owncircle.account.DeviceStore
+import de.pnientiedt.owncircle.api.ApiClient
+import de.pnientiedt.owncircle.report.Delivery
+import de.pnientiedt.owncircle.report.FlushResult
+import de.pnientiedt.owncircle.report.ReportQueue
+import de.pnientiedt.owncircle.report.ReportSender
+import de.pnientiedt.owncircle.service.StateStore
+import de.pnientiedt.owncircle.service.TrackingService
+import de.pnientiedt.owncircle.tracking.Place
+import de.pnientiedt.owncircle.tracking.TrackingConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import java.util.WeakHashMap
+import java.util.concurrent.TimeUnit
+
+/** The one queue, sender and connection of the process, shared by the service and the screens. */
+class AppGraph private constructor(private val context: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    // One client for everything, so that a connection is used again.
+    val api = ApiClient(
+        BuildConfig.SERVER_URL,
+        OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build(),
+    )
+    val deviceStore = DeviceStore(context)
+    val queue = ReportQueue(context, TrackingConfig().queueLimit, ::battery)
+    val sender = ReportSender(queue, api, deviceStore, System::currentTimeMillis) {
+        withContext(Dispatchers.Main) { applyPlaces(it) }
+    }
+    private val delivery = Delivery(scope, ::flushAwake) { TrackingService.refresh(context) }
+    private var watchingNetwork = false
+
+    init {
+        queue.onAdded = delivery::trigger
+    }
+
+    /** Sends what waits; also from now on whenever the network comes back. */
+    @Synchronized
+    fun send() {
+        if (!watchingNetwork) {
+            watchingNetwork = true
+            val connectivity = context.getSystemService(ConnectivityManager::class.java)
+            runCatching {
+                connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) = delivery.trigger()
+                })
+            }
+        }
+        delivery.trigger()
+    }
+
+    /** Hands places from the backend to the tracking. Call on the main thread, like all state changes. */
+    fun applyPlaces(places: List<Place>) {
+        val store = StateStore(context)
+        val state = store.load()
+        // With sharing off nobody has to act on them, and no service is started for it.
+        if (state.sharing) TrackingService.setPlaces(context, places) else store.save(state.copy(places = places))
+    }
+
+    private suspend fun flushAwake(): FlushResult {
+        val lock = context.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "owncircle:send")
+        lock.acquire(SEND_MILLIS)
+        return try {
+            sender.flush()
+        } finally {
+            if (lock.isHeld) lock.release()
+        }
+    }
+
+    private fun battery(): Int = context.getSystemService(BatteryManager::class.java)
+        .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+
+    companion object {
+        private const val SEND_MILLIS = 60_000L
+
+        // Per application object: there is one per process, and one per test.
+        private val graphs = WeakHashMap<Context, AppGraph>()
+
+        @Synchronized
+        fun get(context: Context): AppGraph {
+            val app = context.applicationContext
+            return graphs.getOrPut(app) { AppGraph(app) }
+        }
+    }
+}
