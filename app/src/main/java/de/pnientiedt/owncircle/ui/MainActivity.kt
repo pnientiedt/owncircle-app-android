@@ -7,19 +7,33 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.pnientiedt.owncircle.AppGraph
+import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.service.LocationSource
 import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.service.TrackingService
 import de.pnientiedt.owncircle.status.deviceState
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 
 class MainActivity : ComponentActivity() {
     private val graph by lazy { AppGraph.get(this) }
@@ -47,6 +61,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val circle by viewModels<CircleViewModel> {
+        viewModelFactory {
+            initializer { CircleViewModel(graph.backend, graph.api.serverUrl, graph::reloadPlaces) }
+        }
+    }
+
+    private val places by viewModels<PlacesViewModel> {
+        viewModelFactory {
+            initializer {
+                val app = applicationContext
+                PlacesViewModel(
+                    graph.backend,
+                    { suspendCoroutine { next -> LocationSource.current(app) { next.resume(it) } } },
+                    // Only known while sharing, when the service watches the Wi-Fi.
+                    { StateStore(app).load().run { wifi.takeIf { sharing } } },
+                    graph::reloadPlaces,
+                )
+            }
+        }
+    }
+
+    private val settings by viewModels<SettingsViewModel> {
+        viewModelFactory {
+            initializer {
+                val app = applicationContext
+                SettingsViewModel(
+                    graph.backend, graph.session, { TrackingService.stop(app) }, graph::wipe,
+                )
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -60,11 +106,33 @@ class MainActivity : ComponentActivity() {
                             val signIn = rememberSignIn(graph.session, onboarding) { onboarding.signedIn() }
                             OnboardingScreen(onboarding, step, signIn)
                         } else {
-                            val signIn = rememberSignIn(graph.session, status) { status.registerAgain() }
-                            StatusScreen(status, signIn)
+                            Tabs()
                         }
                     }
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun Tabs() {
+        var tab by rememberSaveable { mutableIntStateOf(0) }
+        Column {
+            PrimaryTabRow(tab) {
+                listOf(R.string.tab_status, R.string.circle, R.string.tab_places, R.string.tab_settings)
+                    .forEachIndexed { index, title ->
+                        Tab(tab == index, { tab = index }, text = { Text(stringResource(title), maxLines = 1) })
+                    }
+            }
+            when (tab) {
+                0 -> StatusScreen(status, rememberSignIn(graph.session, status) { status.registerAgain() })
+                1 -> CircleScreen(circle, rememberSignIn(graph.session, circle) { circle.load() })
+                2 -> PlacesScreen(places, rememberSignIn(graph.session, places) { places.load() })
+                else -> SettingsScreen(
+                    settings,
+                    graph.deviceStore.keyId,
+                    rememberSignIn(graph.session, settings) { settings.load() },
+                )
             }
         }
     }

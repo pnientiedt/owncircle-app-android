@@ -20,6 +20,7 @@ import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.service.TrackingService
 import de.pnientiedt.owncircle.tracking.Place
 import de.pnientiedt.owncircle.tracking.TrackingConfig
+import de.pnientiedt.owncircle.tracking.TrackingState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -66,6 +67,15 @@ class AppGraph private constructor(private val context: Context) {
             }
         }
         delivery.trigger()
+    }
+
+    /** Forgets the account and everything recorded on this device. */
+    fun wipe() {
+        session.signOut()
+        deviceStore.clear()
+        queue.clear()
+        prefs.clear()
+        StateStore(context).save(TrackingState())
     }
 
     /** Loads the places again after the circle or a place was changed here. */

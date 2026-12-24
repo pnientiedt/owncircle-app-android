@@ -7,11 +7,16 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -30,6 +36,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.account.Session
+import de.pnientiedt.owncircle.api.CircleRef
 import kotlinx.coroutines.delay
 
 /** Counts the seconds while the screen is visible, to look again at what changes elsewhere. */
@@ -60,9 +67,38 @@ fun ScreenList(content: LazyListScope.() -> Unit) = LazyColumn(
 @Composable
 fun Title(text: Int) = Text(stringResource(text), style = MaterialTheme.typography.titleLarge)
 
+/** The failure or hint of a screen, with the way back in if the sign in has expired. */
 @Composable
-fun Message(model: ScreenModel) {
-    model.message?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+fun Message(model: ScreenModel, signIn: () -> Unit = {}) {
+    val message = model.message ?: return
+    Column {
+        Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+        if (message == R.string.error_sign_in_again) Button(signIn) { Text(stringResource(R.string.sign_in)) }
+    }
+}
+
+@Composable
+fun ConfirmDialog(model: ScreenModel) {
+    val asked = model.confirmation ?: return
+    AlertDialog(
+        onDismissRequest = model::cancel,
+        text = { Text(stringResource(asked.text, asked.name)) },
+        confirmButton = {
+            TextButton({ model.act { model.confirm() } }, Modifier.testTag("confirm")) {
+                Text(stringResource(R.string.confirm))
+            }
+        },
+        dismissButton = { TextButton(model::cancel) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** A choice between circles; nothing to choose with only one. */
+@Composable
+fun CircleChips(circles: List<CircleRef>, selected: String?, select: (String) -> Unit) {
+    if (circles.size < 2) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        circles.forEach { FilterChip(it.id == selected, { select(it.id) }, { Text(it.name) }) }
+    }
 }
 
 fun Context.openSettings(action: String) {

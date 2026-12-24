@@ -15,6 +15,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.IOException
 
+/** A question before something that cannot be taken back. */
+data class Confirmation(val text: Int, val name: String = "", val action: suspend () -> Unit)
+
 /** Failures in words, never as codes. */
 fun messageFor(error: Exception): Int = when (error) {
     is NotInvited -> R.string.error_not_invited
@@ -35,6 +38,23 @@ abstract class ScreenModel : ViewModel() {
     /** Screens read this so that they are drawn again after [changed]. */
     protected var revision by mutableIntStateOf(0)
         private set
+
+    var confirmation by mutableStateOf<Confirmation?>(null)
+        private set
+
+    protected fun ask(text: Int, name: String = "", action: suspend () -> Unit) {
+        confirmation = Confirmation(text, name, action)
+    }
+
+    suspend fun confirm() {
+        val asked = confirmation ?: return
+        confirmation = null
+        attempt { asked.action() }
+    }
+
+    fun cancel() {
+        confirmation = null
+    }
 
     fun changed() {
         revision++

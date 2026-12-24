@@ -94,9 +94,6 @@ fun StatusScreen(model: StatusViewModel, signIn: () -> Unit = {}) {
                 }
             }
         }
-        item { Message(model) }
-        if (model.message == R.string.error_sign_in_again) {
-            item { Button(signIn) { Text(stringResource(R.string.sign_in)) } }
-        }
+        item { Message(model, signIn) }
     }
 }
