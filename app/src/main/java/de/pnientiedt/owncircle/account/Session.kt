@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.edit
 import de.pnientiedt.owncircle.api.ApiClient
+import de.pnientiedt.owncircle.api.Config
 import net.openid.appauth.AuthState
 import net.openid.appauth.AuthorizationException
 import net.openid.appauth.AuthorizationRequest
@@ -19,7 +20,24 @@ import kotlin.coroutines.suspendCoroutine
 
 private const val REDIRECT = "de.pnientiedt.owncircle:/oauth2redirect"
 
-/** Sign in with Google through Cognito, authorization code flow with PKCE. Call on the main thread. */
+/** The two ways in, as the identity providers Cognito knows them. */
+enum class SignInMethod(val identityProvider: String) { EMAIL("COGNITO"), GOOGLE("Google") }
+
+fun signInRequest(config: Config, method: SignInMethod): AuthorizationRequest {
+    val endpoints = AuthorizationServiceConfiguration(
+        Uri.parse("https://${config.cognitoDomain}/oauth2/authorize"),
+        Uri.parse("https://${config.cognitoDomain}/oauth2/token"),
+    )
+    return AuthorizationRequest.Builder(endpoints, config.clientId, ResponseTypeValues.CODE, Uri.parse(REDIRECT))
+        .setScopes("openid", "email", "profile")
+        // The browser may still hold a session, also after "delete my data" or a new install. Cognito
+        // then asks again ("login"), and Google, which ignores that, offers the accounts.
+        .setPromptValues("login", "select_account")
+        .setAdditionalParameters(mapOf("identity_provider" to method.identityProvider, "lang" to "de"))
+        .build()
+}
+
+/** Sign in through Cognito, authorization code flow with PKCE. Call on the main thread. */
 class Session(context: Context, private val api: ApiClient) : Auth {
     private val preferences = context.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val service by lazy { AuthorizationService(context.applicationContext) }
@@ -27,18 +45,8 @@ class Session(context: Context, private val api: ApiClient) : Auth {
     override val signedIn: Boolean get() = preferences.contains(KEY)
 
     /** Opens the sign in page; its result goes to [completeSignIn]. */
-    suspend fun signInIntent(): Intent {
-        val config = api.config()
-        val endpoints = AuthorizationServiceConfiguration(
-            Uri.parse("https://${config.cognitoDomain}/oauth2/authorize"),
-            Uri.parse("https://${config.cognitoDomain}/oauth2/token"),
-        )
-        val request = AuthorizationRequest.Builder(endpoints, config.clientId, ResponseTypeValues.CODE, Uri.parse(REDIRECT))
-            .setScopes("openid", "email", "profile")
-            .setAdditionalParameters(mapOf("identity_provider" to "Google"))
-            .build()
-        return service.getAuthorizationRequestIntent(request)
-    }
+    suspend fun signInIntent(method: SignInMethod): Intent =
+        service.getAuthorizationRequestIntent(signInRequest(api.config(), method))
 
     /** False if the person closed the page. */
     suspend fun completeSignIn(data: Intent?): Boolean {

@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.account.SignInMethod
 import de.pnientiedt.owncircle.service.TrackingService
 import de.pnientiedt.owncircle.status.ProblemFix
 import de.pnientiedt.owncircle.status.StatusProblem
@@ -23,7 +24,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun StatusScreen(model: StatusViewModel, signIn: () -> Unit = {}) {
+fun StatusScreen(model: StatusViewModel, signIn: (SignInMethod) -> Unit = {}) {
     val context = LocalContext.current
     val tick = rememberTick()
     val status = remember(tick, model.busy) { model.status }

@@ -7,10 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.account.SignInMethod
 
 /** Devices, deleting one's data and the diagnostics. */
 @Composable
-fun SettingsScreen(model: SettingsViewModel, ownKeyId: String?, signIn: () -> Unit = {}) {
+fun SettingsScreen(model: SettingsViewModel, ownKeyId: String?, signIn: (SignInMethod) -> Unit = {}) {
     LaunchedEffect(Unit) { model.load() }
     ConfirmDialog(model)
     val events = rememberEvents()

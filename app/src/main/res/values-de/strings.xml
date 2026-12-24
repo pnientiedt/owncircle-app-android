@@ -6,7 +6,8 @@
     <string name="share_location">Standort teilen</string>
     <string name="open_settings">Einstellungen öffnen</string>
     <string name="register_again">Neu anmelden</string>
-    <string name="sign_in">Mit Google anmelden</string>
+    <string name="sign_in_email">Mit E-Mail anmelden</string>
+    <string name="sign_in_google">Mit Google anmelden</string>
     <string name="later">Später</string>
     <string name="consent">Zustimmen</string>
     <string name="accept">Annehmen</string>
@@ -45,7 +46,10 @@
     <string name="problem_battery">Die Akku-Optimierung kann das Teilen beenden</string>
     <string name="problem_device_blocked">Dieses Gerät ist gesperrt und sendet nichts</string>
     <string name="notification_stopped">Teilen beendet: Die Standortberechtigung fehlt</string>
-    <string name="error_not_invited">Diese Google-Adresse ist nicht eingeladen. Bitte den Ersteller eines Circles, genau diese Adresse einzuladen.</string>
+    <string name="error_not_invited">Diese Adresse ist nicht eingeladen. Bitte den Ersteller eines Circles, genau diese Adresse einzuladen.</string>
+    <string name="error_use_google">Diese Adresse nutzt Google. Tippe auf „Mit Google anmelden“.</string>
+    <string name="error_use_password">Diese Adresse nutzt E-Mail und Passwort. Tippe auf „Mit E-Mail anmelden“; falls die Registrierung noch offen ist, schließe sie dort ab.</string>
+    <string name="error_email_not_verified">Google meldet diese Adresse als nicht bestätigt. Bestätige sie in deinem Google-Konto oder nimm eine andere.</string>
     <string name="error_sign_in_again">Deine Anmeldung ist abgelaufen. Bitte melde dich neu an.</string>
     <string name="error_sign_in">Die Anmeldung hat nicht geklappt. Bitte versuche es erneut.</string>
     <string name="error_server">Der Server hat die Anfrage abgelehnt. Bitte versuche es erneut.</string>
@@ -69,9 +73,9 @@
     <string name="members">Mitglieder</string>
     <string name="invited">Eingeladen: %1$s</string>
     <string name="withdraw">Zurückziehen</string>
-    <string name="email">Google-Adresse</string>
+    <string name="email">E-Mail-Adresse</string>
     <string name="invite">Einladen</string>
-    <string name="invite_hint">Es wird keine Mail verschickt. Gib die Google-Adresse ein, mit der sich die Person anmeldet, und sag ihr, dass sie die App installieren soll.</string>
+    <string name="invite_hint">Es wird keine Mail verschickt. Gib die Adresse ein, mit der sich die Person anmeldet, und sag ihr, dass sie die App installieren soll.</string>
     <string name="adapter_keys">Adapter-Schlüssel</string>
     <string name="key_label">Bezeichnung</string>
     <string name="create_key">Adapter-Schlüssel erzeugen</string>

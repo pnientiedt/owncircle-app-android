@@ -6,7 +6,8 @@
     <string name="share_location">Share location</string>
     <string name="open_settings">Open settings</string>
     <string name="register_again">Register again</string>
-    <string name="sign_in">Sign in with Google</string>
+    <string name="sign_in_email">Sign in with e-mail</string>
+    <string name="sign_in_google">Sign in with Google</string>
     <string name="later">Later</string>
     <string name="consent">Agree</string>
     <string name="accept">Accept</string>
@@ -45,7 +46,10 @@
     <string name="problem_battery">Battery optimisation may stop sharing</string>
     <string name="problem_device_blocked">This device is blocked and sends nothing</string>
     <string name="notification_stopped">Sharing stopped: the location permission is missing</string>
-    <string name="error_not_invited">This Google address has not been invited. Ask whoever created a circle to invite exactly this address.</string>
+    <string name="error_not_invited">This address has not been invited. Ask whoever created a circle to invite exactly this address.</string>
+    <string name="error_use_google">This address uses Google. Tap \"Sign in with Google\".</string>
+    <string name="error_use_password">This address uses e-mail and password. Tap \"Sign in with e-mail\"; if the registration is still open, finish it there.</string>
+    <string name="error_email_not_verified">Google reports this address as not verified. Verify it in your Google account or use another one.</string>
     <string name="error_sign_in_again">Your sign-in has expired. Please sign in again.</string>
     <string name="error_sign_in">Signing in did not work. Please try again.</string>
     <string name="error_server">The server refused the request. Please try again.</string>
@@ -69,9 +73,9 @@
     <string name="members">Members</string>
     <string name="invited">Invited: %1$s</string>
     <string name="withdraw">Withdraw</string>
-    <string name="email">Google address</string>
+    <string name="email">E-mail address</string>
     <string name="invite">Invite</string>
-    <string name="invite_hint">No e-mail is sent. Enter the Google address the person signs in with, and tell them to install the app.</string>
+    <string name="invite_hint">No e-mail is sent. Enter the address the person signs in with, and tell them to install the app.</string>
     <string name="adapter_keys">Adapter keys</string>
     <string name="key_label">Label</string>
     <string name="create_key">Create adapter key</string>

@@ -2,7 +2,7 @@
 
 Android app for OwnCircle, a service for sharing your location within your own private circle. It recognises when you arrive at or leave a place and keeps your circle up to date, with as little battery and mobile data as it can.
 
-The app is one part of a private setup: it talks to an OwnCircle server whose address is built into the APK, and only invited Google accounts can sign in. It is not a public service.
+The app is one part of a private setup: it talks to an OwnCircle server whose address is built into the APK, and only invited e-mail addresses can sign in. It is not a public service.
 
 Requires Android 12 or newer and Google Play services.
 
@@ -10,9 +10,18 @@ Requires Android 12 or newer and Google Play services.
 
 1. Download `owncircle.apk` from the latest [release](../../releases/latest) on the phone.
 2. Open it and allow your browser or file manager to install apps when Android asks.
-3. Open OwnCircle and follow the setup: sign in with Google, read and accept the notice, create a circle or accept an invitation, grant the permissions, exclude the app from battery optimisation and switch sharing on.
+3. Open OwnCircle and follow the setup: sign in (see below), read and accept the notice, create a circle or accept an invitation, grant the permissions, exclude the app from battery optimisation and switch sharing on.
 
 Newer releases install over the old one and keep your settings.
+
+## Signing in
+
+There are two ways, and each address uses one of them:
+
+- **Sign in with e-mail:** a page in the browser, where you create an account with e-mail address and password, confirm it with the code sent to you and can reset a forgotten password. The app never sees the password.
+- **Sign in with Google:** your Google account.
+
+The address has to be invited. Signing in again always asks anew, so you can choose another account.
 
 ## Using it
 

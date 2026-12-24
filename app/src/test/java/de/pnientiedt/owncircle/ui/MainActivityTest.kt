@@ -23,6 +23,7 @@ class MainActivityTest {
     @Test
     fun `a new install starts with the sign in`() {
         ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Sign in with e-mail").assertExists()
             compose.onNodeWithText("Sign in with Google").assertExists()
         }
     }
