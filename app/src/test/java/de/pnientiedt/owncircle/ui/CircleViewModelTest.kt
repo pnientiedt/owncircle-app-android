@@ -1,5 +1,7 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.account.AppPrefs
+import de.pnientiedt.owncircle.noHandOver
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.FakeAuth
@@ -26,7 +28,7 @@ class CircleViewModelTest {
     private val log = backend.calls
     private var changes = 0
 
-    private fun circle() = CircleViewModel(backend, "https://server.example", { changes++ })
+    private fun circle() = CircleViewModel(backend, "https://server.example", { changes++ }, noHandOver, AppPrefs(app))
         .also { runBlocking { it.load() } }
 
     private fun settings() = SettingsViewModel(

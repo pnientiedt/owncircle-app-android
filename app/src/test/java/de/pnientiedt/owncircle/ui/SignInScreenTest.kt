@@ -1,5 +1,7 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.account.AppPrefs
+import de.pnientiedt.owncircle.noHandOver
 import android.app.Application
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -10,7 +12,6 @@ import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.FakeAuth
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.R
-import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.account.DeviceStore
 import de.pnientiedt.owncircle.account.EmailNotVerified
 import de.pnientiedt.owncircle.account.NotInvited
@@ -85,7 +86,7 @@ class SignInScreenTest {
     @Test
     fun `an expired sign in offers both ways`() {
         backend.failure = SignInRequired()
-        val model = CircleViewModel(backend, "https://server.example", {})
+        val model = CircleViewModel(backend, "https://server.example", {}, noHandOver, AppPrefs(ApplicationProvider.getApplicationContext()))
         compose.setContent { CircleScreen(model) { chosen += it } }
         compose.waitForIdle()
 

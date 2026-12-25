@@ -35,9 +35,18 @@ If somebody else signs in on a phone, sharing stops, everything the app kept abo
 ## Using it
 
 - **Status:** whether sharing is on, the last report the server confirmed, the place you are at, positions still waiting, and anything that is in the way, each with a way to fix it.
-- **Circle:** members, invitations (only the creator can invite; no e-mail is sent) and keys for the ioBroker adapter. A key is shown only once.
+- **Circle:** members, invitations (only the creator can invite; no e-mail is sent) and keys for the ioBroker adapter. A key created by hand is shown only once.
+- **Pair ioBroker:** instead of typing server address and key into the adapter, scan the QR code it shows (see below).
 - **Places:** create a place where you stand, with a radius and optionally the connected Wi-Fi, and mark one as home.
 - **Settings:** revoke devices, delete your data, and the diagnostics with the last tracking events.
+
+## Pairing ioBroker
+
+1. In the settings of the [OwnCircle adapter](https://github.com/pnientiedt/ioBroker.owncircle), let it show the pairing code. The phone has to be in the same network as ioBroker.
+2. In the app, tap "Pair ioBroker" under "Circle" and scan the code. The scanner belongs to Google Play services; OwnCircle needs no camera permission.
+3. Choose the circle and confirm. ioBroker can then read all locations of that circle.
+
+The app creates an adapter key and sends it, with the server address, straight to ioBroker in your home network: encrypted with a one-time key from the code, through the Wi-Fi and to private IPv4 addresses only. A VPN that does not allow access to the local network has to be switched off for this. If ioBroker does not confirm, the key is revoked again; if the pairing is interrupted, the app says so at its next start. A code is only accepted from a scan inside the app, not from a link. Unencrypted traffic stays blocked for everything else. Creating a key and entering it by hand still works.
 
 ## Your data
 
@@ -45,6 +54,7 @@ If somebody else signs in on a phone, sharing stops, everything the app kept abo
 - The members of your circle see your current location. The server keeps the history of your locations without time limit, until you delete your data.
 - Positions that could not be sent yet are kept on the phone (at most 10,000) and are removed once the server has confirmed them.
 - Nothing is included in Android backups or device transfers. The app writes no coordinates, network names, e-mail addresses or keys to the system log. The diagnostics hold times, the GPS mode and the number of places only.
+- The pairing code is read with Google's code scanner (ML Kit, part of Google Play services), which may have to be downloaded before the first scan. The picture is processed on the phone; Google collects usage and diagnostic data about the scanner.
 - "Delete my data" stops sharing and deletes your account and history on the server.
 
 ## Build it yourself

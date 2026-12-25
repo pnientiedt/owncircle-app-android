@@ -27,6 +27,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.pairing.PairingClient
+import de.pnientiedt.owncircle.pairing.homeWifi
 import de.pnientiedt.owncircle.service.LocationSource
 import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.service.TrackingService
@@ -64,7 +66,12 @@ class MainActivity : ComponentActivity() {
 
     private val circle by viewModels<CircleViewModel> {
         viewModelFactory {
-            initializer { CircleViewModel(graph.backend, graph.api.serverUrl, graph::reloadPlaces) }
+            initializer {
+                CircleViewModel(
+                    graph.backend, graph.api.serverUrl, graph::reloadPlaces,
+                    PairingClient(homeWifi(applicationContext))::deliver, graph.prefs,
+                )
+            }
         }
     }
 
@@ -129,6 +136,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Tabs() {
         var tab by rememberSaveable { mutableIntStateOf(0) }
+        LeftoverPairing(circle)
         Column {
             PrimaryTabRow(tab) {
                 listOf(R.string.tab_status, R.string.circle, R.string.tab_places, R.string.tab_settings)
@@ -138,7 +146,7 @@ class MainActivity : ComponentActivity() {
             }
             when (tab) {
                 0 -> StatusScreen(status, rememberSignIn(graph.session, status, ::startOver) { status.registerAgain() })
-                1 -> CircleScreen(circle, rememberSignIn(graph.session, circle, ::startOver) { circle.load() })
+                1 -> CircleScreen(circle, signIn = rememberSignIn(graph.session, circle, ::startOver) { circle.load() })
                 2 -> PlacesScreen(places, rememberSignIn(graph.session, places, ::startOver) { places.load() })
                 else -> SettingsScreen(
                     settings,

@@ -12,8 +12,13 @@ import de.pnientiedt.owncircle.api.Me
 import de.pnientiedt.owncircle.api.Member
 import de.pnientiedt.owncircle.api.NewKey
 import de.pnientiedt.owncircle.api.PlaceInput
+import de.pnientiedt.owncircle.pairing.Handover
+import de.pnientiedt.owncircle.pairing.PairingCode
 import de.pnientiedt.owncircle.tracking.Place
 import kotlinx.coroutines.CompletableDeferred
+
+/** For the tests that pair nothing. */
+val noHandOver: suspend (PairingCode, String, String) -> Handover = { _, _, _ -> error("no pairing here") }
 
 class FakeAuth(override var signedIn: Boolean = true) : Auth {
     var expired = false
