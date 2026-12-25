@@ -16,6 +16,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +24,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.pnientiedt.owncircle.AppGraph
@@ -69,7 +73,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 CircleViewModel(
                     graph.backend, graph.api.serverUrl, graph::reloadPlaces,
-                    PairingClient(homeWifi(applicationContext))::deliver, graph.prefs,
+                    PairingClient(homeWifi(applicationContext))::deliver, graph.prefs, names::ask,
                 )
             }
         }
@@ -97,8 +101,15 @@ class MainActivity : ComponentActivity() {
                 SettingsViewModel(
                     graph.backend, graph.session, { TrackingService.stop(app) }, graph::wipe,
                     { deletion -> graph.sender.held(deletion) },
+                    { graph.prefs.nameChosen = it },
                 )
             }
+        }
+    }
+
+    private val names: NameViewModel by viewModels {
+        viewModelFactory {
+            initializer { NameViewModel(graph.backend, graph.prefs) }
         }
     }
 
@@ -137,6 +148,15 @@ class MainActivity : ComponentActivity() {
     private fun Tabs() {
         var tab by rememberSaveable { mutableIntStateOf(0) }
         LeftoverPairing(circle)
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(names) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { names.check() } }
+        NameQuestion(names, rememberSignIn(graph.session, names, ::startOver) { names.check() })
+        // The other tabs load when they are opened.
+        LaunchedEffect(names.renamed) {
+            if (names.renamed == 0) return@LaunchedEffect
+            if (tab == 1) circle.load()
+            if (tab == 3) settings.load()
+        }
         Column {
             PrimaryTabRow(tab) {
                 listOf(R.string.tab_status, R.string.circle, R.string.tab_places, R.string.tab_settings)

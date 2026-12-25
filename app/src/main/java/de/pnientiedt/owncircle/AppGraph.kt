@@ -51,7 +51,8 @@ class AppGraph private constructor(private val context: Context) {
     private var watchingNetwork = false
     val prefs = AppPrefs(context)
     val session: Session = Session(context, api, { deviceStore.keyId }, ::handOver)
-    val backend: Backend = SignedInBackend(api, session)
+    var backend: Backend = SignedInBackend(api, session)
+        @VisibleForTesting set
     val registration: Registration = Registration(backend, deviceStore, android.os.Build.MODEL.orEmpty(), ::send)
 
     /** For what must go on when a screen is left or drawn anew, a download for example. */

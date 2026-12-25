@@ -121,4 +121,8 @@
     <string name="scanner_downloading">Downloading the code scanner…</string>
     <string name="scanner_failed">The code scanner could not be downloaded. Check the internet connection; a company-managed phone may not allow it. You can also enter the key in ioBroker by hand.</string>
     <string name="retry">Try again</string>
+    <string name="name_question">What is your name?</string>
+    <string name="name_label">Your name</string>
+    <string name="name_visible">The members of your circle and a connected ioBroker see this name.</string>
+    <string name="name_iobroker_hint">In ioBroker only the display name changes; the object ID stays.</string>
 </resources>

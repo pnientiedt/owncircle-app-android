@@ -36,6 +36,9 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
 
     suspend fun me(token: String): Me = read(call("GET", bearer(token), "me"))
 
+    suspend fun rename(token: String, name: String): Person =
+        read(call("PUT", bearer(token), "me", body = write(NameBody(name))))
+
     suspend fun deleteMe(token: String): DeleteReply = read(call("DELETE", bearer(token), "me"))
 
     suspend fun createCircle(token: String, name: String): CircleRef =

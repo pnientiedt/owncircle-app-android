@@ -25,6 +25,18 @@ class AppPrefs(context: Context) {
         get() = preferences.getBoolean("onboarded", false)
         set(value) = preferences.edit { putBoolean("onboarded", value) }
 
+    /** Whether the person chose their name; null as long as the backend has not said. */
+    var nameChosen: Boolean?
+        get() = if (preferences.contains("nameChosen")) preferences.getBoolean("nameChosen", false) else null
+        set(value) = preferences.edit {
+            if (value == null) remove("nameChosen") else putBoolean("nameChosen", value)
+        }
+
+    /** "Later" was the answer to the one question an account set up before gets. */
+    var nameDeferred: Boolean
+        get() = preferences.getBoolean("nameDeferred", false)
+        set(value) = preferences.edit { putBoolean("nameDeferred", value) }
+
     fun skipped(step: String) = preferences.getBoolean("skip-$step", false)
 
     fun skip(step: String) = preferences.edit { putBoolean("skip-$step", true) }

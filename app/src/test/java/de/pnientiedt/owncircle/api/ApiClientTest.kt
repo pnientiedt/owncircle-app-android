@@ -37,6 +37,11 @@ class ApiClientTest {
     fun `every management call has the path and body of the interface`() {
         expect("GET /v1/me", reply = """{"personId":"p","name":"n","email":"e","circles":[],"invitations":[]}""") { me("t") }
         expect("DELETE /v1/me", reply = """{"done":true}""") { deleteMe("t") }
+        expect(
+            "PUT /v1/me",
+            """{"name":"Phil"}""",
+            """{"personId":"p","name":"Phil","nameChosen":true,"email":"e"}""",
+        ) { rename("t", "Phil") }
         expect("POST /v1/circles", """{"name":"Family"}""", """{"id":"c","name":"Family"}""") { createCircle("t", "Family") }
         expect("GET /v1/circles/c", reply = """{"id":"c","name":"n","ownerId":"p"}""") { circle("t", "c") }
         expect("POST /v1/circles/c/invitations", """{"email":"a@example.org"}""") { invite("t", "c", "a@example.org") }
@@ -55,6 +60,16 @@ class ApiClientTest {
         expect("POST /v1/devices", """{"label":"Phone"}""", key) { createDevice("t", "Phone") }
         expect("GET /v1/devices", reply = "[]") { devices("t") }
         expect("DELETE /v1/devices/k") { revokeDevice("t", "k") }
+    }
+
+    @Test
+    fun `whether the name was chosen is read, and unknown if the backend does not say`() {
+        val person = """"personId":"p","name":"n","email":"e""""
+        server.enqueue(MockResponse().setBody("{$person,\"nameChosen\":false}"))
+        server.enqueue(MockResponse().setBody("{$person}"))
+
+        assertEquals(false, runBlocking { api.me("t") }.nameChosen)
+        assertEquals(null, runBlocking { api.me("t") }.nameChosen)
     }
 
     @Test

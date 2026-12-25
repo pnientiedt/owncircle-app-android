@@ -6,6 +6,7 @@ import de.pnientiedt.owncircle.tracking.Place
 /** The management calls as the signed in person. Fails with SignInRequired once the sign in has expired. */
 interface Backend {
     suspend fun me(): Me
+    suspend fun rename(name: String): Person
     suspend fun createCircle(name: String): CircleRef
     suspend fun circle(id: String): Circle
     suspend fun invite(circleId: String, email: String)
@@ -25,6 +26,7 @@ interface Backend {
 
 class SignedInBackend(private val api: ApiClient, private val auth: Auth) : Backend {
     override suspend fun me() = api.me(auth.idToken())
+    override suspend fun rename(name: String) = api.rename(auth.idToken(), name)
     override suspend fun createCircle(name: String) = api.createCircle(auth.idToken(), name)
     override suspend fun circle(id: String) = api.circle(auth.idToken(), id)
     override suspend fun invite(circleId: String, email: String) = api.invite(auth.idToken(), circleId, email)

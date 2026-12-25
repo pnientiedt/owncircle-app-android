@@ -16,11 +16,34 @@ class SettingsViewModel(
     private val wipe: () -> Unit,
     /** Runs the deletion while no report is on its way to the backend. */
     private val holdSending: suspend (suspend () -> Unit) -> Unit = { it() },
+    private val noteName: (Boolean) -> Unit = {},
 ) : ScreenModel() {
     var devices by mutableStateOf(emptyList<KeyInfo>())
         private set
 
-    suspend fun load() = attempt { devices = backend.devices() }
+    /** The person's own name, as far as it has been loaded. */
+    var name by mutableStateOf<String?>(null)
+        private set
+
+    suspend fun load() = attempt {
+        devices = backend.devices()
+        val me = backend.me()
+        name = me.name
+        me.nameChosen?.let(noteName)
+    }
+
+    /** Whether the new name was saved; if not, the screen keeps what was typed. */
+    suspend fun rename(name: String): Boolean {
+        val clean = cleanName(name) ?: return false
+        if (busy) return false
+        var saved = false
+        attempt {
+            this.name = backend.rename(clean).name
+            noteName(true)
+            saved = true
+        }
+        return saved
+    }
 
     fun askRevoke(device: KeyInfo) = ask(R.string.confirm_revoke, device.label) {
         backend.revokeDevice(device.keyId)
@@ -41,5 +64,6 @@ class SettingsViewModel(
             wipe()
         }
         devices = emptyList()
+        name = null
     }
 }
