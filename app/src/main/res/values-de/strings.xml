@@ -101,4 +101,17 @@
     <string name="error_update_invalid">Die geladene Datei passt nicht zu dieser App und wurde nicht installiert.</string>
     <string name="error_update_install">Der Installer ließ sich nicht öffnen.</string>
     <string name="installed_version">Version %1$s</string>
+    <string name="pair">ioBroker koppeln</string>
+    <string name="pair_consent">ioBroker kann dann alle Standorte des Circles „%1$s“ lesen.</string>
+    <string name="pair_confirm">Koppeln</string>
+    <string name="pair_running">ioBroker wird gekoppelt…</string>
+    <string name="pair_done">ioBroker ist gekoppelt.</string>
+    <string name="pair_unknown_code">Das ist kein Kopplungscode des OwnCircle-Adapters für ioBroker.</string>
+    <string name="pair_not_local">Der Code führt aus deinem Heimnetz hinaus und wurde nicht verwendet.</string>
+    <string name="pair_unreachable">ioBroker ist nicht erreichbar. Prüfe, ob das Handy im selben WLAN wie ioBroker ist, zeige dann den Code im Adapter neu an und scanne ihn.</string>
+    <string name="pair_refused">ioBroker hat den Code nicht angenommen. Zeige im Adapter einen neuen Code an und scanne ihn.</string>
+    <string name="pair_unconfirmed">ioBroker hat die Kopplung nicht bestätigt. Zeige den Code im Adapter neu an und scanne ihn.</string>
+    <string name="pair_not_revoked">Die Kopplung hat nicht geklappt, und der neue Schlüssel ließ sich nicht sperren. Sperre „%1$s“ in der Liste der Adapter-Schlüssel.</string>
+    <string name="pair_scan_failed">Der Code-Scanner ließ sich nicht starten. Versuche es gleich noch einmal oder trage den Schlüssel von Hand im ioBroker ein.</string>
+    <string name="ok">OK</string>
 </resources>

@@ -8,9 +8,12 @@ import android.content.Context
 import android.os.PersistableBundle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -41,9 +44,15 @@ private fun Context.copy(text: String, secret: Boolean) {
 }
 
 @Composable
-fun CircleScreen(model: CircleViewModel, signIn: (SignInMethod) -> Unit = {}) {
+fun CircleScreen(
+    model: CircleViewModel,
+    scanner: CodeScanner = rememberCodeScanner(),
+    signIn: (SignInMethod) -> Unit = {},
+) {
     LaunchedEffect(Unit) { model.load() }
     ConfirmDialog(model)
+    PairDialog(model)
+    PairNoticeDialog(model)
     var email by rememberSaveable { mutableStateOf("") }
     var label by rememberSaveable { mutableStateOf("ioBroker") }
     var name by rememberSaveable { mutableStateOf("") }
@@ -112,12 +121,21 @@ fun CircleScreen(model: CircleViewModel, signIn: (SignInMethod) -> Unit = {}) {
                             { label = it.take(50) },
                             label = { Text(stringResource(R.string.key_label)) },
                         )
-                        Button(
-                            { model.act { model.createAdapterKey(label) } },
-                            enabled = label.isNotBlank() && !model.busy,
-                        ) {
-                            Text(stringResource(R.string.create_key))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                { model.act { model.createAdapterKey(label) } },
+                                enabled = label.isNotBlank() && !model.busy && !model.pairing,
+                            ) {
+                                Text(stringResource(R.string.create_key))
+                            }
+                            Button(
+                                { scanner.scan(model::scanned, model::scanFailed) },
+                                enabled = !model.busy && !model.pairing,
+                            ) {
+                                Text(stringResource(R.string.pair))
+                            }
                         }
+                        if (model.pairing) Text(stringResource(R.string.pair_running))
                     }
                 }
             }
@@ -141,6 +159,51 @@ fun CircleScreen(model: CircleViewModel, signIn: (SignInMethod) -> Unit = {}) {
             }
         }
     }
+}
+
+/** The consent: which circle, and what ioBroker may read then. Nothing is created before it. */
+@Composable
+private fun PairDialog(model: CircleViewModel) {
+    val request = model.pairRequest ?: return
+    val name = model.circles.firstOrNull { it.id == request.circleId }?.name.orEmpty()
+    AlertDialog(
+        onDismissRequest = model::cancelPairing,
+        title = { Text(stringResource(R.string.pair)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (model.circles.size > 1) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        model.circles.forEach {
+                            FilterChip(
+                                it.id == request.circleId,
+                                { model.choosePairCircle(it.id) },
+                                { Text(it.name) },
+                                Modifier.testTag("pair-circle-${it.id}"),
+                            )
+                        }
+                    }
+                }
+                Text(stringResource(R.string.pair_consent, name))
+            }
+        },
+        confirmButton = {
+            TextButton({ model.act { model.pair() } }, Modifier.testTag("pair-confirm")) {
+                Text(stringResource(R.string.pair_confirm))
+            }
+        },
+        dismissButton = { TextButton(model::cancelPairing) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** A dialog, so that the outcome is seen wherever the list is scrolled to. */
+@Composable
+private fun PairNoticeDialog(model: CircleViewModel) {
+    val notice = model.pairNotice ?: return
+    AlertDialog(
+        onDismissRequest = model::dismissPairNotice,
+        text = { Text(stringResource(notice.text, notice.name)) },
+        confirmButton = { TextButton(model::dismissPairNotice) { Text(stringResource(R.string.ok)) } },
+    )
 }
 
 @Composable

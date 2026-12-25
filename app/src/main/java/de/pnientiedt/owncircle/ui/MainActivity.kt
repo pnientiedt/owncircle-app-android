@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
             }
             when (tab) {
                 0 -> StatusScreen(status, rememberSignIn(graph.session, status, ::startOver) { status.registerAgain() })
-                1 -> CircleScreen(circle, rememberSignIn(graph.session, circle, ::startOver) { circle.load() })
+                1 -> CircleScreen(circle, signIn = rememberSignIn(graph.session, circle, ::startOver) { circle.load() })
                 2 -> PlacesScreen(places, rememberSignIn(graph.session, places, ::startOver) { places.load() })
                 else -> SettingsScreen(
                     settings,

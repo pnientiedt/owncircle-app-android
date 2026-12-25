@@ -101,4 +101,17 @@
     <string name="error_update_invalid">The downloaded file does not belong to this app and was not installed.</string>
     <string name="error_update_install">The installer could not be opened.</string>
     <string name="installed_version">Version %1$s</string>
+    <string name="pair">Pair ioBroker</string>
+    <string name="pair_consent">ioBroker can then read all locations of the circle \"%1$s\".</string>
+    <string name="pair_confirm">Pair</string>
+    <string name="pair_running">Pairing with ioBroker…</string>
+    <string name="pair_done">ioBroker is paired.</string>
+    <string name="pair_unknown_code">This is not a pairing code of the OwnCircle adapter for ioBroker.</string>
+    <string name="pair_not_local">The code leads outside of your home network and was not used.</string>
+    <string name="pair_unreachable">ioBroker cannot be reached. Check that the phone is in the same Wi-Fi as ioBroker, then show the code again in the adapter and scan it.</string>
+    <string name="pair_refused">ioBroker did not accept the code. Show a new code in the adapter and scan it.</string>
+    <string name="pair_unconfirmed">ioBroker did not confirm the pairing. Show the code again in the adapter and scan it.</string>
+    <string name="pair_not_revoked">The pairing did not work, and the new key could not be revoked. Revoke \"%1$s\" in the list of adapter keys.</string>
+    <string name="pair_scan_failed">The code scanner could not be started. Try again in a moment, or enter the key in ioBroker by hand.</string>
+    <string name="ok">OK</string>
 </resources>
