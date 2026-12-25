@@ -10,7 +10,7 @@ Requires Android 12 or newer and Google Play services.
 
 1. Download `owncircle.apk` from the latest [release](../../releases/latest) on the phone.
 2. Open it and allow your browser or file manager to install apps when Android asks.
-3. Open OwnCircle and follow the setup: sign in (see below), read and accept the notice, create a circle or accept an invitation, grant the permissions, exclude the app from battery optimisation and switch sharing on.
+3. Open OwnCircle and follow the setup: sign in (see below), read and accept the notice, choose the name you are shown with, create a circle or accept an invitation, grant the permissions, exclude the app from battery optimisation and switch sharing on.
 
 ## Updates
 
@@ -38,7 +38,7 @@ If somebody else signs in on a phone, sharing stops, everything the app kept abo
 - **Circle:** members, invitations (only the creator can invite; no e-mail is sent) and keys for the ioBroker adapter. A key created by hand is shown only once.
 - **Pair ioBroker:** instead of typing server address and key into the adapter, scan the QR code it shows (see below).
 - **Places:** create a place where you stand, with a radius and optionally the connected Wi-Fi, and mark one as home.
-- **Settings:** revoke devices, delete your data, and the diagnostics with the last tracking events.
+- **Settings:** change your name (the members of your circle and a connected ioBroker see it; in ioBroker only the display name changes, the object ID stays), revoke devices, delete your data, and the diagnostics with the last tracking events.
 
 ## Pairing ioBroker
 

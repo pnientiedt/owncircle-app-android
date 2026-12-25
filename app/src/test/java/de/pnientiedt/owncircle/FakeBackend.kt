@@ -11,6 +11,7 @@ import de.pnientiedt.owncircle.api.KeyInfo
 import de.pnientiedt.owncircle.api.Me
 import de.pnientiedt.owncircle.api.Member
 import de.pnientiedt.owncircle.api.NewKey
+import de.pnientiedt.owncircle.api.Person
 import de.pnientiedt.owncircle.api.PlaceInput
 import de.pnientiedt.owncircle.pairing.Handover
 import de.pnientiedt.owncircle.pairing.PairingCode
@@ -38,6 +39,14 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     val devices = mutableListOf<KeyInfo>()
     var deleteRounds = 1
 
+    var name = "Alex"
+
+    /** null: a backend that does not say. */
+    var nameChosen: Boolean? = true
+
+    /** How often the person was asked for. */
+    var meCalls = 0
+
     /** Thrown by the next call. */
     var failure: Exception? = null
 
@@ -52,20 +61,32 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     }
 
     fun circle(id: String = "c1", owner: String = "me", places: List<Place> = emptyList()) =
-        Circle(id, "Family", owner, listOf(Member("me", "Alex")), places = places).also { circles += it }
+        Circle(id, "Family", owner, listOf(Member("me", name)), places = places).also { circles += it }
 
     private fun change(id: String, change: (Circle) -> Circle) {
         circles.replaceAll { if (it.id == id) change(it) else it }
     }
 
     override suspend fun me(): Me {
+        meCalls++
         call()
-        return Me("me", "Alex", "alex@example.org", circles.map { CircleRef(it.id, it.name, it.ownerId == "me") }, invitations.toList())
+        val refs = circles.map { CircleRef(it.id, it.name, it.ownerId == "me") }
+        return Me("me", name, "alex@example.org", refs, invitations.toList(), nameChosen)
+    }
+
+    override suspend fun rename(name: String): Person {
+        call("rename $name")
+        this.name = name
+        nameChosen = true
+        circles.replaceAll { circle ->
+            circle.copy(members = circle.members.map { if (it.personId == "me") it.copy(name = name) else it })
+        }
+        return Person("me", name, true, "alex@example.org")
     }
 
     override suspend fun createCircle(name: String): CircleRef {
         call("createCircle $name")
-        circles += Circle("new", name, "me", listOf(Member("me", "Alex")))
+        circles += Circle("new", name, "me", listOf(Member("me", this.name)))
         return CircleRef("new", name, true)
     }
 

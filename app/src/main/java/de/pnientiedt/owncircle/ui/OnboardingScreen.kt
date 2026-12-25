@@ -30,6 +30,7 @@ fun OnboardingScreen(model: OnboardingViewModel, step: Step, signIn: (SignInMeth
                 when (step) {
                     Step.SIGN_IN -> R.string.app_name
                     Step.NOTICE -> R.string.notice_title
+                    Step.NAME -> R.string.name_question
                     Step.CIRCLE -> R.string.circle
                     Step.LOCATION -> R.string.permission_location
                     Step.BACKGROUND -> R.string.permission_background
@@ -46,6 +47,7 @@ fun OnboardingScreen(model: OnboardingViewModel, step: Step, signIn: (SignInMeth
                     when (step) {
                         Step.SIGN_IN -> R.string.sign_in_text
                         Step.NOTICE -> R.string.notice_text
+                        Step.NAME -> R.string.name_visible
                         Step.CIRCLE -> R.string.circle_text
                         Step.LOCATION -> R.string.location_text
                         Step.BACKGROUND -> R.string.background_text
@@ -63,6 +65,7 @@ fun OnboardingScreen(model: OnboardingViewModel, step: Step, signIn: (SignInMeth
             when (step) {
                 Step.SIGN_IN -> SignInButtons(signIn, enabled = !model.busy)
                 Step.NOTICE -> Button(model::consent) { Text(stringResource(R.string.consent)) }
+                Step.NAME -> NameChoice(model)
                 Step.CIRCLE -> CircleChoice(model)
                 Step.LOCATION -> PermissionButton(
                     listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -90,6 +93,20 @@ private fun Optional(model: OnboardingViewModel, action: @Composable () -> Unit)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         action()
         TextButton(model::skip) { Text(stringResource(R.string.later)) }
+    }
+}
+
+@Composable
+private fun NameChoice(model: OnboardingViewModel) {
+    var typed by rememberSaveable { mutableStateOf<String?>(null) }
+    val name = typed ?: model.suggestion
+    // Also finds a name that was chosen elsewhere in the meantime.
+    LaunchedEffect(Unit) { model.load() }
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        NameField(name) { typed = it }
+        Button({ model.act { model.saveName(name) } }, enabled = cleanName(name) != null && !model.busy) {
+            Text(stringResource(R.string.save))
+        }
     }
 }
 

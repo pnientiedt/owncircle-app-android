@@ -33,7 +33,11 @@ data class Me(
     val email: String,
     val circles: List<CircleRef> = emptyList(),
     val invitations: List<Invitation> = emptyList(),
+    /** false: [name] is only a suggestion. null: the backend does not say. */
+    val nameChosen: Boolean? = null,
 )
+
+@Serializable data class Person(val personId: String, val name: String, val nameChosen: Boolean, val email: String)
 
 @Serializable data class Member(val personId: String, val name: String)
 

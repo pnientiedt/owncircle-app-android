@@ -121,4 +121,8 @@
     <string name="scanner_downloading">Der Code-Scanner wird geladen…</string>
     <string name="scanner_failed">Der Code-Scanner ließ sich nicht laden. Prüfe die Internetverbindung; ein firmenverwaltetes Handy erlaubt das möglicherweise nicht. Du kannst den Schlüssel auch von Hand im ioBroker eintragen.</string>
     <string name="retry">Noch einmal</string>
+    <string name="name_question">Wie heißt du?</string>
+    <string name="name_label">Dein Name</string>
+    <string name="name_visible">Die Mitglieder deines Circles und ein gekoppelter ioBroker sehen diesen Namen.</string>
+    <string name="name_iobroker_hint">In ioBroker ändert sich nur der Anzeigename, die Objekt-ID bleibt.</string>
 </resources>

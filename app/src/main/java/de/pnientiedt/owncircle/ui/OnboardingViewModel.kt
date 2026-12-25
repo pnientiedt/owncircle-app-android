@@ -8,10 +8,11 @@ import de.pnientiedt.owncircle.account.Auth
 import de.pnientiedt.owncircle.account.Registration
 import de.pnientiedt.owncircle.api.Backend
 import de.pnientiedt.owncircle.api.Invitation
+import de.pnientiedt.owncircle.api.Me
 import de.pnientiedt.owncircle.status.DeviceState
 
 /** The setup, in this order. */
-enum class Step { SIGN_IN, NOTICE, CIRCLE, LOCATION, BACKGROUND, ACTIVITY, NOTIFICATIONS, BATTERY, SHARING, DONE }
+enum class Step { SIGN_IN, NOTICE, NAME, CIRCLE, LOCATION, BACKGROUND, ACTIVITY, NOTIFICATIONS, BATTERY, SHARING, DONE }
 
 class OnboardingViewModel(
     private val backend: Backend,
@@ -25,6 +26,10 @@ class OnboardingViewModel(
     var invitations by mutableStateOf(emptyList<Invitation>())
         private set
 
+    /** The name the backend has for the person, to start the question with. */
+    var suggestion by mutableStateOf("")
+        private set
+
     /** Derived from what is stored and granted, so the setup goes on where it was left. */
     val step: Step
         get() {
@@ -32,6 +37,7 @@ class OnboardingViewModel(
             if (prefs.onboarded) return Step.DONE
             if (!auth.signedIn) return Step.SIGN_IN
             if (!prefs.consent) return Step.NOTICE
+            if (prefs.nameChosen == false) return Step.NAME
             if (!prefs.inCircle) return Step.CIRCLE
             val state = device()
             return when {
@@ -47,12 +53,33 @@ class OnboardingViewModel(
     /** After the sign in, and again whenever the circle step is shown. */
     suspend fun signedIn() = attempt {
         val me = backend.me()
+        noteName(me)
         invitations = me.invitations
         prefs.inCircle = me.circles.isNotEmpty()
         registration.ensure()
     }
 
     suspend fun load() = signedIn()
+
+    suspend fun saveName(name: String) {
+        val clean = cleanName(name) ?: return
+        if (busy) return
+        attempt {
+            backend.rename(clean)
+            prefs.nameChosen = true
+        }
+    }
+
+    private fun noteName(me: Me) {
+        me.nameChosen?.let { prefs.nameChosen = it }
+        suggestion = me.name.take(NAME_LENGTH)
+    }
+
+    /** No circle before the name. Asks the backend if that is not known yet. */
+    private suspend fun named(): Boolean {
+        if (prefs.nameChosen != true) noteName(backend.me())
+        return prefs.nameChosen != false
+    }
 
     fun signInFailed(error: Exception) = failed(error)
 
@@ -62,11 +89,13 @@ class OnboardingViewModel(
     }
 
     suspend fun createCircle(name: String) = attempt {
+        if (!named()) return@attempt
         backend.createCircle(name.trim())
         joined()
     }
 
     suspend fun accept(circleId: String) = attempt {
+        if (!named()) return@attempt
         backend.acceptInvitation(circleId)
         joined()
     }

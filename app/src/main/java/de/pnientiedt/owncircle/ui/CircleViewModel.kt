@@ -28,6 +28,7 @@ class CircleViewModel(
     private val onChanged: () -> Unit,
     private val handOver: suspend (PairingCode, String, String) -> Handover,
     private val prefs: AppPrefs,
+    private val askName: (String) -> Unit = {},
 ) : ScreenModel() {
     /** A scanned code whose pairing waits for consent. It is only held here, never stored. */
     class PairRequest(val code: PairingCode, val circleId: String)
@@ -160,6 +161,7 @@ class CircleViewModel(
 
     private suspend fun reload() {
         val me = backend.me()
+        me.nameChosen?.let { prefs.nameChosen = it }
         circles = me.circles
         invitations = me.invitations
         selected = selected.takeIf { id -> circles.any { it.id == id } } ?: circles.firstOrNull()?.id
@@ -173,13 +175,25 @@ class CircleViewModel(
         reload()
     }
 
+    /** No circle before the name: asks for it instead, also after "Later". */
+    private suspend fun named(): Boolean {
+        if (prefs.nameChosen == true) return true
+        val me = backend.me()
+        me.nameChosen?.let { prefs.nameChosen = it }
+        if (me.nameChosen != false) return true
+        askName(me.name)
+        return false
+    }
+
     suspend fun createCircle(name: String) = attempt {
+        if (!named()) return@attempt
         selected = backend.createCircle(name.trim()).id
         onChanged()
         reload()
     }
 
     suspend fun accept(circleId: String) = attempt {
+        if (!named()) return@attempt
         backend.acceptInvitation(circleId)
         selected = circleId
         onChanged()
