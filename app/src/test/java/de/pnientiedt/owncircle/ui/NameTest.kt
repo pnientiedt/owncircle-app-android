@@ -362,6 +362,22 @@ class NameTest {
     }
 
     @Test
+    fun `the settings confirm the suggested name as it is`() {
+        unnamed()
+        val model = settings()
+        compose.setContent { SettingsScreen(model, null) }
+        compose.waitForIdle()
+
+        scrollTo("Save")
+        compose.onNodeWithText("Save").performScrollTo().assertIsEnabled().performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf("rename alex.example"), backend.calls)
+        assertEquals(true, prefs.nameChosen)
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+    }
+
+    @Test
     @Config(qualifiers = "de")
     fun `the settings explain ioBroker in german`() {
         compose.setContent { SettingsScreen(settings(), null) }

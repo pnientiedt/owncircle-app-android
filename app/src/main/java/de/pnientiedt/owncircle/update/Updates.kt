@@ -7,13 +7,18 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import de.pnientiedt.owncircle.R
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
 
-private const val INTERVAL = 6 * 3_600_000L
+/** Only so that turning the phone or switching back and forth does not ask again. */
+private const val MIN_GAP = 60_000L
+
+/** How far a search the person asked for has come. */
+enum class Search { RUNNING, FOUND, CURRENT, FAILED }
 
 /**
  * The update the app offers and how far installing it has come. Call on the main thread.
@@ -53,17 +58,34 @@ class Updates(
     /** The wait is for the permission to install: without it, the return ends the wait. */
     private var askedPermission = false
 
-    /** A question to GitHub is on its way. */
-    private var asking = false
+    /** The question to GitHub that is on its way: whether it gets an answer. */
+    private var asking: CompletableDeferred<Boolean>? = null
 
-    /** On opening the app. Asks GitHub at most every six hours; failures are silent. */
+    /** What the last [search] has to say, until the app is opened again. */
+    var search by mutableStateOf<Search?>(null)
+        private set
+
+    /** On opening the app. Asks GitHub, unless it has just answered; failures are silent. */
     suspend fun check() {
         if (!enabled) return
         offer = stored()
-        val since = now() - preferences.getLong("checked", 0)
+        if (search != Search.RUNNING) search = null
+        val since = now() - preferences.getLong("answered", 0)
         // A negative time means the clock was set back.
-        if (!asking && since !in 0 until INTERVAL) ask()
+        if (asking == null && since !in 0 until MIN_GAP) ask()
         if (!busy) withContext(io) { updater.cleanUp(dir, offer) }
+    }
+
+    /** On the tap: asks GitHub now and keeps the outcome in [search]. */
+    suspend fun search() {
+        if (!enabled || search == Search.RUNNING) return
+        search = Search.RUNNING
+        var outcome = Search.FAILED
+        try {
+            if (ask()) outcome = if (offer == null) Search.CURRENT else Search.FOUND
+        } finally {
+            search = outcome
+        }
     }
 
     /** On the tap: loads the APK and hands it over. */
@@ -132,18 +154,30 @@ class Updates(
         }
     }
 
-    private suspend fun ask() {
-        asking = true
-        val answer = try {
-            withContext(io) { runCatching { updater.latest(installed) }.getOrNull() }
+    /**
+     * Asks GitHub and takes over what it says; false if it did not say anything about releases.
+     * While a question is on its way, waits for that one instead of asking again.
+     */
+    private suspend fun ask(): Boolean {
+        asking?.let { return it.await() }
+        val question = CompletableDeferred<Boolean>()
+        asking = question
+        var known = false
+        try {
+            val answer = withContext(io) { runCatching { updater.latest(installed) }.getOrNull() }
+            if (answer?.known == true) {
+                preferences.edit {
+                    putLong("answered", now())
+                    putString("release", answer.release?.let { Json.encodeToString(it) })
+                }
+                offer = stored()
+                known = true
+            }
         } finally {
-            asking = false
-        } ?: return
-        preferences.edit {
-            putLong("checked", now())
-            if (answer.known) putString("release", answer.release?.let { Json.encodeToString(it) })
+            asking = null
+            question.complete(known)
         }
-        offer = stored()
+        return known
     }
 
     /** What was found last, unless the app has caught up with it since. */

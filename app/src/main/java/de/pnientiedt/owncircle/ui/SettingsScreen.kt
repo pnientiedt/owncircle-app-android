@@ -2,6 +2,8 @@ package de.pnientiedt.owncircle.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -12,15 +14,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.pnientiedt.owncircle.BuildConfig
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.account.SignInMethod
+import de.pnientiedt.owncircle.update.Search
 
-/** Devices, deleting one's data, the own name and the diagnostics. */
+/**
+ * Devices, deleting one's data, the own name, the version and the diagnostics. Without
+ * [searchUpdates] the build takes no updates and there is nothing to search.
+ */
 @Composable
-fun SettingsScreen(model: SettingsViewModel, ownKeyId: String?, signIn: (SignInMethod) -> Unit = {}) {
+fun SettingsScreen(
+    model: SettingsViewModel,
+    ownKeyId: String?,
+    search: Search? = null,
+    searchUpdates: (() -> Unit)? = null,
+    signIn: (SignInMethod) -> Unit = {},
+) {
     LaunchedEffect(Unit) { model.load() }
     ConfirmDialog(model)
     val events = rememberEvents()
@@ -51,13 +65,38 @@ fun SettingsScreen(model: SettingsViewModel, ownKeyId: String?, signIn: (SignInM
                 Text(stringResource(R.string.name_iobroker_hint))
                 Button(
                     { model.act { if (model.rename(name)) typed = null } },
-                    enabled = cleanName(name).let { it != null && it != model.name } && !model.busy,
+                    // A name that was never chosen can be confirmed as it is.
+                    enabled = cleanName(name).let { it != null && (it != model.name || model.nameChosen == false) } &&
+                        !model.busy,
                 ) { Text(stringResource(R.string.save)) }
             }
         }
         item { HorizontalDivider() }
-        item { Text(stringResource(R.string.installed_version, BuildConfig.VERSION_NAME)) }
+        item { Version(search, searchUpdates) }
         item { HorizontalDivider() }
         diagnostics(events)
+    }
+}
+
+@Composable
+private fun Version(search: Search?, searchUpdates: (() -> Unit)?) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.installed_version, BuildConfig.VERSION_NAME), Modifier.weight(1f))
+            if (searchUpdates != null) {
+                TextButton(searchUpdates, enabled = search != Search.RUNNING) {
+                    Text(stringResource(R.string.search_updates))
+                }
+            }
+        }
+        if (search != null) {
+            val result = when (search) {
+                Search.RUNNING -> R.string.search_running
+                Search.FOUND -> R.string.search_found
+                Search.CURRENT -> R.string.search_current
+                Search.FAILED -> R.string.search_failed
+            }
+            Text(stringResource(result), Modifier.fillMaxWidth())
+        }
     }
 }

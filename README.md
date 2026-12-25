@@ -16,10 +16,10 @@ Requires Android 12 or newer and Google Play services.
 
 The app tells you when there is a newer release: a banner "Update to … available" with the button "Install". Android asks once to allow OwnCircle to install apps; after that you confirm each update in Android's own dialog. Nothing is loaded or installed without your tap.
 
-- The app asks GitHub for the latest release of this repository only when you open it, at most every six hours, never in the background. No sign-in, identifier, key or location goes to GitHub; as with any download, GitHub sees your IP address.
+- The app asks GitHub for the latest release of this repository only when you open it, each time (not again within a minute of its last answer), never in the background. No sign-in, identifier, key or location goes to GitHub; as with any download, GitHub sees your IP address.
 - Before installing, the app checks that the file has the same package name and signature as the installed app and is newer.
 - An update keeps your sign-in, places and waiting positions, and sharing goes on without opening the app.
-- The installed version is shown under "Settings". Debug builds offer no updates.
+- The installed version is shown under "Settings". "Check for updates" next to it asks GitHub at once and says whether there is an update. Debug builds offer no updates and have no such button.
 
 ## Signing in
 

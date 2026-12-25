@@ -101,6 +101,11 @@
     <string name="error_update_invalid">The downloaded file does not belong to this app and was not installed.</string>
     <string name="error_update_install">The installer could not be opened.</string>
     <string name="installed_version">Version %1$s</string>
+    <string name="search_updates">Check for updates</string>
+    <string name="search_running">Searching…</string>
+    <string name="search_found">Update found</string>
+    <string name="search_current">You have the newest version</string>
+    <string name="search_failed">The search did not work</string>
     <string name="pair">Pair ioBroker</string>
     <string name="pair_consent">ioBroker can then read all locations of the circle \"%1$s\".</string>
     <string name="pair_confirm">Pair</string>

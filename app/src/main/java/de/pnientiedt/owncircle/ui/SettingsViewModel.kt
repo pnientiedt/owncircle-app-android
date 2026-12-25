@@ -25,10 +25,15 @@ class SettingsViewModel(
     var name by mutableStateOf<String?>(null)
         private set
 
+    /** False while [name] is only a suggestion; null if not known. */
+    var nameChosen by mutableStateOf<Boolean?>(null)
+        private set
+
     suspend fun load() = attempt {
         devices = backend.devices()
         val me = backend.me()
         name = me.name
+        nameChosen = me.nameChosen
         me.nameChosen?.let(noteName)
     }
 
@@ -39,6 +44,7 @@ class SettingsViewModel(
         var saved = false
         attempt {
             this.name = backend.rename(clean).name
+            nameChosen = true
             noteName(true)
             saved = true
         }
@@ -65,5 +71,6 @@ class SettingsViewModel(
         }
         devices = emptyList()
         name = null
+        nameChosen = null
     }
 }

@@ -1,11 +1,13 @@
 package de.pnientiedt.owncircle.ui
 
 import android.app.Application
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -27,6 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 /** The real wiring of the screens, without a server. */
 @RunWith(RobolectricTestRunner::class)
@@ -106,9 +109,69 @@ class MainActivityTest {
         assertNull(shadowOf(app).nextStoppedService)
     }
 
-    private fun newerRelease() {
+    private fun newerRelease(github: FakeGitHub = FakeGitHub()) {
         AppGraph.get(app).updates =
-            Updates(app, Updater(FakeGitHub().client), 100, true, System::currentTimeMillis, Dispatchers.Unconfined)
+            Updates(app, Updater(github.client), 100, true, System::currentTimeMillis, Dispatchers.Unconfined)
+    }
+
+    private val search = "Check for updates"
+
+    private fun openSettings() {
+        compose.onNodeWithText("Settings").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Version", substring = true))
+    }
+
+    /** Taps the button and waits for what it says. */
+    private fun searchSays(result: String) {
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(search))
+        compose.onNodeWithText(search).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(result))
+    }
+
+    @Test
+    fun `the settings search for updates and say what came of it`() {
+        AppPrefs(app).onboarded = true
+        val github = FakeGitHub().apply { status = 404 }
+        newerRelease(github)
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openSettings()
+            searchSays("You have the newest version")
+
+            github.offline = true
+            searchSays("The search did not work")
+
+            github.offline = false
+            github.status = 200
+            searchSays("Update found")
+            compose.onNodeWithText(banner).assertExists()
+        }
+    }
+
+    @Test
+    fun `a build that takes no updates has no button to search`() {
+        AppPrefs(app).onboarded = true
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            openSettings()
+            compose.onNodeWithText(search).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "de")
+    fun `the search is offered and answered in german`() {
+        AppPrefs(app).onboarded = true
+        newerRelease(FakeGitHub().apply { status = 404 })
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Einstellungen").performClick()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Nach Updates suchen"))
+            compose.onNodeWithText("Nach Updates suchen").performClick()
+            compose.waitForIdle()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Du hast die neueste Version"))
+        }
     }
 
     private val banner = "Update to 9.0.0 available"

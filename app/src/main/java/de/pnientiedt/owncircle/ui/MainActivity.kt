@@ -168,11 +168,17 @@ class MainActivity : ComponentActivity() {
                 0 -> StatusScreen(status, rememberSignIn(graph.session, status, ::startOver) { status.registerAgain() })
                 1 -> CircleScreen(circle, signIn = rememberSignIn(graph.session, circle, ::startOver) { circle.load() })
                 2 -> PlacesScreen(places, rememberSignIn(graph.session, places, ::startOver) { places.load() })
-                else -> SettingsScreen(
-                    settings,
-                    graph.deviceStore.keyId,
-                    rememberSignIn(graph.session, settings, ::startOver) { settings.load() },
-                )
+                else -> {
+                    val updates = graph.updates
+                    SettingsScreen(
+                        settings,
+                        graph.deviceStore.keyId,
+                        updates.search,
+                        // Not tied to the screen: the answer counts also if the tab is left.
+                        { graph.main.launch { updates.search() }; Unit }.takeIf { updates.enabled },
+                        rememberSignIn(graph.session, settings, ::startOver) { settings.load() },
+                    )
+                }
             }
         }
     }
