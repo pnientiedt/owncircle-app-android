@@ -23,6 +23,7 @@ import org.robolectric.Shadows.shadowOf
 import java.io.File
 import kotlin.coroutines.CoroutineContext
 
+private const val MINUTE = 60_000L
 private const val HOUR = 3_600_000L
 
 @RunWith(RobolectricTestRunner::class)
@@ -96,16 +97,47 @@ class UpdatesTest {
     }
 
     @Test
-    fun `GitHub is asked at most every six hours`() {
+    fun `an opening within a minute of the answer does not ask again`() {
         open()
-        now += 6 * HOUR - 1
+        now += MINUTE - 1
         val again = open()
+
         assertEquals(1, github.requests.size)
         assertEquals("9.0.0", again.offer?.version)
+    }
 
-        now += 1
-        open()
-        assertEquals(2, github.requests.size)
+    @Test
+    fun `an opening a minute after the answer shows a release published since`() {
+        github.status = 404
+        val updates = open()
+        assertNull(updates.offer)
+
+        now += MINUTE
+        github.status = 200
+        runBlocking { updates.check() }
+
+        assertEquals("9.0.0", updates.offer?.version)
+    }
+
+    @Test
+    fun `a refusal of GitHub is silent and the next opening asks again`() {
+        github.status = 403
+        val updates = open()
+        assertNull(updates.offer)
+        assertNull(updates.error)
+        assertNull(updates.search)
+
+        github.status = 200
+        runBlocking { updates.check() }
+
+        assertEquals("9.0.0", updates.offer?.version)
+    }
+
+    @Test
+    fun `the time an older version remembered does not count`() {
+        app.getSharedPreferences("update", 0).edit().putLong("checked", now).commit()
+
+        assertEquals("9.0.0", open().offer?.version)
     }
 
     @Test
@@ -132,7 +164,7 @@ class UpdatesTest {
     @Test
     fun `an error of GitHub keeps what was found before`() {
         open()
-        now += 6 * HOUR
+        now += MINUTE
         github.status = 500
 
         assertEquals("9.0.0", open().offer?.version)
@@ -141,7 +173,7 @@ class UpdatesTest {
     @Test
     fun `a release that was taken back is no longer offered`() {
         open()
-        now += 6 * HOUR
+        now += MINUTE
         github.status = 404
 
         assertNull(open().offer)
@@ -336,5 +368,100 @@ class UpdatesTest {
 
         assertEquals(1, github.requests.size)
         assertEquals("9.0.0", updates.offer?.version)
+    }
+
+    @Test
+    fun `searching asks at once and finds a release published since`() {
+        github.status = 404
+        val updates = open()
+
+        github.status = 200
+        runBlocking { updates.search() }
+
+        assertEquals(2, github.requests.size)
+        assertEquals(Search.FOUND, updates.search)
+        assertEquals("9.0.0", updates.offer?.version)
+    }
+
+    @Test
+    fun `searching says that this is the newest version`() {
+        github.release = releaseJson(tag = "v0.0.1")
+        val updates = updates()
+
+        runBlocking { updates.search() }
+
+        assertEquals(Search.CURRENT, updates.search)
+        assertNull(updates.offer)
+    }
+
+    @Test
+    fun `searching says that it did not work and keeps what was found`() {
+        val updates = open()
+
+        github.offline = true
+        runBlocking { updates.search() }
+        assertEquals(Search.FAILED, updates.search)
+
+        github.offline = false
+        github.status = 403
+        runBlocking { updates.search() }
+        assertEquals(Search.FAILED, updates.search)
+        assertEquals("9.0.0", updates.offer?.version)
+    }
+
+    @Test
+    fun `searching twice while the answer is out asks once`() {
+        val io = Held()
+        val updates = updates(io = io)
+
+        runBlocking {
+            io.hold = true
+            launch(start = CoroutineStart.UNDISPATCHED) { updates.search() }
+            launch(start = CoroutineStart.UNDISPATCHED) { updates.search() }
+            assertEquals(Search.RUNNING, updates.search)
+            io.release()
+        }
+
+        assertEquals(1, github.requests.size)
+        assertEquals(Search.FOUND, updates.search)
+    }
+
+    @Test
+    fun `searching during the question of the opening waits for its answer`() {
+        val io = Held()
+        val updates = updates(io = io)
+
+        runBlocking {
+            io.hold = true
+            launch(start = CoroutineStart.UNDISPATCHED) { updates.check() }
+            launch(start = CoroutineStart.UNDISPATCHED) { updates.search() }
+            assertEquals(Search.RUNNING, updates.search)
+            io.release()
+        }
+
+        assertEquals(1, github.requests.size)
+        assertEquals(Search.FOUND, updates.search)
+    }
+
+    @Test
+    fun `the next opening forgets what the search said`() {
+        github.status = 404
+        val updates = open()
+        runBlocking { updates.search() }
+        assertEquals(Search.CURRENT, updates.search)
+
+        runBlocking { updates.check() }
+
+        assertNull(updates.search)
+    }
+
+    @Test
+    fun `a build that takes no updates does not search either`() {
+        val updates = updates(enabled = false)
+
+        runBlocking { updates.search() }
+
+        assertNull(updates.search)
+        assertEquals(0, github.requests.size)
     }
 }
