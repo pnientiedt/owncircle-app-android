@@ -1,5 +1,7 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.account.AppPrefs
+import de.pnientiedt.owncircle.noHandOver
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
@@ -56,7 +58,7 @@ class ManagementScreenTest {
     private fun scrollTo(text: String) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(text))
 
     private fun showCircle(): CircleViewModel {
-        val model = CircleViewModel(backend, "https://server.example", {})
+        val model = CircleViewModel(backend, "https://server.example", {}, noHandOver, AppPrefs(ApplicationProvider.getApplicationContext()))
         compose.setContent { CircleScreen(model) }
         compose.waitForIdle()
         return model
@@ -88,7 +90,7 @@ class ManagementScreenTest {
     @Test
     fun `a key is gone once the screen was left`() {
         backend.circle()
-        val model = CircleViewModel(backend, "https://server.example", {})
+        val model = CircleViewModel(backend, "https://server.example", {}, noHandOver, AppPrefs(ApplicationProvider.getApplicationContext()))
         var visible by mutableStateOf(true)
         compose.setContent { if (visible) CircleScreen(model) }
         compose.waitForIdle()

@@ -21,7 +21,8 @@
         android:label="@string/app_name"
         android:theme="@android:style/Theme.DeviceDefault.DayNight">
 
-        <!-- The code scanner of Play services is loaded at installation, not at the first scan. -->
+        <!-- An installation through the Play Store loads the code scanner of Play services right away. For an
+             APK from elsewhere that is not certain, so the app asks for it before the first scan. -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="barcode_ui" />

@@ -60,8 +60,21 @@ fun CircleScreen(
     // Leaving the screen ends the one showing of a key; turning the phone does not.
     val context = LocalContext.current
     DisposableEffect(Unit) {
-        onDispose { if ((context as? Activity)?.isChangingConfigurations != true) model.dismissKey() }
+        onDispose {
+            if ((context as? Activity)?.isChangingConfigurations != true) {
+                model.dismissKey()
+                model.abandonScan()
+            }
+        }
     }
+    // Opened from here, so that it is the screen as it is now that asks after a long download.
+    LaunchedEffect(model.scannerState) {
+        if (model.scannerState == CircleViewModel.Scanner.READY) {
+            model.scannerOpened()
+            scanner.scan(model::scanned, model::scanFailed)
+        }
+    }
+    ScannerFailedDialog(model, scanner)
     ScreenList {
         item { CircleChips(model.circles, circle?.id) { model.act { model.select(it) } } }
         item { Message(model, signIn) }
@@ -129,13 +142,17 @@ fun CircleScreen(
                                 Text(stringResource(R.string.create_key))
                             }
                             Button(
-                                { scanner.scan(model::scanned, model::scanFailed) },
-                                enabled = !model.busy && !model.pairing,
+                                { model.act { model.prepareScan(scanner) } },
+                                enabled = !model.busy && !model.pairing &&
+                                    model.scannerState != CircleViewModel.Scanner.DOWNLOADING,
                             ) {
                                 Text(stringResource(R.string.pair))
                             }
                         }
                         if (model.pairing) Text(stringResource(R.string.pair_running))
+                        if (model.scannerState == CircleViewModel.Scanner.DOWNLOADING) {
+                            Text(stringResource(R.string.scanner_downloading))
+                        }
                     }
                 }
             }
@@ -195,14 +212,32 @@ private fun PairDialog(model: CircleViewModel) {
     )
 }
 
-/** A dialog, so that the outcome is seen wherever the list is scrolled to. */
 @Composable
 private fun PairNoticeDialog(model: CircleViewModel) {
-    val notice = model.pairNotice ?: return
+    model.pairNotice?.let { Notice(it, model::dismissPairNotice) }
+}
+
+/** A dialog, so that the outcome is seen wherever the list is scrolled to. */
+@Composable
+private fun Notice(notice: CircleViewModel.PairNotice, dismiss: () -> Unit) {
+    val reason = notice.reason?.let { stringResource(it) + "\n\n" }.orEmpty()
     AlertDialog(
-        onDismissRequest = model::dismissPairNotice,
-        text = { Text(stringResource(notice.text, notice.name)) },
-        confirmButton = { TextButton(model::dismissPairNotice) { Text(stringResource(R.string.ok)) } },
+        onDismissRequest = dismiss,
+        text = { Text(reason + stringResource(notice.text, notice.name)) },
+        confirmButton = { TextButton(dismiss) { Text(stringResource(R.string.ok)) } },
+    )
+}
+
+@Composable
+private fun ScannerFailedDialog(model: CircleViewModel, scanner: CodeScanner) {
+    if (model.scannerState != CircleViewModel.Scanner.FAILED) return
+    AlertDialog(
+        onDismissRequest = model::dismissScanner,
+        text = { Text(stringResource(R.string.scanner_failed)) },
+        confirmButton = {
+            TextButton({ model.act { model.prepareScan(scanner) } }) { Text(stringResource(R.string.retry)) }
+        },
+        dismissButton = { TextButton(model::dismissScanner) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -229,4 +264,11 @@ fun Entry(text: String, action: Int, onClick: () -> Unit) {
         Text(text, Modifier.weight(1f))
         TextButton(onClick) { Text(stringResource(action)) }
     }
+}
+
+/** Looks after what an interrupted or failed pairing left behind, wherever the app is started. */
+@Composable
+fun LeftoverPairing(model: CircleViewModel) {
+    LaunchedEffect(model) { model.recoverPairings() }
+    model.leftover?.let { Notice(it, model::dismissLeftover) }
 }

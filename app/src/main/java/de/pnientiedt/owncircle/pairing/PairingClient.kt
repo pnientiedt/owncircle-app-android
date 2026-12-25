@@ -8,7 +8,10 @@ import java.net.Proxy
 import java.net.Socket
 
 /** What became of the values: only [PAIRED] means that the adapter has them. */
-enum class Handover { PAIRED, UNREACHABLE, REFUSED, UNCONFIRMED }
+enum class Handover { PAIRED, UNREACHABLE, REFUSED, UNCONFIRMED, NO_WIFI, VPN_BLOCKED }
+
+/** The Wi-Fi the phone is in: [bind] sends a socket through it, past mobile data and a VPN. */
+class Wifi(val vpn: Boolean, val bind: (Socket) -> Unit)
 
 private const val MAX_STATUS_LINE = 200
 private val PAIRED_LINE = Regex("""HTTP/1\.[01] 204( .*)?""")
@@ -17,18 +20,27 @@ private val PAIRED_LINE = Regex("""HTTP/1\.[01] 204( .*)?""")
  * Hands the values to the adapter in the home network, over plain HTTP: the body is encrypted. It speaks
  * HTTP on a socket of its own, so that unencrypted traffic stays forbidden for the rest of the app
  * (Android cannot allow it for private addresses only). It goes to nothing but the targets of a code
- * and follows no redirect.
+ * and follows no redirect. It only ever goes through the Wi-Fi: without one nothing is sent, as the same
+ * private address is somebody else in a mobile or VPN network.
  */
-class PairingClient(private val connectMillis: Int = 3_000, private val answerMillis: Int = 15_000) {
+class PairingClient(
+    private val wifi: () -> Wifi?,
+    private val connectMillis: Int = 3_000, private val answerMillis: Int = 15_000,
+) {
     suspend fun deliver(code: PairingCode, serverUrl: String, adapterKey: String): Handover =
         withContext(Dispatchers.IO) {
+            val home = wifi() ?: return@withContext Handover.NO_WIFI
             val body = code.seal(serverUrl, adapterKey)
             for (target in code.targets) {
                 Socket(Proxy.NO_PROXY).use { socket ->
                     val reached = try {
+                        // Before connecting; a socket that cannot be bound is not used at all.
+                        home.bind(socket)
                         socket.connect(InetSocketAddress(target.host, target.port), connectMillis)
                         true
                     } catch (e: IOException) {
+                        // Android answers like this if the VPN does not let an app past it.
+                        if (home.vpn && "EPERM" in e.message.orEmpty()) return@withContext Handover.VPN_BLOCKED
                         false
                     }
                     // Only the first address that can be reached gets the values.

@@ -111,7 +111,14 @@
     <string name="pair_unreachable">ioBroker ist nicht erreichbar. Prüfe, ob das Handy im selben WLAN wie ioBroker ist, zeige dann den Code im Adapter neu an und scanne ihn.</string>
     <string name="pair_refused">ioBroker hat den Code nicht angenommen. Zeige im Adapter einen neuen Code an und scanne ihn.</string>
     <string name="pair_unconfirmed">ioBroker hat die Kopplung nicht bestätigt. Zeige den Code im Adapter neu an und scanne ihn.</string>
-    <string name="pair_not_revoked">Die Kopplung hat nicht geklappt, und der neue Schlüssel ließ sich nicht sperren. Sperre „%1$s“ in der Liste der Adapter-Schlüssel.</string>
+    <string name="pair_not_revoked">Der neue Schlüssel ließ sich nicht sperren. Sperre „%1$s“ in der Liste der Adapter-Schlüssel.</string>
     <string name="pair_scan_failed">Der Code-Scanner ließ sich nicht starten. Versuche es gleich noch einmal oder trage den Schlüssel von Hand im ioBroker ein.</string>
     <string name="ok">OK</string>
+    <string name="pair_no_wifi">Das Handy ist in keinem WLAN. Verbinde es mit dem WLAN von ioBroker, zeige dann den Code im Adapter neu an und scanne ihn.</string>
+    <string name="pair_vpn">Ein VPN auf diesem Handy lässt die App nicht in dein Heimnetz. Schalte das VPN aus oder erlaube darin den Zugriff auf das lokale Netz, und zeige dann den Code neu an.</string>
+    <string name="pair_interrupted">Eine Kopplung wurde unterbrochen. Ist ioBroker nicht verbunden, sperre „%1$s“ in der Liste der Adapter-Schlüssel unter „Circle“.</string>
+    <string name="pair_leftover_revoked">Eine Kopplung hatte nicht geklappt. Ihr Schlüssel „%1$s“ wurde jetzt gesperrt.</string>
+    <string name="scanner_downloading">Der Code-Scanner wird geladen…</string>
+    <string name="scanner_failed">Der Code-Scanner ließ sich nicht laden. Prüfe die Internetverbindung; ein firmenverwaltetes Handy erlaubt das möglicherweise nicht. Du kannst den Schlüssel auch von Hand im ioBroker eintragen.</string>
+    <string name="retry">Noch einmal</string>
 </resources>

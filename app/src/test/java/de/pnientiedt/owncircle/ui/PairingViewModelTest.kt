@@ -1,6 +1,14 @@
 package de.pnientiedt.owncircle.ui
 
+import android.app.Application
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.FakeBackend
+import de.pnientiedt.owncircle.account.AppPrefs
+import de.pnientiedt.owncircle.account.PendingPairing
+import de.pnientiedt.owncircle.api.ApiException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.runTest
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.pairing.Handover
 import de.pnientiedt.owncircle.pairing.PairingCode
@@ -29,10 +37,17 @@ class PairingViewModelTest {
     private val sent = mutableListOf<String>()
     private var answer: suspend () -> Handover = { Handover.PAIRED }
 
-    private fun model() = CircleViewModel(backend, "https://server.example", {}) { code: PairingCode, url, key ->
-        sent += "${code.targets.single().host} $url $key"
-        answer()
-    }.also { runBlocking { it.load() } }
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val prefs = AppPrefs(app)
+
+    private fun model() = CircleViewModel(
+        backend, "https://server.example", {},
+        { code: PairingCode, url, key ->
+            sent += "${code.targets.single().host} $url $key"
+            answer()
+        },
+        prefs,
+    ).also { runBlocking { it.load() } }
 
     private fun scanned(): CircleViewModel {
         backend.circle()
@@ -145,6 +160,8 @@ class PairingViewModelTest {
         model.pair()
 
         assertEquals(R.string.pair_not_revoked, model.pairNotice?.text)
+        // The reason why the pairing failed is not lost.
+        assertEquals(R.string.pair_unreachable, model.pairNotice?.reason)
         assertEquals("ioBroker", model.pairNotice?.name)
         assertEquals(listOf("a1"), model.circle?.adapterKeys?.map { it.keyId })
     }
@@ -168,11 +185,14 @@ class PairingViewModelTest {
         answer = { gate.await() }
 
         val first = launch(start = CoroutineStart.UNDISPATCHED) { model.pair() }
-        model.load()
-        assertTrue(model.pairing)
-        model.scanned(SCANNED)
-        val second = launch(start = CoroutineStart.UNDISPATCHED) { model.pair() }
-        gate.complete(Handover.PAIRED)
+        val second = try {
+            model.load()
+            assertTrue(model.pairing)
+            model.scanned(SCANNED)
+            launch(start = CoroutineStart.UNDISPATCHED) { model.pair() }
+        } finally {
+            gate.complete(Handover.PAIRED)
+        }
         listOf(first, second).joinAll()
 
         assertEquals(listOf("createAdapterKey ioBroker"), log)
@@ -218,5 +238,238 @@ class PairingViewModelTest {
         model.pair()
 
         assertTrue(ShadowLog.getLogs().none { "oca_secret" in it.msg || Vector.KEY in it.msg })
+    }
+
+    @Test
+    fun `no Wi-Fi costs the key and says why`() = failedHandover(Handover.NO_WIFI, R.string.pair_no_wifi)
+
+    @Test
+    fun `a VPN in the way costs the key and says why`() = failedHandover(Handover.VPN_BLOCKED, R.string.pair_vpn)
+
+    @Test
+    fun `a key made by hand stays on the screen`() = runBlocking {
+        backend.circle()
+        val model = model()
+        model.createAdapterKey("by hand")
+        model.scanned(SCANNED)
+
+        model.pair()
+
+        assertEquals("oca_secret", model.newKey)
+    }
+
+    private fun stored() = app.getSharedPreferences("app", Context.MODE_PRIVATE).all.toString()
+
+    @Test
+    fun `while the handover runs only the id of the key is kept`() = runBlocking {
+        val model = scanned()
+        var during = emptyList<PendingPairing>()
+        var text = ""
+        answer = {
+            during = prefs.pendingPairings()
+            text = stored()
+            Handover.PAIRED
+        }
+
+        model.pair()
+
+        assertEquals(listOf(PendingPairing("c1", "a1", "ioBroker")), during)
+        assertTrue("oca_secret" !in text && Vector.KEY !in text)
+        assertTrue(prefs.pendingPairings().isEmpty())
+    }
+
+    @Test
+    fun `a revoked key is forgotten, one that cannot be revoked is kept`() = runBlocking {
+        val model = scanned()
+        answer = { Handover.REFUSED }
+        model.pair()
+        assertTrue(prefs.pendingPairings().isEmpty())
+
+        answer = {
+            backend.failure = IOException("offline")
+            Handover.REFUSED
+        }
+        model.scanned(SCANNED)
+        model.pair()
+
+        assertEquals(listOf(PendingPairing("c1", "a1", "ioBroker", failed = true)), prefs.pendingPairings())
+    }
+
+    @Test
+    fun `at the next start a failed pairing is revoked`() = runBlocking {
+        backend.circle()
+        prefs.savePairing(PendingPairing("c1", "a1", "ioBroker", failed = true))
+        val model = model()
+
+        model.recoverPairings()
+
+        assertEquals(listOf("revokeAdapterKey a1"), log)
+        assertEquals(R.string.pair_leftover_revoked, model.leftover?.text)
+        assertEquals("ioBroker", model.leftover?.name)
+        assertTrue(prefs.pendingPairings().isEmpty())
+        model.dismissLeftover()
+        assertNull(model.leftover)
+    }
+
+    @Test
+    fun `an interrupted pairing may have been confirmed, so the key is only named`() = runBlocking {
+        backend.circle()
+        prefs.savePairing(PendingPairing("c1", "a1", "ioBroker"))
+        val model = model()
+
+        model.recoverPairings()
+
+        assertTrue(log.isEmpty())
+        assertEquals(R.string.pair_interrupted, model.leftover?.text)
+        assertEquals("ioBroker", model.leftover?.name)
+        assertTrue(prefs.pendingPairings().isEmpty())
+    }
+
+    @Test
+    fun `a confirmed key is left alone at the next start`() = runBlocking {
+        val model = scanned()
+        model.pair()
+        log.clear()
+
+        val next = model()
+        next.recoverPairings()
+
+        assertTrue(log.isEmpty())
+        assertNull(next.leftover)
+    }
+
+    @Test
+    fun `a leftover that still cannot be revoked is named and tried again`() = runBlocking {
+        backend.circle()
+        prefs.savePairing(PendingPairing("c1", "a1", "ioBroker", failed = true))
+        val model = model()
+        backend.failure = IOException("offline")
+
+        model.recoverPairings()
+
+        assertEquals(R.string.pair_not_revoked, model.leftover?.text)
+        assertEquals(1, prefs.pendingPairings().size)
+    }
+
+    @Test
+    fun `a leftover the server no longer knows is forgotten`() = runBlocking {
+        backend.circle()
+        prefs.savePairing(PendingPairing("c1", "a1", "ioBroker", failed = true))
+        val model = model()
+        backend.failure = ApiException(404, "not_found")
+
+        model.recoverPairings()
+
+        assertNull(model.leftover)
+        assertTrue(prefs.pendingPairings().isEmpty())
+    }
+
+    @Test
+    fun `a pairing under way is no leftover`() = runBlocking {
+        val model = scanned()
+        val gate = CompletableDeferred<Handover>()
+        answer = { gate.await() }
+        val running = launch(start = CoroutineStart.UNDISPATCHED) { model.pair() }
+        // Until the key is with the handover.
+        while (sent.isEmpty() && running.isActive) kotlinx.coroutines.yield()
+
+        // A failing assertion must not leave the pairing waiting for ever.
+        try {
+            val other = model()
+            other.recoverPairings()
+
+            assertNull(other.leftover)
+            assertEquals(1, prefs.pendingPairings().size)
+        } finally {
+            gate.complete(Handover.PAIRED)
+        }
+        running.join()
+    }
+
+    @Test
+    fun `signing somebody else in forgets the leftovers`() {
+        prefs.savePairing(PendingPairing("c1", "a1", "ioBroker"))
+
+        prefs.clear()
+
+        assertTrue(prefs.pendingPairings().isEmpty())
+    }
+
+    private class FakeScanner(var there: Boolean, var download: suspend () -> Unit = {}) : CodeScanner {
+        var downloads = 0
+        override suspend fun installed() = there
+        override suspend fun install() {
+            downloads++
+            download()
+            there = true
+        }
+
+        override fun scan(found: (String) -> Unit, failed: () -> Unit) = Unit
+    }
+
+    @Test
+    fun `a scanner that is there opens at once`() = runBlocking {
+        val model = model()
+        val scanner = FakeScanner(there = true)
+
+        model.prepareScan(scanner)
+
+        assertEquals(CircleViewModel.Scanner.READY, model.scannerState)
+        assertEquals(0, scanner.downloads)
+        model.scannerOpened()
+        assertEquals(CircleViewModel.Scanner.IDLE, model.scannerState)
+    }
+
+    @Test
+    fun `a missing scanner is downloaded first, once`() = runBlocking {
+        val model = model()
+        val gate = CompletableDeferred<Unit>()
+        val scanner = FakeScanner(there = false) { gate.await() }
+
+        val first = launch(start = CoroutineStart.UNDISPATCHED) { model.prepareScan(scanner) }
+        assertEquals(CircleViewModel.Scanner.DOWNLOADING, model.scannerState)
+        model.prepareScan(scanner)
+        gate.complete(Unit)
+        first.join()
+
+        assertEquals(1, scanner.downloads)
+        assertEquals(CircleViewModel.Scanner.READY, model.scannerState)
+    }
+
+    @Test
+    fun `a failed download can be tried again`() = runBlocking {
+        val model = model()
+        val scanner = FakeScanner(there = false) { throw IOException("blocked") }
+
+        model.prepareScan(scanner)
+        assertEquals(CircleViewModel.Scanner.FAILED, model.scannerState)
+
+        scanner.download = {}
+        model.prepareScan(scanner)
+        assertEquals(CircleViewModel.Scanner.READY, model.scannerState)
+    }
+
+    @Test
+    fun `a download that never ends is given up`() = runTest {
+        val model = CircleViewModel(backend, "https://server.example", {}, { _, _, _ -> Handover.PAIRED }, prefs)
+
+        model.prepareScan(FakeScanner(there = false) { awaitCancellation() })
+
+        assertEquals(CircleViewModel.Scanner.FAILED, model.scannerState)
+    }
+
+    @Test
+    fun `the scanner does not open for a screen that was left`() = runBlocking {
+        val model = model()
+        val gate = CompletableDeferred<Unit>()
+
+        val download = launch(start = CoroutineStart.UNDISPATCHED) {
+            model.prepareScan(FakeScanner(there = false) { gate.await() })
+        }
+        model.abandonScan()
+        gate.complete(Unit)
+        download.join()
+
+        assertEquals(CircleViewModel.Scanner.IDLE, model.scannerState)
     }
 }

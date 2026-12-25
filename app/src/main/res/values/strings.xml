@@ -111,7 +111,14 @@
     <string name="pair_unreachable">ioBroker cannot be reached. Check that the phone is in the same Wi-Fi as ioBroker, then show the code again in the adapter and scan it.</string>
     <string name="pair_refused">ioBroker did not accept the code. Show a new code in the adapter and scan it.</string>
     <string name="pair_unconfirmed">ioBroker did not confirm the pairing. Show the code again in the adapter and scan it.</string>
-    <string name="pair_not_revoked">The pairing did not work, and the new key could not be revoked. Revoke \"%1$s\" in the list of adapter keys.</string>
+    <string name="pair_not_revoked">The new key could not be revoked. Revoke \"%1$s\" in the list of adapter keys.</string>
     <string name="pair_scan_failed">The code scanner could not be started. Try again in a moment, or enter the key in ioBroker by hand.</string>
     <string name="ok">OK</string>
+    <string name="pair_no_wifi">The phone is not in a Wi-Fi. Connect it to the Wi-Fi of ioBroker, then show the code again in the adapter and scan it.</string>
+    <string name="pair_vpn">A VPN on this phone does not let the app reach your home network. Switch the VPN off or allow local network access in it, then show the code again.</string>
+    <string name="pair_interrupted">A pairing was interrupted. If ioBroker is not connected, revoke \"%1$s\" in the list of adapter keys under \"Circle\".</string>
+    <string name="pair_leftover_revoked">A pairing had not worked. Its key \"%1$s\" has now been revoked.</string>
+    <string name="scanner_downloading">Downloading the code scanner…</string>
+    <string name="scanner_failed">The code scanner could not be downloaded. Check the internet connection; a company-managed phone may not allow it. You can also enter the key in ioBroker by hand.</string>
+    <string name="retry">Try again</string>
 </resources>

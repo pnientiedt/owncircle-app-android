@@ -8,12 +8,21 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 import java.net.ServerSocket
+import java.net.Socket
 
 /** The client against a server on this machine; the parser would not accept such an address. */
 class PairingClientTest {
     private val server = MockWebServer()
-    private val client = PairingClient(connectMillis = 1_000, answerMillis = 1_000)
+    private var vpn = false
+    private var inWifi = true
+    private var bind: (Socket) -> Unit = {}
+    private val client = PairingClient(
+        { Wifi(vpn) { bind(it) }.takeIf { inWifi } },
+        connectMillis = 1_000,
+        answerMillis = 1_000,
+    )
 
     @Before
     fun start() = server.start()
@@ -79,5 +88,40 @@ class PairingClientTest {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
 
         assertEquals(Handover.UNCONFIRMED, deliver(target()))
+    }
+
+    @Test
+    fun `without Wi-Fi nothing is sent`() {
+        inWifi = false
+
+        assertEquals(Handover.NO_WIFI, deliver(target()))
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `every socket is bound to the Wi-Fi before it connects`() {
+        val connected = mutableListOf<Boolean>()
+        bind = { connected += it.isConnected }
+        server.enqueue(MockResponse().setResponseCode(204))
+
+        assertEquals(Handover.PAIRED, deliver(closed(), target()))
+        assertEquals(listOf(false, false), connected)
+    }
+
+    @Test
+    fun `a VPN that cannot be bypassed is named, and nothing is sent`() {
+        vpn = true
+        bind = { throw IOException("Binding socket to network 100 failed: EPERM (Operation not permitted)") }
+
+        assertEquals(Handover.VPN_BLOCKED, deliver(target()))
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `a socket that cannot be bound is never used without the Wi-Fi`() {
+        bind = { throw IOException("Binding socket to network 100 failed: ENONET") }
+
+        assertEquals(Handover.UNREACHABLE, deliver(target()))
+        assertEquals(0, server.requestCount)
     }
 }
