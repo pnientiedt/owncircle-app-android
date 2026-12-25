@@ -6,7 +6,7 @@ plugins {
 }
 
 // The release tag without "v" (CI passes -PappVersion=1.2.3).
-val appVersion = (findProperty("appVersion") as String?) ?: "0.3.1"
+val appVersion = (findProperty("appVersion") as String?) ?: "0.3.2"
 
 // "1.2.3" becomes 10203, so that every newer version installs over the older one.
 fun versionCodeOf(version: String): Int {

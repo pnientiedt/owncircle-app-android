@@ -38,7 +38,7 @@ If somebody else signs in on a phone, sharing stops, everything the app kept abo
 - **Circle:** members, invitations (only the creator can invite; no e-mail is sent) and keys for the ioBroker adapter. A key created by hand is shown only once.
 - **Pair ioBroker:** instead of typing server address and key into the adapter, scan the QR code it shows (see below).
 - **Places:** create a place where you stand, with a radius and optionally the connected Wi-Fi, and mark one as home.
-- **Settings:** change your name (the members of your circle and a connected ioBroker see it; in ioBroker only the display name changes, the object ID stays), revoke devices, delete your data, and the diagnostics with the last tracking events.
+- **Settings:** change your name (the members of your circle and a connected ioBroker see it; in ioBroker the folder of the person changes too with adapter 0.3.0 or newer, so scripts that use it have to be adjusted), revoke devices, delete your data, and the diagnostics with the last tracking events.
 
 ## Pairing ioBroker
 
