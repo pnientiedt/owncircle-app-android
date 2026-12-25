@@ -339,7 +339,7 @@ class NameTest {
         compose.setContent { SettingsScreen(model, null) }
         compose.waitForIdle()
 
-        scrollTo("In ioBroker only the display name changes; the object ID stays.")
+        scrollTo("In ioBroker the folder of the person changes too (adapter 0.3.0 or newer); scripts that use it have to be adjusted.")
         compose.onNode(hasSetTextAction()).assert(hasText("Alex"))
         compose.onNodeWithText("Save").assertIsNotEnabled()
 
@@ -382,7 +382,7 @@ class NameTest {
     fun `the settings explain ioBroker in german`() {
         compose.setContent { SettingsScreen(settings(), null) }
 
-        scrollTo("In ioBroker ändert sich nur der Anzeigename, die Objekt-ID bleibt.")
+        scrollTo("In ioBroker ändert sich auch der Ordner der Person (ab Adapter 0.3.0); Skripte, die ihn verwenden, müssen angepasst werden.")
     }
 
     @Test

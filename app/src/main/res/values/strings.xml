@@ -129,5 +129,5 @@
     <string name="name_question">What is your name?</string>
     <string name="name_label">Your name</string>
     <string name="name_visible">The members of your circle and a connected ioBroker see this name.</string>
-    <string name="name_iobroker_hint">In ioBroker only the display name changes; the object ID stays.</string>
+    <string name="name_iobroker_hint">In ioBroker the folder of the person changes too (adapter 0.3.0 or newer); scripts that use it have to be adjusted.</string>
 </resources>
