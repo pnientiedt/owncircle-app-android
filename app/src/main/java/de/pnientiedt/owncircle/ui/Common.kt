@@ -1,5 +1,8 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.ui.parts.SideButton
+import de.pnientiedt.owncircle.ui.parts.MainButton
+import androidx.compose.runtime.staticCompositionLocalOf
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -80,16 +83,20 @@ private val SIGN_IN_MESSAGES = setOf(
     R.string.error_email_not_verified,
 )
 
-/** The two ways to sign in, neither preferred. */
+/** Opens the app's own pages for the sign in with e-mail; [then] goes on once it has succeeded. */
+val LocalEmailSignIn = staticCompositionLocalOf<((ScreenModel, suspend () -> Unit) -> Unit)?> { null }
+
+/** The language shown and how to choose another. */
+data class LanguageChoice(val current: String, val choose: (String) -> Unit)
+
+val LocalLanguage = staticCompositionLocalOf { LanguageChoice("en") {} }
+
+/** The two ways to sign in. */
 @Composable
 fun SignInButtons(signIn: (SignInMethod) -> Unit, enabled: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button({ signIn(SignInMethod.EMAIL) }, Modifier.fillMaxWidth(), enabled) {
-            Text(stringResource(R.string.sign_in_email))
-        }
-        Button({ signIn(SignInMethod.GOOGLE) }, Modifier.fillMaxWidth(), enabled) {
-            Text(stringResource(R.string.sign_in_google))
-        }
+        MainButton(stringResource(R.string.sign_in_google), enabled = enabled) { signIn(SignInMethod.GOOGLE) }
+        SideButton(stringResource(R.string.sign_in_email), enabled = enabled) { signIn(SignInMethod.EMAIL) }
     }
 }
 
@@ -184,8 +191,11 @@ fun rememberSignIn(
             if (switched) onSwitched()
         }
     }
+    val ownPages = LocalEmailSignIn.current
     return { method ->
-        model.act {
+        if (method == SignInMethod.EMAIL && ownPages != null) {
+            ownPages(model, then)
+        } else model.act {
             model.signingIn {
                 launcher.launch(flow.signInIntent(method))
                 false

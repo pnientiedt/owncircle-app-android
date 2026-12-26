@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.service
 
+import android.content.res.Configuration
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -63,6 +64,15 @@ open class TrackingService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /** Another language was chosen: the notification follows. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (watching) updateNotification()
+    }
+
+    /** Texts in the chosen language, also before Android 13. */
+    private fun text(id: Int): String = AppGraph.get(this).language.wrap(this).getString(id)
 
     override fun onCreate() {
         super.onCreate()
@@ -211,14 +221,14 @@ open class TrackingService : Service() {
     }.isSuccess
 
     private fun createChannel() = getSystemService(NotificationManager::class.java).createNotificationChannel(
-        NotificationChannel(CHANNEL, getString(R.string.channel_tracking), NotificationManager.IMPORTANCE_LOW),
+        NotificationChannel(CHANNEL, text(R.string.channel_tracking), NotificationManager.IMPORTANCE_LOW),
     )
 
     /** Says that sharing is on and, if something is in its way, what. */
     private fun notification(): Notification {
         val problems = problems(deviceState(this), AppGraph.get(this).deviceStore.blocked)
-            .joinToString { getString(it.text) }
-        val builder = builder().setContentTitle(getString(R.string.notification_sharing)).setOngoing(true)
+            .joinToString { text(it.text) }
+        val builder = builder().setContentTitle(text(R.string.notification_sharing)).setOngoing(true)
         if (problems.isNotEmpty()) {
             builder.setContentText(problems).setStyle(Notification.BigTextStyle().bigText(problems))
         }
@@ -244,7 +254,7 @@ open class TrackingService : Service() {
     /** Without the location permission there is no service, so an ordinary notification has to tell. */
     internal fun reportStopped() {
         createChannel()
-        val notification = builder().setContentTitle(getString(R.string.notification_stopped)).build()
+        val notification = builder().setContentTitle(text(R.string.notification_stopped)).build()
         getSystemService(NotificationManager::class.java).notify(STOPPED_ID, notification)
     }
 

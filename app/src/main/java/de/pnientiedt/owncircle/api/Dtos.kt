@@ -1,7 +1,9 @@
 package de.pnientiedt.owncircle.api
 
 import de.pnientiedt.owncircle.tracking.Place
+import de.pnientiedt.owncircle.tracking.PlacesCause
 import de.pnientiedt.owncircle.tracking.PlaceWifi
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 
 /** The types of the interface between app and backend. */
@@ -15,13 +17,46 @@ data class ReportDto(
     val battery: Int,
     val placeIds: List<String>,
     val sharing: Boolean,
+    // Left out, not sent as null, if unknown.
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val placesSince: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val placesCause: PlacesCause? = null,
 )
 
 @Serializable data class ReportsBody(val reports: List<ReportDto>)
 @Serializable data class PositionsReply(val placesVersion: String)
 @Serializable data class DevicePlaces(val placesVersion: String, val places: List<Place>)
 @Serializable data class BssidBody(val ssid: String, val bssid: String)
-@Serializable data class Config(val region: String, val cognitoDomain: String, val clientId: String)
+@Serializable
+data class Config(
+    val region: String,
+    val cognitoDomain: String,
+    val clientId: String,
+    val userPoolId: String = "",
+    /** Where the web app is; only there the server knows the country of a request. */
+    val webUrl: String = "",
+    val mapStyles: MapStyles? = null,
+)
+
+@Serializable data class MapStyles(val light: String, val dark: String)
+
+@Serializable data class Locale(val language: String? = null)
+
+@Serializable
+data class MemberState(
+    val personId: String,
+    val name: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val accuracy: Float? = null,
+    /** The name of the place. */
+    val place: String? = null,
+    val distanceHome: Int? = null,
+    val lastSeen: Long? = null,
+    val battery: Int? = null,
+    val sharing: Boolean = true,
+    val placeSince: Long? = null,
+    val heading: Double? = null,
+)
 
 @Serializable data class CircleRef(val id: String, val name: String, val owner: Boolean = false)
 @Serializable data class Invitation(val circleId: String, val circleName: String, val invitedBy: String)
@@ -39,7 +74,41 @@ data class Me(
 
 @Serializable data class Person(val personId: String, val name: String, val nameChosen: Boolean, val email: String)
 
-@Serializable data class Member(val personId: String, val name: String)
+/** [color]: the number in the palette of the design system. */
+@Serializable data class Member(val personId: String, val name: String, val color: Int = 0)
+
+@Serializable data class StateReply(val members: List<MemberState>)
+
+/** A message of the live connection: "member" with [member], or "removed" with [personId]. */
+@Serializable
+data class StreamMessage(val type: String, val member: MemberState? = null, val personId: String? = null)
+
+/** The access to the live connection of a circle. */
+@Serializable
+data class Stream(
+    val host: String,
+    val authorizer: String,
+    val topic: String,
+    val clientId: String,
+    val username: String,
+    val password: String,
+    val expiresAt: Long,
+)
+
+/** A stay, a trip or a time without data ("gap"). */
+@Serializable
+data class Segment(
+    val kind: String,
+    val from: Long,
+    val to: Long,
+    val placeId: String? = null,
+    val name: String? = null,
+    val meters: Int? = null,
+)
+
+@Serializable data class MemberDay(val personId: String, val segments: List<Segment>)
+
+@Serializable data class Today(val from: Long, val to: Long, val members: List<MemberDay>)
 
 /** A device or adapter key as listed; the secret itself is only in [NewKey]. */
 @Serializable data class KeyInfo(val keyId: String, val label: String, val createdAt: Long)

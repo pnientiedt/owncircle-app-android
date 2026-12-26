@@ -19,14 +19,14 @@ The app tells you when there is a newer release: a banner "Update to … availab
 - The app asks GitHub for the latest release of this repository only when you open it, each time (not again within a minute of its last answer), never in the background. No sign-in, identifier, key or location goes to GitHub; as with any download, GitHub sees your IP address.
 - Before installing, the app checks that the file has the same package name and signature as the installed app and is newer.
 - An update keeps your sign-in, places and waiting positions, and sharing goes on without opening the app.
-- The installed version is shown under "Settings". "Check for updates" next to it asks GitHub at once and says whether there is an update. Debug builds offer no updates and have no such button.
+- The installed version is shown under "Me". "Check for updates" next to it asks GitHub at once and says whether there is an update. Debug builds offer no updates and have no such button.
 
 ## Signing in
 
 There are two ways, and each address uses one of them:
 
-- **Sign in with e-mail:** a page in the browser, where you create an account with e-mail address and password, confirm it with the code sent to you and can reset a forgotten password. The app never sees the password.
-- **Sign in with Google:** your Google account.
+- **Continue with email:** the app's own pages, where you create an account with e-mail address and password, confirm it with the code sent to you and can reset a forgotten password. The password is checked with SRP, so it is never sent, and the app does not store it.
+- **Continue with Google:** your Google account, on a page in the browser.
 
 The address has to be invited. Signing in again always asks anew, so you can choose another account.
 
@@ -34,11 +34,12 @@ If somebody else signs in on a phone, sharing stops, everything the app kept abo
 
 ## Using it
 
-- **Status:** whether sharing is on, the last report the server confirmed, the place you are at, positions still waiting, and anything that is in the way, each with a way to fix it.
-- **Circle:** members, invitations (only the creator can invite; no e-mail is sent) and keys for the ioBroker adapter. A key created by hand is shown only once.
+The app is in German or English. You choose on the first screen or under "Me"; on the very first start the choice is preselected once by the country the server sees, otherwise the language of the phone counts.
+
+- **Map:** the members of your circle live on a map, with the places and a list that shows where each one is and how their day went. A state older than 45 minutes is marked as such. The app is connected only while the map is visible. If something is in the way of your own sharing, the map says so.
+- **Circle:** members, invitations (only the creator can invite; no e-mail is sent), keys for the ioBroker adapter and, under "Places", the places: create one where you stand, with a radius and optionally the connected Wi-Fi, and mark one as home. A key created by hand is shown only once.
 - **Pair ioBroker:** instead of typing server address and key into the adapter, scan the QR code it shows (see below).
-- **Places:** create a place where you stand, with a radius and optionally the connected Wi-Fi, and mark one as home.
-- **Settings:** change your name (the members of your circle and a connected ioBroker see it; in ioBroker the folder of the person changes too with adapter 0.3.0 or newer, so scripts that use it have to be adjusted), revoke devices, delete your data, and the diagnostics with the last tracking events.
+- **Me:** whether sharing is on, the last report the server confirmed, the place you are at, positions still waiting and anything that is in the way, each with a way to fix it. Below that your name (the members of your circle and a connected ioBroker see it; in ioBroker the folder of the person changes too with adapter 0.3.0 or newer, so scripts that use it have to be adjusted), the language, your devices, deleting your data, and the diagnostics with the last tracking events.
 
 ## Pairing ioBroker
 
@@ -52,6 +53,8 @@ The app creates an adapter key and sends it, with the server address, straight t
 
 - While sharing is on, the app records your location, also when it is closed. A permanent notification shows this.
 - The members of your circle see your current location. The server keeps the history of your locations without time limit, until you delete your data.
+- The last state of your circle that the map showed stays on the phone, so that it is there at once, with its time.
+- The map is drawn with data from [OpenFreeMap](https://openfreemap.org) and OpenStreetMap; loading it tells that service which area you look at, and your IP address.
 - Positions that could not be sent yet are kept on the phone (at most 10,000) and are removed once the server has confirmed them.
 - Nothing is included in Android backups or device transfers. The app writes no coordinates, network names, e-mail addresses or keys to the system log. The diagnostics hold times, the GPS mode and the number of places only.
 - The pairing code is read with Google's code scanner (ML Kit, part of Google Play services), which may have to be downloaded before the first scan. The picture is processed on the phone; Google collects usage and diagnostic data about the scanner.

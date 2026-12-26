@@ -74,7 +74,7 @@ class RememberSignInTest {
         }
     }
 
-    private fun tap(label: String = "Sign in with e-mail") {
+    private fun tap(label: String = "Continue with email") {
         model.signInFailed(SignInRequired())
         compose.setContent {
             CompositionLocalProvider(LocalActivityResultRegistryOwner provides browser) {
@@ -97,7 +97,7 @@ class RememberSignInTest {
 
     @Test
     fun `each button starts its own way`() {
-        tap("Sign in with Google")
+        tap("Continue with Google")
 
         assertEquals(listOf(SignInMethod.GOOGLE), started)
     }
@@ -130,7 +130,7 @@ class RememberSignInTest {
         tap()
 
         assertEquals(R.string.error_network, model.message)
-        compose.onNodeWithText("Sign in with e-mail").assertExists()
-        compose.onNodeWithText("Sign in with Google").assertExists()
+        compose.onNodeWithText("Continue with email").assertExists()
+        compose.onNodeWithText("Continue with Google").assertExists()
     }
 }

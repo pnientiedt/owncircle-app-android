@@ -24,6 +24,8 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
 
     suspend fun config(): Config = read(call("GET", null, "config"))
 
+    suspend fun locale(): Locale = read(call("GET", null, "locale"))
+
     suspend fun positions(key: String, reports: List<ReportDto>): PositionsReply =
         read(call("POST", device(key), "positions", body = write(ReportsBody(reports))))
 
@@ -45,6 +47,15 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
         read(call("POST", bearer(token), "circles", body = write(NameBody(name))))
 
     suspend fun circle(token: String, id: String): Circle = read(call("GET", bearer(token), "circles", id))
+
+    suspend fun state(token: String, circleId: String): StateReply =
+        read(call("GET", bearer(token), "circles", circleId, "state"))
+
+    suspend fun live(token: String, circleId: String): Stream =
+        read(call("POST", bearer(token), "circles", circleId, "live"))
+
+    suspend fun today(token: String, circleId: String, zone: String): Today =
+        read(call("GET", bearer(token), "circles", circleId, "today", query = "tz" to zone))
 
     suspend fun invite(token: String, circleId: String, email: String) {
         call("POST", bearer(token), "circles", circleId, "invitations", body = write(EmailBody(email)))
@@ -100,10 +111,14 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
         authorization: String?,
         vararg path: String,
         body: String? = null,
+        query: Pair<String, String>? = null,
     ): String = withContext(Dispatchers.IO) {
         // A build without a server address behaves like one without network.
         val base = serverUrl.toHttpUrlOrNull() ?: throw IOException("no server address")
-        val url = base.newBuilder().addPathSegment("v1").apply { path.forEach { addPathSegment(it) } }.build()
+        val url = base.newBuilder().addPathSegment("v1").apply {
+            path.forEach { addPathSegment(it) }
+            query?.let { addQueryParameter(it.first, it.second) }
+        }.build()
         // OkHttp insists on a body for POST and PUT.
         val content = body?.toRequestBody("application/json".toMediaType())
             ?: if (method == "POST" || method == "PUT") ByteArray(0).toRequestBody() else null

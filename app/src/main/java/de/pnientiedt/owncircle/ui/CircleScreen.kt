@@ -1,5 +1,10 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.ui.parts.ListRow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.clickable
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipDescription
@@ -47,6 +52,7 @@ private fun Context.copy(text: String, secret: Boolean) {
 fun CircleScreen(
     model: CircleViewModel,
     scanner: CodeScanner = rememberCodeScanner(),
+    openPlaces: (() -> Unit)? = null,
     signIn: (SignInMethod) -> Unit = {},
 ) {
     LaunchedEffect(Unit) { model.load() }
@@ -94,6 +100,15 @@ fun CircleScreen(
             }
         }
         if (circle != null) {
+            if (openPlaces != null) {
+                item("places") {
+                    ListRow(
+                        stringResource(R.string.tab_places),
+                        Modifier.clickable(role = Role.Button, onClick = openPlaces),
+                        trailing = { Icon(painterResource(R.drawable.ic_forward), null) },
+                    )
+                }
+            }
             item { Title(R.string.members) }
             circle.members.forEach { member -> item("member-${member.personId}") { Text(member.name) } }
             if (model.isOwner) {

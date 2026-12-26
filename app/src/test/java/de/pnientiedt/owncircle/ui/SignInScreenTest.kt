@@ -13,6 +13,7 @@ import de.pnientiedt.owncircle.FakeAuth
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.account.DeviceStore
+import de.pnientiedt.owncircle.api.Invitation
 import de.pnientiedt.owncircle.account.EmailNotVerified
 import de.pnientiedt.owncircle.account.NotInvited
 import de.pnientiedt.owncircle.account.Registration
@@ -31,8 +32,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private const val EMAIL = "Sign in with e-mail"
-private const val GOOGLE = "Sign in with Google"
+private const val EMAIL = "Continue with email"
+private const val GOOGLE = "Continue with Google"
 
 @RunWith(RobolectricTestRunner::class)
 class SignInScreenTest {
@@ -70,7 +71,7 @@ class SignInScreenTest {
     fun `the sign in step offers both in german`() {
         compose.setContent { OnboardingScreen(onboarding(), Step.SIGN_IN) { chosen += it } }
 
-        tapBoth("Mit E-Mail anmelden", "Mit Google anmelden")
+        tapBoth("Mit E-Mail fortfahren", "Mit Google fortfahren")
     }
 
     @Test
@@ -166,8 +167,8 @@ class SignInScreenTest {
     fun `every refusal is explained in german`() {
         val texts = messages()
 
-        assertEquals(true, texts[1].contains("Mit Google anmelden"))
-        assertEquals(true, texts[2].contains("Mit E-Mail anmelden"))
+        assertEquals(true, texts[1].contains("Mit Google fortfahren"))
+        assertEquals(true, texts[2].contains("Mit E-Mail fortfahren"))
         assertEquals(false, texts[0].contains("Google"))
     }
 
@@ -186,5 +187,20 @@ class SignInScreenTest {
             assertEquals(false, app.getString(it).contains("Google"))
         }
         assertEquals(true, app.getString(R.string.invite_hint).contains("sich die Person anmeldet"))
+    }
+
+    @Test
+    fun `the welcome page says who invites and what that means`() {
+        backend.invitations += Invitation("c9", "Family", "Kim")
+        val model = onboarding()
+        auth.signedIn = true
+        compose.setContent { OnboardingScreen(model, Step.CIRCLE) {} }
+
+        compose.onNodeWithText("Kim invites you").assertExists()
+        compose.onNodeWithText("Circle \"Family\"").assertExists()
+        compose.onNodeWithText("You will then see where each of you is.").assertExists()
+        compose.onNodeWithText("Accept").assertExists()
+        compose.onNodeWithText("Decline").assertExists()
+        compose.onNodeWithText("Create a circle of your own").assertExists()
     }
 }

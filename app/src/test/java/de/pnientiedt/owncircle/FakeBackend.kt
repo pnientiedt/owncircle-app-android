@@ -1,6 +1,8 @@
 package de.pnientiedt.owncircle
 
 import de.pnientiedt.owncircle.account.Auth
+import de.pnientiedt.owncircle.account.AuthResult
+import de.pnientiedt.owncircle.account.PasswordAuth
 import de.pnientiedt.owncircle.account.SignInRequired
 import de.pnientiedt.owncircle.api.Backend
 import de.pnientiedt.owncircle.api.Circle
@@ -9,10 +11,15 @@ import de.pnientiedt.owncircle.api.DeleteReply
 import de.pnientiedt.owncircle.api.Invitation
 import de.pnientiedt.owncircle.api.KeyInfo
 import de.pnientiedt.owncircle.api.Me
+import de.pnientiedt.owncircle.api.Today
+import de.pnientiedt.owncircle.api.Stream
+import de.pnientiedt.owncircle.api.MemberState
+import de.pnientiedt.owncircle.api.MemberDay
 import de.pnientiedt.owncircle.api.Member
 import de.pnientiedt.owncircle.api.NewKey
 import de.pnientiedt.owncircle.api.Person
 import de.pnientiedt.owncircle.api.PlaceInput
+import de.pnientiedt.owncircle.live.StreamConnector
 import de.pnientiedt.owncircle.pairing.Handover
 import de.pnientiedt.owncircle.pairing.PairingCode
 import de.pnientiedt.owncircle.tracking.Place
@@ -31,6 +38,56 @@ class FakeAuth(override var signedIn: Boolean = true) : Auth {
     }
 }
 
+/** The password sign in in memory: it notes what is asked and answers [result]. */
+class FakePasswordAuth : PasswordAuth {
+    val calls = mutableListOf<String>()
+    var result: AuthResult = AuthResult.SignedIn(false)
+
+    /** Thrown by the next call. */
+    var failure: Exception? = null
+
+    private fun call(text: String) {
+        failure?.let { failure = null; throw it }
+        calls += text
+    }
+
+    override suspend fun signIn(email: String, password: String): AuthResult {
+        call("signIn $email")
+        return result
+    }
+
+    override suspend fun signUp(email: String, password: String) = call("signUp $email")
+    override suspend fun confirm(email: String, code: String) = call("confirm $email $code")
+    override suspend fun resendCode(email: String) = call("resend $email")
+    override suspend fun forgot(email: String) = call("forgot $email")
+    override suspend fun reset(email: String, code: String, password: String) = call("reset $email $code")
+}
+
+/** MQTT in memory: notes the connections and lets a test play the broker. */
+class FakeConnector(private val notes: MutableList<String> = mutableListOf()) : StreamConnector {
+    var fails = false
+    var connections = 0
+    var closed = 0
+    var onSubscribed: () -> Unit = {}
+    private var message: (String) -> Unit = {}
+    private var lost: () -> Unit = {}
+
+    val open get() = connections - closed
+
+    override suspend fun connect(stream: Stream, onMessage: (String) -> Unit, onLost: () -> Unit): AutoCloseable {
+        notes += "connect ${stream.topic}"
+        if (fails) throw java.io.IOException("refused")
+        connections++
+        message = onMessage
+        lost = onLost
+        onSubscribed()
+        return AutoCloseable { closed++ }
+    }
+
+    fun send(text: String) = message(text)
+    fun lose() = lost()
+}
+
 /** A backend in memory: one person "me" and the circles it knows. Every change is noted in [calls]. */
 class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     val calls = mutableListOf<String>()
@@ -40,6 +97,17 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     var deleteRounds = 1
 
     var name = "Alex"
+
+    val states = mutableListOf<MemberState>()
+    var segments = emptyList<MemberDay>()
+    var todayCalls = 0
+
+    /** While set, today fails with it. */
+    var todayFailure: Exception? = null
+    var stateCalls = 0
+
+    /** While set, the live endpoints fail with it. */
+    var liveFailure: Exception? = null
 
     /** null: a backend that does not say. */
     var nameChosen: Boolean? = true
@@ -168,5 +236,22 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     override suspend fun deleteMe(): DeleteReply {
         call("deleteMe")
         return DeleteReply(done = --deleteRounds <= 0)
+    }
+
+    override suspend fun state(circleId: String): List<MemberState> {
+        stateCalls++
+        liveFailure?.let { throw it }
+        return states.toList()
+    }
+
+    override suspend fun live(circleId: String): Stream {
+        liveFailure?.let { throw it }
+        return Stream("host", "auth", "circles/$circleId", "id", "user", "secret", Long.MAX_VALUE)
+    }
+
+    override suspend fun today(circleId: String, zone: String): Today {
+        todayCalls++
+        todayFailure?.let { throw it }
+        return Today(0, 0, segments)
     }
 }

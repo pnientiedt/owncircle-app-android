@@ -1,5 +1,7 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.FakePasswordAuth
+import androidx.compose.ui.test.hasClickAction
 import android.app.Application
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -9,10 +11,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.FakeBackend
+import de.pnientiedt.owncircle.FakeConnector
 import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.tracking.TrackingState
 import de.pnientiedt.owncircle.account.AppPrefs
@@ -42,22 +46,22 @@ class MainActivityTest {
     @Test
     fun `a new install starts with the sign in`() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText("Sign in with e-mail").assertExists()
-            compose.onNodeWithText("Sign in with Google").assertExists()
+            compose.onNodeWithText("Continue with email").assertExists()
+            compose.onNodeWithText("Continue with Google").assertExists()
         }
     }
 
     @Test
     fun `after the setup every tab opens`() {
         AppPrefs(app).onboarded = true
+        AppGraph.get(app).backend = FakeBackend()
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText("No report confirmed yet").assertExists()
+            compose.onNodeWithText("You are not in a circle yet.").assertExists()
             compose.onNodeWithText("Circle").performClick()
             compose.onNodeWithText("Create circle").assertExists()
-            compose.onNodeWithText("Places").performClick()
-            compose.onNodeWithText("New place here").assertExists()
-            compose.onNodeWithText("Settings").performClick()
+            compose.onNodeWithText("Me").performClick()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Delete my data"))
             compose.onNodeWithText("Delete my data").assertExists()
         }
     }
@@ -72,7 +76,7 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText("What is your name?").assertExists()
             compose.onNodeWithText("Later").performClick()
-            compose.onNodeWithText("No report confirmed yet").assertExists()
+            compose.onNodeWithText("Map").assertExists()
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText("What is your name?").assertDoesNotExist()
@@ -117,7 +121,7 @@ class MainActivityTest {
     private val search = "Check for updates"
 
     private fun openSettings() {
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithText("Me").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Version", substring = true))
     }
 
@@ -166,7 +170,7 @@ class MainActivityTest {
         newerRelease(FakeGitHub().apply { status = 404 })
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText("Einstellungen").performClick()
+            compose.onNodeWithText("Ich").performClick()
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("Nach Updates suchen"))
             compose.onNodeWithText("Nach Updates suchen").performClick()
             compose.waitForIdle()
@@ -182,7 +186,7 @@ class MainActivityTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText(banner).assertExists()
-            compose.onNodeWithText("Sign in with e-mail").assertExists()
+            compose.onNodeWithText("Continue with email").assertExists()
         }
     }
 
@@ -193,10 +197,97 @@ class MainActivityTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText(banner).assertExists()
-            listOf("Circle", "Places", "Settings").forEach { tab ->
+            listOf("Circle", "Me", "Map").forEach { tab ->
                 compose.onNodeWithText(tab).performClick()
                 compose.onNodeWithText(banner).assertExists()
             }
+        }
+    }
+
+    @Test
+    fun `the places are a page of the circle`() {
+        AppPrefs(app).onboarded = true
+        AppGraph.get(app).backend = FakeBackend().apply { circle() }
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Circle").performClick()
+            compose.onNodeWithText("Places").performClick()
+            compose.onNodeWithText("New place here").assertExists()
+            compose.onNodeWithText("Back").performClick()
+            compose.onNodeWithText("Places").assertExists()
+        }
+    }
+
+    @Test
+    fun `signing in with e-mail on the app's own page goes on with the setup`() {
+        val auth = FakePasswordAuth()
+        AppGraph.get(app).passwordAuth = auth
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Continue with email").performClick()
+            compose.onNodeWithText("E-mail address").performTextReplacement("anna@example.org")
+            compose.onNodeWithText("Password").performTextReplacement("long enough password")
+            compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
+            compose.waitForIdle()
+        }
+
+        assertEquals(listOf("signIn anna@example.org"), auth.calls)
+    }
+
+    @Test
+    fun `the language is chosen on the first screen and stays`() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Deutsch").performClick()
+            compose.waitForIdle()
+        }
+
+        // Robolectric keeps the system setting but draws nothing from it; a device does both.
+        assertEquals("de", Language(app).chosen)
+    }
+
+    @Test
+    @Config(sdk = [31])
+    fun `the language works the same before Android 13`() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Deutsch").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Mit E-Mail fortfahren").assertExists()
+        }
+    }
+
+    @Test
+    fun `in the background there is no connection and no request, in front again at once`() {
+        AppPrefs(app).onboarded = true
+        val backend = FakeBackend().apply { circle() }
+        val connector = FakeConnector()
+        AppGraph.get(app).backend = backend
+        AppGraph.get(app).connector = connector
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.waitForIdle()
+            assertEquals(1, connector.open)
+
+            scenario.moveToState(Lifecycle.State.CREATED)
+            compose.waitForIdle()
+            assertEquals(0, connector.open)
+            val calls = backend.stateCalls
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofHours(3))
+            assertEquals(calls, backend.stateCalls)
+
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.waitForIdle()
+            assertEquals(1, connector.open)
+            assertEquals(calls + 1, backend.stateCalls)
+        }
+    }
+
+    @Test
+    fun `no title bar of the system takes room from the map`() {
+        AppPrefs(app).onboarded = true
+        AppGraph.get(app).backend = FakeBackend()
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { assertNull(it.actionBar) }
         }
     }
 }
