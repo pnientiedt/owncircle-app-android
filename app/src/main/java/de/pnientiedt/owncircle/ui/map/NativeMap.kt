@@ -116,7 +116,8 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
 
     // All persons fit in when the map is opened; after that the view belongs to the person.
     var fitted by remember { mutableStateOf(false) }
-    val padding = with(LocalDensity.current) { 72.dp.roundToPx() }
+    // More room at the top, where the circle and the notices lie over the map.
+    val padding = with(LocalDensity.current) { MapPadding(48.dp.roundToPx(), 144.dp.roundToPx()) }
     LaunchedEffect(map, styled, content.persons.isEmpty()) {
         val ready = map ?: return@LaunchedEffect
         if (styled && !fitted && content.persons.isNotEmpty()) {
@@ -147,12 +148,16 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
     }
 }
 
-private fun MapLibreMap.showAll(content: MapContent, padding: Int) {
+private data class MapPadding(val side: Int, val top: Int)
+
+private fun MapLibreMap.showAll(content: MapContent, padding: MapPadding) {
     val points = content.persons.map { LatLng(it.lat, it.lon) }.distinct()
     val update = when (points.size) {
         0 -> return
         1 -> CameraUpdateFactory.newLatLngZoom(points.single(), CLOSE_ZOOM - 1)
-        else -> CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(points).build(), padding)
+        else -> CameraUpdateFactory.newLatLngBounds(
+            LatLngBounds.Builder().includes(points).build(), padding.side, padding.top, padding.side, padding.side,
+        )
     }
     moveCamera(update)
 }

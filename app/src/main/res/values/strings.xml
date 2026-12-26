@@ -186,4 +186,8 @@
     <string name="age_minutes">%1$d min ago</string>
     <string name="age_hours">%1$d h ago</string>
     <string name="age_days">%1$d d ago</string>
+    <string name="invitation_title">%1$s invites you</string>
+    <string name="invitation_circle">Circle \"%1$s\"</string>
+    <string name="invitation_see">You will then see where each of you is.</string>
+    <string name="own_circle">Create a circle of your own</string>
 </resources>

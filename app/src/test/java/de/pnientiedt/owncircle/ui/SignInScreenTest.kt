@@ -13,6 +13,7 @@ import de.pnientiedt.owncircle.FakeAuth
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.account.DeviceStore
+import de.pnientiedt.owncircle.api.Invitation
 import de.pnientiedt.owncircle.account.EmailNotVerified
 import de.pnientiedt.owncircle.account.NotInvited
 import de.pnientiedt.owncircle.account.Registration
@@ -186,5 +187,20 @@ class SignInScreenTest {
             assertEquals(false, app.getString(it).contains("Google"))
         }
         assertEquals(true, app.getString(R.string.invite_hint).contains("sich die Person anmeldet"))
+    }
+
+    @Test
+    fun `the welcome page says who invites and what that means`() {
+        backend.invitations += Invitation("c9", "Family", "Kim")
+        val model = onboarding()
+        auth.signedIn = true
+        compose.setContent { OnboardingScreen(model, Step.CIRCLE) {} }
+
+        compose.onNodeWithText("Kim invites you").assertExists()
+        compose.onNodeWithText("Circle \"Family\"").assertExists()
+        compose.onNodeWithText("You will then see where each of you is.").assertExists()
+        compose.onNodeWithText("Accept").assertExists()
+        compose.onNodeWithText("Decline").assertExists()
+        compose.onNodeWithText("Create a circle of your own").assertExists()
     }
 }

@@ -280,4 +280,14 @@ class MainActivityTest {
             assertEquals(calls + 1, backend.stateCalls)
         }
     }
+
+    @Test
+    fun `no title bar of the system takes room from the map`() {
+        AppPrefs(app).onboarded = true
+        AppGraph.get(app).backend = FakeBackend()
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { assertNull(it.actionBar) }
+        }
+    }
 }

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -11,6 +12,7 @@ import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.FakeConnector
 import de.pnientiedt.owncircle.api.Config
 import de.pnientiedt.owncircle.api.MapStyles
+import de.pnientiedt.owncircle.domain.PersonState
 import de.pnientiedt.owncircle.domain.member
 import de.pnientiedt.owncircle.live.BackendLiveSource
 import de.pnientiedt.owncircle.live.LiveCircle
@@ -34,6 +36,7 @@ class MapScreenTest {
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val now = 1_800_000_000_000L
+    private var clock = now
     private val backend = FakeBackend().apply {
         circle()
         states += member("me", "Alex", lastSeen = now - 60_000 * 12, place = "Home", battery = 80, placeSince = now - 3_600_000)
@@ -50,8 +53,8 @@ class MapScreenTest {
         app,
         backend,
         { Config("r", "d", "c", mapStyles = styles) },
-        LiveCircle(BackendLiveSource(backend), connector, CoroutineScope(Dispatchers.Unconfined), { now }),
-        { now },
+        LiveCircle(BackendLiveSource(backend), connector, CoroutineScope(Dispatchers.Unconfined), { clock }),
+        { clock },
     )
 
     private fun show(model: MapViewModel = model()) {
@@ -135,5 +138,37 @@ class MapScreenTest {
         show(model)
 
         assertEquals(1, backend.todayCalls)
+    }
+
+    @Test
+    fun `an error lies on a surface of its own, readable over the map`() {
+        backend.failure = IOException("offline")
+        show()
+
+        compose.onNodeWithTag("mapMessage").assertExists()
+    }
+
+    @Test
+    fun `a state ages without any new message`() {
+        show()
+        compose.onNodeWithText("Alex").assertExists()
+        assertEquals(PersonState.PLACE, shown!!.persons.single().state)
+
+        clock += 40 * 60_000
+        compose.mainClock.advanceTimeBy(61_000)
+        compose.waitForIdle()
+
+        assertEquals(PersonState.STALE, shown!!.persons.single().state)
+    }
+
+    @Test
+    fun `the day strip is loaded again after five minutes`() {
+        show()
+
+        clock += 5 * 60_000
+        compose.mainClock.advanceTimeBy(5 * 60_000 + 1_000)
+        compose.waitForIdle()
+
+        assertEquals(2, backend.todayCalls)
     }
 }

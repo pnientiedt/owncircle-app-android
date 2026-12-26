@@ -186,4 +186,8 @@
     <string name="age_minutes">vor %1$d min</string>
     <string name="age_hours">vor %1$d h</string>
     <string name="age_days">vor %1$d T</string>
+    <string name="invitation_title">%1$s lädt dich ein</string>
+    <string name="invitation_circle">Circle „%1$s“</string>
+    <string name="invitation_see">Ihr seht dann gegenseitig, wo ihr seid.</string>
+    <string name="own_circle">Eigenen Circle anlegen</string>
 </resources>
