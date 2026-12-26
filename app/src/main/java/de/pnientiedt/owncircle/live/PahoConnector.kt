@@ -1,11 +1,11 @@
 package de.pnientiedt.owncircle.live
 
 import de.pnientiedt.owncircle.api.Stream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken
 import org.eclipse.paho.client.mqttv3.MqttCallback
@@ -21,10 +21,16 @@ fun webSocketAddress(stream: Stream) = "wss://${stream.host}:443/mqtt"
 class PahoConnector(private val address: (Stream) -> String = ::webSocketAddress) : StreamConnector {
     override suspend fun connect(stream: Stream, onMessage: (String) -> Unit, onLost: () -> Unit): AutoCloseable {
         // Paho blocks and cannot be interrupted: finish, then close again if nobody waits any more.
-        val connection = withContext(NonCancellable + Dispatchers.IO) { open(stream, onMessage, onLost) }
-        if (!currentCoroutineContext().isActive) connection.close()
-        currentCoroutineContext().ensureActive()
-        return connection
+        var opened: AutoCloseable? = null
+        try {
+            withContext(NonCancellable + Dispatchers.IO) { opened = open(stream, onMessage, onLost) }
+            currentCoroutineContext().ensureActive()
+        } catch (e: CancellationException) {
+            // Coming back from the other dispatcher throws as well, so the result is kept outside.
+            opened?.close()
+            throw e
+        }
+        return checkNotNull(opened)
     }
 
     private fun open(stream: Stream, onMessage: (String) -> Unit, onLost: () -> Unit): AutoCloseable {

@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
                 CircleViewModel(
                     graph.backend, graph.api.serverUrl, graph::reloadPlaces,
                     PairingClient(homeWifi(applicationContext))::deliver, graph.prefs, names::ask,
+                    onLeft = { map.left(it) },
                 )
             }
         }

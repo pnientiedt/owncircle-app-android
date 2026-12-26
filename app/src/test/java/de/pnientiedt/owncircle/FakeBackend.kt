@@ -101,6 +101,9 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     val states = mutableListOf<MemberState>()
     var segments = emptyList<MemberDay>()
     var todayCalls = 0
+
+    /** While set, today fails with it. */
+    var todayFailure: Exception? = null
     var stateCalls = 0
 
     /** While set, the live endpoints fail with it. */
@@ -248,6 +251,7 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
 
     override suspend fun today(circleId: String, zone: String): Today {
         todayCalls++
+        todayFailure?.let { throw it }
         return Today(0, 0, segments)
     }
 }

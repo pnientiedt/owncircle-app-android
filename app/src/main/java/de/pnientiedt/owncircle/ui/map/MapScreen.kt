@@ -65,7 +65,14 @@ fun MapScreen(
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Only while the screen is visible: no connection and no request in the background.
-    LaunchedEffect(model, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.watch() } }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(model, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // A map that did not load gets another chance.
+            failed = false
+            model.watch()
+        }
+    }
 
     val context = LocalContext.current
     val tick = rememberTick()
@@ -73,10 +80,13 @@ fun MapScreen(
     val mode by model.live.mode.collectAsState()
     val asOf by model.live.asOf.collectAsState()
     val selected by model.selected.collectAsState()
+    val failure by model.live.failure.collectAsState()
+    LaunchedEffect(failure) { model.liveFailed(failure) }
+    // The network is back: so may be the map.
+    LaunchedEffect(mode) { if (mode == LiveMode.LIVE) failed = false }
     // States age without any new message.
     val now = remember(tick / 30, members) { model.now() }
     val problem = remember(tick) { problems() }
-    var failed by remember { mutableStateOf(false) }
     var camera by remember(selected) { mutableStateOf(Camera()) }
 
     val circle = model.circle?.takeIf { it.id == selected }

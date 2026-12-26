@@ -52,6 +52,10 @@ class LiveCircleTest {
             override fun save(circleId: String, snapshot: Snapshot) {
                 kept[circleId] = snapshot
             }
+
+            override fun remove(circleId: String) {
+                kept -= circleId
+            }
         },
     )
 

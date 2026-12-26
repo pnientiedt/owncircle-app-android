@@ -43,11 +43,13 @@ data class Snapshot(val members: List<MemberState>, val asOf: Long?)
 interface LiveCache {
     fun load(circleId: String): Snapshot?
     fun save(circleId: String, snapshot: Snapshot)
+    fun remove(circleId: String)
 }
 
 private object NoCache : LiveCache {
     override fun load(circleId: String): Snapshot? = null
     override fun save(circleId: String, snapshot: Snapshot) = Unit
+    override fun remove(circleId: String) = Unit
 }
 
 /** Keeps the last state on the phone, so that it is there at once, with its real times. Never backed up. */
@@ -60,6 +62,8 @@ class PreferencesLiveCache(context: Context) : LiveCache {
 
     override fun save(circleId: String, snapshot: Snapshot) =
         preferences.edit { putString("state-$circleId", json.encodeToString(snapshot)) }
+
+    override fun remove(circleId: String) = preferences.edit { remove("state-$circleId") }
 
     fun clear() = preferences.edit { clear() }
 }
@@ -121,6 +125,19 @@ class LiveCircle(
         generation++
         job?.cancel()
         job = null
+    }
+
+    /** The person is not in this circle any more: nothing of it stays on the phone. */
+    fun forget(circleId: String) {
+        if (circle == circleId) {
+            stop()
+            circle = null
+            _members.value = emptyList()
+            _asOf.value = null
+            _failure.value = null
+            _mode.value = LiveMode.LIVE
+        }
+        cache.remove(circleId)
     }
 
     private suspend fun run(circleId: String, own: Int) {

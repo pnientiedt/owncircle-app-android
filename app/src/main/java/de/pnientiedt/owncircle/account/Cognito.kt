@@ -93,7 +93,8 @@ class CognitoClient(
                 putJsonObject("AuthParameters") { put("REFRESH_TOKEN", refreshToken) }
             }
         } catch (e: CognitoError) {
-            if (e.type == "NotAuthorizedException") throw SignInRequired()
+            // A deleted account can only sign in anew, like one whose token ran out.
+            if (e.type == "NotAuthorizedException" || e.type == "UserNotFoundException") throw SignInRequired()
             throw IOException("token refresh failed: ${e.type}")
         }
         return tokens(reply)

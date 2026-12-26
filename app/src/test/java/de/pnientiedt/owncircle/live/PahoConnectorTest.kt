@@ -1,6 +1,8 @@
 package de.pnientiedt.owncircle.live
 
 import de.pnientiedt.owncircle.api.Stream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -15,7 +17,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** Just enough of an MQTT 3.1.1 broker: accepts, takes one subscription, sends one message. */
-private class Broker(private val accept: Boolean = true) {
+private class Broker(private val accept: Boolean = true, private val hold: CountDownLatch? = null) {
     val server = ServerSocket(0)
     val connects = LinkedBlockingQueue<String>()
     val topics = LinkedBlockingQueue<String>()
@@ -39,6 +41,7 @@ private class Broker(private val accept: Boolean = true) {
                     when (header shr 4) {
                         1 -> {
                             connects += String(body, Charsets.ISO_8859_1)
+                            hold?.await(5, TimeUnit.SECONDS)
                             output.write(byteArrayOf(0x20, 2, 0, if (accept) 0 else 5))
                         }
                         8 -> {
@@ -67,7 +70,7 @@ class PahoConnectorTest {
     @After
     fun stop() = brokers.forEach { it.server.close() }
 
-    private fun broker(accept: Boolean = true) = Broker(accept).also { brokers += it }
+    private fun broker(accept: Boolean = true, hold: CountDownLatch? = null) = Broker(accept, hold).also { brokers += it }
 
     private val stream = Stream("host.example", "auth", "circles/c", "client-7", "user-7", "word-7", 0)
 
@@ -98,5 +101,19 @@ class PahoConnectorTest {
         val broker = broker(accept = false)
 
         assertThrows(Exception::class.java) { runBlocking { connector(broker).connect(stream, {}, {}) } }
+    }
+
+    @Test
+    fun `cancelled while connecting, the connection is closed again`() = runBlocking {
+        val hold = CountDownLatch(1)
+        val broker = broker(hold = hold)
+        val connecting = launch(Dispatchers.Default) { connector(broker).connect(stream, {}, {}) }
+        assertTrue(broker.connects.poll(2, TimeUnit.SECONDS) != null)
+
+        connecting.cancel()
+        hold.countDown()
+        connecting.join()
+
+        assertTrue("still connected", broker.gone.await(3, TimeUnit.SECONDS))
     }
 }

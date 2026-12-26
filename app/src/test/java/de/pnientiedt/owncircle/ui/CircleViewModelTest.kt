@@ -28,7 +28,7 @@ class CircleViewModelTest {
     private val log = backend.calls
     private var changes = 0
 
-    private fun circle() = CircleViewModel(backend, "https://server.example", { changes++ }, noHandOver, AppPrefs(app))
+    private fun circle() = CircleViewModel(backend, "https://server.example", { changes++ }, noHandOver, AppPrefs(app), onLeft = { log += "gone $it" })
         .also { runBlocking { it.load() } }
 
     private fun settings() = SettingsViewModel(
@@ -105,7 +105,8 @@ class CircleViewModelTest {
         assertTrue(log.isEmpty())
         model.confirm()
 
-        assertEquals(listOf("leave c1"), log)
+        assertEquals(listOf("leave c1"), log.filter { it.startsWith("leave") })
+        assertEquals(listOf("gone c1"), log.filter { it.startsWith("gone") })
         assertNull(model.circle)
         assertEquals(1, changes)
     }

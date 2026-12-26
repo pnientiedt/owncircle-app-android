@@ -29,6 +29,8 @@ class CircleViewModel(
     private val handOver: suspend (PairingCode, String, String) -> Handover,
     private val prefs: AppPrefs,
     private val askName: (String) -> Unit = {},
+    /** The circle that was just left. */
+    private val onLeft: (String) -> Unit = {},
 ) : ScreenModel() {
     /** A scanned code whose pairing waits for consent. It is only held here, never stored. */
     class PairRequest(val code: PairingCode, val circleId: String)
@@ -320,7 +322,9 @@ class CircleViewModel(
     }
 
     fun askLeave() = ask(R.string.confirm_leave, circle?.name.orEmpty()) {
-        backend.leave(circle?.id ?: return@ask)
+        val left = circle?.id ?: return@ask
+        backend.leave(left)
+        onLeft(left)
         newKey = null
         onChanged()
         reload()

@@ -179,6 +179,8 @@ class CognitoTest {
 
         refusals["InitiateAuth"] = "NotAuthorizedException" to "Refresh Token has expired"
         assertThrows(SignInRequired::class.java) { runBlocking { cognito().refresh("refresh-token") } }
+        refusals["InitiateAuth"] = "UserNotFoundException" to "User does not exist."
+        assertThrows(SignInRequired::class.java) { runBlocking { cognito().refresh("refresh-token") } }
         refusals["InitiateAuth"] = "InternalErrorException" to "try later"
         assertThrows(java.io.IOException::class.java) { runBlocking { cognito().refresh("refresh-token") } }
         Unit
