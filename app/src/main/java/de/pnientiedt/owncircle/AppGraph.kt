@@ -1,5 +1,10 @@
 package de.pnientiedt.owncircle
 
+import de.pnientiedt.owncircle.live.StreamConnector
+import de.pnientiedt.owncircle.live.PreferencesLiveCache
+import de.pnientiedt.owncircle.live.PahoConnector
+import de.pnientiedt.owncircle.live.LiveCircle
+import de.pnientiedt.owncircle.live.BackendLiveSource
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import de.pnientiedt.owncircle.ui.LocalePreselect
@@ -64,6 +69,12 @@ class AppGraph private constructor(private val context: Context) {
     )
     var passwordAuth: PasswordAuth = AccountAuth(cognito, session)
         @VisibleForTesting set
+    var connector: StreamConnector = PahoConnector()
+        @VisibleForTesting set
+    val liveCache = PreferencesLiveCache(context)
+
+    /** The live view of a circle; it connects only between its start and stop. */
+    fun liveCircle() = LiveCircle(BackendLiveSource(backend), connector, main, System::currentTimeMillis, liveCache)
     var backend: Backend = SignedInBackend(api, session)
         @VisibleForTesting set
     val registration: Registration = Registration(backend, deviceStore, android.os.Build.MODEL.orEmpty(), ::send)
@@ -138,6 +149,7 @@ class AppGraph private constructor(private val context: Context) {
         deviceStore.clear()
         queue.clear()
         prefs.clear()
+        liveCache.clear()
         EventLog(context).clear()
         StateStore(context).save(TrackingState())
     }

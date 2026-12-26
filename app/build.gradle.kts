@@ -6,7 +6,7 @@ plugins {
 }
 
 // The release tag without "v" (CI passes -PappVersion=1.2.3).
-val appVersion = (findProperty("appVersion") as String?) ?: "0.3.2"
+val appVersion = (findProperty("appVersion") as String?) ?: "0.4.0"
 
 // "1.2.3" becomes 10203, so that every newer version installs over the older one.
 fun versionCodeOf(version: String): Int {
@@ -53,11 +53,17 @@ android {
             isMinifyEnabled = false
             buildConfigField("boolean", "UPDATES", "true")
             signingConfig = signingConfigs.getByName("release")
+            // The map library is native; phones only, no emulator or Chromebook architectures.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    // Compressed in the APK: updates are downloaded, often over mobile data.
+    packaging {
+        jniLibs { useLegacyPackaging = true }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -86,6 +92,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("net.openid:appauth:0.11.1")
+    implementation("org.maplibre.gl:android-sdk:11.13.5")
+    implementation("org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")

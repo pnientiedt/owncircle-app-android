@@ -1,5 +1,8 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.ui.map.MapViewModel
+import de.pnientiedt.owncircle.ui.map.MapScreen
+import de.pnientiedt.owncircle.status.problems
 import de.pnientiedt.owncircle.ui.theme.OwnTheme
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import de.pnientiedt.owncircle.ui.parts.ListRow
@@ -136,6 +139,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val map by viewModels<MapViewModel> {
+        viewModelFactory {
+            initializer {
+                MapViewModel(
+                    applicationContext, graph.backend, graph.api::config, graph.liveCircle(), System::currentTimeMillis,
+                )
+            }
+        }
+    }
+
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language(newBase).wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -229,7 +242,13 @@ class MainActivity : ComponentActivity() {
         }
         Box(Modifier.weight(1f)) {
             when (tab) {
-                TAB_MAP -> StatusScreen(status, statusSignIn())
+                TAB_MAP -> MapScreen(
+                    map,
+                    { problems(deviceState(applicationContext), graph.deviceStore.blocked) },
+                    openStatus = { select(TAB_ME) },
+                    openCircle = { select(TAB_CIRCLE) },
+                    signIn = rememberSignIn(graph.session, map, ::startOver) {},
+                )
                 TAB_CIRCLE -> if (places) {
                     BackHandler { places = false }
                     Column {

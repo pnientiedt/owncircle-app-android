@@ -94,4 +94,22 @@ class ApiClientTest {
             positions("k", listOf(report.copy(placesSince = 1, placesCause = PlacesCause.MOVED)))
         }
     }
+
+    @Test
+    fun `state, live access and today of a circle`() {
+        expect(
+            "GET /v1/circles/c/state",
+            reply = """{"members":[{"personId":"p","name":"n","latitude":null,"longitude":null,"accuracy":null,""" +
+                """"place":null,"distanceHome":null,"lastSeen":null,"battery":null,"sharing":false,""" +
+                """"placeSince":null,"heading":null}]}""",
+        ) { assertEquals(false, state("t", "c").members.single().sharing) }
+        expect(
+            "POST /v1/circles/c/live",
+            reply = """{"host":"h","authorizer":"a","topic":"t","clientId":"i","username":"u","password":"w","expiresAt":9}""",
+        ) { assertEquals(9L, live("t", "c").expiresAt) }
+        expect(
+            "GET /v1/circles/c/today?tz=Europe%2FBerlin",
+            reply = """{"from":1,"to":2,"members":[{"personId":"p","segments":[{"kind":"trip","from":1,"to":2,"meters":5}]}]}""",
+        ) { assertEquals("trip", today("t", "c", "Europe/Berlin").members.single().segments.single().kind) }
+    }
 }

@@ -11,10 +11,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.FakeBackend
+import de.pnientiedt.owncircle.FakeConnector
 import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.tracking.TrackingState
 import de.pnientiedt.owncircle.account.AppPrefs
@@ -52,9 +54,10 @@ class MainActivityTest {
     @Test
     fun `after the setup every tab opens`() {
         AppPrefs(app).onboarded = true
+        AppGraph.get(app).backend = FakeBackend()
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText("No report confirmed yet").assertExists()
+            compose.onNodeWithText("You are not in a circle yet.").assertExists()
             compose.onNodeWithText("Circle").performClick()
             compose.onNodeWithText("Create circle").assertExists()
             compose.onNodeWithText("Me").performClick()
@@ -73,7 +76,7 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText("What is your name?").assertExists()
             compose.onNodeWithText("Later").performClick()
-            compose.onNodeWithText("No report confirmed yet").assertExists()
+            compose.onNodeWithText("Map").assertExists()
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText("What is your name?").assertDoesNotExist()
@@ -249,6 +252,32 @@ class MainActivityTest {
             compose.onNodeWithText("Deutsch").performClick()
             compose.waitForIdle()
             compose.onNodeWithText("Mit E-Mail fortfahren").assertExists()
+        }
+    }
+
+    @Test
+    fun `in the background there is no connection and no request, in front again at once`() {
+        AppPrefs(app).onboarded = true
+        val backend = FakeBackend().apply { circle() }
+        val connector = FakeConnector()
+        AppGraph.get(app).backend = backend
+        AppGraph.get(app).connector = connector
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.waitForIdle()
+            assertEquals(1, connector.open)
+
+            scenario.moveToState(Lifecycle.State.CREATED)
+            compose.waitForIdle()
+            assertEquals(0, connector.open)
+            val calls = backend.stateCalls
+            shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofHours(3))
+            assertEquals(calls, backend.stateCalls)
+
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.waitForIdle()
+            assertEquals(1, connector.open)
+            assertEquals(calls + 1, backend.stateCalls)
         }
     }
 }

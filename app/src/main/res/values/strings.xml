@@ -173,4 +173,17 @@
     <string name="tab_me">Me</string>
     <string name="language">Language</string>
     <string name="back">Back</string>
+    <string name="mode_live">Live</string>
+    <string name="mode_polling">Updated every 30 s</string>
+    <string name="mode_offline">No connection</string>
+    <string name="mode_offline_since">No connection, as of %1$s</string>
+    <string name="map_unavailable">The map cannot be loaded.</string>
+    <string name="show_all">Show all</string>
+    <string name="today">Today</string>
+    <string name="no_circle">You are not in a circle yet.</string>
+    <string name="more_problems">%1$d more under \"Me\"</string>
+    <string name="age_now">just now</string>
+    <string name="age_minutes">%1$d min ago</string>
+    <string name="age_hours">%1$d h ago</string>
+    <string name="age_days">%1$d d ago</string>
 </resources>

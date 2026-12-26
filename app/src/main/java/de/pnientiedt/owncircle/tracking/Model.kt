@@ -16,6 +16,8 @@ data class Place(
     val radius: Double,
     val home: Boolean = false,
     val wifis: List<PlaceWifi> = emptyList(),
+    /** The number in the palette of the design system, for the map. */
+    val color: Int = 0,
 )
 
 @Serializable

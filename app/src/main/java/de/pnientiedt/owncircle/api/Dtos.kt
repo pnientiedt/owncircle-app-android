@@ -74,7 +74,41 @@ data class Me(
 
 @Serializable data class Person(val personId: String, val name: String, val nameChosen: Boolean, val email: String)
 
-@Serializable data class Member(val personId: String, val name: String)
+/** [color]: the number in the palette of the design system. */
+@Serializable data class Member(val personId: String, val name: String, val color: Int = 0)
+
+@Serializable data class StateReply(val members: List<MemberState>)
+
+/** A message of the live connection: "member" with [member], or "removed" with [personId]. */
+@Serializable
+data class StreamMessage(val type: String, val member: MemberState? = null, val personId: String? = null)
+
+/** The access to the live connection of a circle. */
+@Serializable
+data class Stream(
+    val host: String,
+    val authorizer: String,
+    val topic: String,
+    val clientId: String,
+    val username: String,
+    val password: String,
+    val expiresAt: Long,
+)
+
+/** A stay, a trip or a time without data ("gap"). */
+@Serializable
+data class Segment(
+    val kind: String,
+    val from: Long,
+    val to: Long,
+    val placeId: String? = null,
+    val name: String? = null,
+    val meters: Int? = null,
+)
+
+@Serializable data class MemberDay(val personId: String, val segments: List<Segment>)
+
+@Serializable data class Today(val from: Long, val to: Long, val members: List<MemberDay>)
 
 /** A device or adapter key as listed; the secret itself is only in [NewKey]. */
 @Serializable data class KeyInfo(val keyId: String, val label: String, val createdAt: Long)
