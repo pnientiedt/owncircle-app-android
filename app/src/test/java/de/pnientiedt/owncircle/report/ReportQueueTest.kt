@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.api.ReportDto
 import de.pnientiedt.owncircle.tracking.Effect
+import de.pnientiedt.owncircle.tracking.PlacesCause
 import de.pnientiedt.owncircle.tracking.Position
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -81,5 +82,27 @@ class ReportQueueTest {
         }
 
         assertEquals(7L, queue().newest()?.ts)
+    }
+
+    @Test
+    fun `since and cause of the places are stored with the report`() {
+        val queue = queue()
+        queue.add(report(9, setOf("home")).copy(placesSince = 3, placesCause = PlacesCause.EDITED))
+
+        val stored = queue.newest()!!
+        assertEquals(3L, stored.placesSince)
+        assertEquals(PlacesCause.EDITED, stored.placesCause)
+    }
+
+    @Test
+    fun `a report queued by version 0_3_2 still loads`() {
+        val queue = queue()
+        val old = """{"id":"11111111-2222-3333-4444-555555555555","ts":5,"lat":10.0,"lon":20.0,""" +
+            """"accuracy":5.0,"battery":55,"placeIds":["home"],"sharing":true}"""
+        queue.writableDatabase.execSQL("INSERT INTO reports (id, ts, json) VALUES ('x', 5, ?)", arrayOf(old))
+
+        val stored = queue.newest()!!
+        assertNull(stored.placesSince)
+        assertNull(stored.placesCause)
     }
 }

@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.tracking
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -31,6 +32,19 @@ data class WifiId(val ssid: String, val bssid: String)
 /** CHECK is high accuracy every few seconds, to find out whether a place was left. */
 enum class Gps { OFF, CHECK, FOOT, VEHICLE }
 
+/** Why the set of places changed last. */
+@Serializable
+enum class PlacesCause {
+    /** Arrived or left. */
+    @SerialName("moved") MOVED,
+
+    /** A place was added, moved or deleted. */
+    @SerialName("edited") EDITED,
+
+    /** Sharing was switched on and found out where it is. */
+    @SerialName("started") STARTED,
+}
+
 sealed interface Event {
     val at: Long
 
@@ -49,7 +63,15 @@ sealed interface Event {
 
 sealed interface Effect {
     data class SetGps(val mode: Gps) : Effect
-    data class Report(val position: Position, val placeIds: Set<String>, val sharing: Boolean, val at: Long) : Effect
+    data class Report(
+        val position: Position,
+        val placeIds: Set<String>,
+        val sharing: Boolean,
+        val at: Long,
+        /** Since when exactly these places apply, and why; both unknown for a state from before 0.4.0. */
+        val placesSince: Long? = null,
+        val placesCause: PlacesCause? = null,
+    ) : Effect
     data class LearnBssid(val place: Place, val wifi: WifiId) : Effect
     data class SetTimer(val at: Long?) : Effect
     data class WatchArea(val lat: Double, val lon: Double, val radius: Double) : Effect
@@ -59,6 +81,12 @@ sealed interface Effect {
 data class TrackingState(
     val sharing: Boolean = false,
     val placeIds: Set<String> = emptySet(),
+    val placesSince: Long? = null,
+    val placesCause: PlacesCause? = null,
+    /** Sharing was just switched on and has not yet found out where it is. */
+    val starting: Boolean = false,
+    /** When the wifi went away that started the running check: that is when a place was left. */
+    val lostAt: Long? = null,
     /** Places currently proven by the connected wifi; while not empty, positions are ignored. */
     val wifiPlaceIds: Set<String> = emptySet(),
     val gps: Gps = Gps.OFF,

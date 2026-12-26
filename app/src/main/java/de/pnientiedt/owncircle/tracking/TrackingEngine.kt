@@ -46,7 +46,10 @@ class TrackingEngine(private val config: TrackingConfig) {
                 is Event.WifiLost -> {
                     val check = leavingCouldGoUnnoticed()
                     s = s.copy(wifi = null)
-                    if (check) startCheck(event.at)
+                    if (check) {
+                        s = s.copy(lostAt = s.lostAt ?: event.at)
+                        startCheck(event.at)
+                    }
                 }
                 is Event.NewFix -> newFix(event.fix)
                 is Event.MotionStarted -> motion(event.vehicle, event.at)
@@ -59,7 +62,13 @@ class TrackingEngine(private val config: TrackingConfig) {
         private fun sharingOn(at: Long) {
             if (s.sharing) return
             val wifi = s.wifi
-            s = TrackingState(sharing = true, places = s.places)
+            s = TrackingState(
+                sharing = true,
+                places = s.places,
+                placesSince = at,
+                placesCause = PlacesCause.STARTED,
+                starting = true,
+            )
             startMoving(false, at)
             if (wifi != null) wifiConnected(wifi, at)
         }
@@ -93,7 +102,10 @@ class TrackingEngine(private val config: TrackingConfig) {
                     if (fix != null && learn(fix, at)) return
                     if (atWifiPlace || s.gps == Gps.OFF) startCheck(at)
                 }
-                WifiMatch.None -> if (check) startCheck(at)
+                WifiMatch.None -> if (check) {
+                    s = s.copy(lostAt = s.lostAt ?: at)
+                    startCheck(at)
+                }
             }
         }
 
@@ -118,7 +130,7 @@ class TrackingEngine(private val config: TrackingConfig) {
             s = s.copy(places = s.places.map { if (it.id == place.id && it.circleId == place.circleId) learned else it })
         }
 
-        private fun arrive(ids: Set<String>, wifi: WifiId, at: Long, before: Set<String>) {
+        private fun arrive(ids: Set<String>, wifi: WifiId, at: Long, before: Set<String>, edited: Boolean = false) {
             val main = s.places.filter { it.id in ids }.minBy { it.radius }
             val centre = Fix(main.lat, main.lon, main.radius.toFloat(), null, at)
             // The same network in another circle's place at the same spot is learned right away.
@@ -139,7 +151,9 @@ class TrackingEngine(private val config: TrackingConfig) {
                 position = centre.position,
                 checkUntil = null,
                 anchor = null,
+                lostAt = null,
             )
+            stamp(before, at, edited)
             setGps(Gps.OFF)
             if (changed) report(at)
             // The geofence is the second line of defence if the loss of the wifi is noticed late.
@@ -154,10 +168,16 @@ class TrackingEngine(private val config: TrackingConfig) {
             val left = s.places.filter { it.id in s.placeIds && PlaceMatcher.surelyOutside(it, fix) }.map { it.id }
             val entered = s.places.filter { PlaceMatcher.inside(it, fix, config.sufficientAccuracy) }.map { it.id }
             val now = s.placeIds - left.toSet() + entered
-            val changed = now != s.placeIds
+            val before = s.placeIds
+            val changed = now != before
+            // Leaving is noticed some time after the wifi was lost, but happened then.
+            val since = s.lostAt?.takeIf { entered.all { it in before } } ?: fix.at
+            // Nowhere for certain: whatever comes next is an arrival, not part of the start.
+            if (now.isEmpty() && fix.accuracy <= config.sufficientAccuracy) s = s.copy(starting = false)
 
             if (moving) {
                 s = s.copy(placeIds = now, position = fix.position)
+                stamp(before, since)
                 report(fix.at)
                 if ((fix.speed ?: 0f) >= config.vehicleSpeed) setGps(Gps.VEHICLE)
                 followStandstill(fix)
@@ -167,6 +187,7 @@ class TrackingEngine(private val config: TrackingConfig) {
             // Checking: only changes matter, and an uncertain fix must not move the position.
             if (changed) {
                 s = s.copy(placeIds = now, position = fix.position)
+                stamp(before, since)
                 report(fix.at)
             }
             if (left.isNotEmpty() && now.all { it in entered }) {
@@ -212,12 +233,13 @@ class TrackingEngine(private val config: TrackingConfig) {
 
             val wifi = s.wifi
             val match = wifi?.let { PlaceMatcher.byWifi(event.places, it) }
-            if (wifi != null && match is WifiMatch.Known) return arrive(match.placeIds, wifi, event.at, before)
+            if (wifi != null && match is WifiMatch.Known) return arrive(match.placeIds, wifi, event.at, before, edited = true)
 
             if (position != null) {
                 val here = event.places.filter { PlaceMatcher.inside(it, position, config.sufficientAccuracy) }
                 s = s.copy(placeIds = kept + here.map { it.id })
             }
+            stamp(before, event.at, edited = true)
             if (s.placeIds != before) report(event.at)
             // A place that loses its proof by wifi has to be confirmed by a position.
             if (s.placeIds.any { it in proven }) {
@@ -227,9 +249,20 @@ class TrackingEngine(private val config: TrackingConfig) {
             }
         }
 
+        /** Notes since when the places apply, if they are not the ones of [before] any more. */
+        private fun stamp(before: Set<String>, at: Long, edited: Boolean = false) {
+            if (s.placeIds == before) return
+            val cause = when {
+                edited -> PlacesCause.EDITED
+                s.starting -> PlacesCause.STARTED
+                else -> PlacesCause.MOVED
+            }
+            s = s.copy(placesSince = at, placesCause = cause, starting = s.starting && s.placeIds.isEmpty())
+        }
+
         private fun startMoving(vehicle: Boolean, at: Long) {
             setGps(if (vehicle) Gps.VEHICLE else Gps.FOOT)
-            s = s.copy(checkUntil = null, anchor = null, stillSince = at)
+            s = s.copy(checkUntil = null, anchor = null, stillSince = at, lostAt = null)
         }
 
         private fun startCheck(at: Long) {
@@ -240,7 +273,7 @@ class TrackingEngine(private val config: TrackingConfig) {
 
         private fun rest(at: Long) {
             setGps(Gps.OFF)
-            s = s.copy(checkUntil = null, anchor = null, heartbeatAt = s.heartbeatAt ?: (at + config.heartbeatMillis))
+            s = s.copy(checkUntil = null, anchor = null, lostAt = null, heartbeatAt = s.heartbeatAt ?: (at + config.heartbeatMillis))
             watchArea()
         }
 
@@ -254,7 +287,7 @@ class TrackingEngine(private val config: TrackingConfig) {
         private fun report(at: Long) {
             s = s.copy(heartbeatAt = at + config.heartbeatMillis)
             val position = s.position ?: return
-            out += Effect.Report(position, s.placeIds, s.sharing, at)
+            out += Effect.Report(position, s.placeIds, s.sharing, at, s.placesSince, s.placesCause)
         }
 
         fun watchArea() {

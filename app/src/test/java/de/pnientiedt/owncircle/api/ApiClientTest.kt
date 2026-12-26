@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.api
 
+import de.pnientiedt.owncircle.tracking.PlacesCause
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -79,5 +80,18 @@ class ApiClientTest {
         val error = runCatching { runBlocking { api.me("t") } }.exceptionOrNull() as ApiException
 
         assertEquals(403 to "forbidden", error.status to error.code)
+    }
+
+    private val report = ReportDto("i", 1, 10.0, 20.0, 5f, 55, listOf("home"), true)
+    private val sent = """{"id":"i","ts":1,"lat":10.0,"lon":20.0,"accuracy":5.0,"battery":55,"placeIds":["home"],"sharing":true"""
+
+    @Test
+    fun `positions carry since and cause, and leave them out if they are not known`() {
+        val reply = """{"placesVersion":"v"}"""
+
+        expect("POST /v1/positions", """{"reports":[$sent}]}""", reply) { positions("k", listOf(report)) }
+        expect("POST /v1/positions", """{"reports":[$sent,"placesSince":1,"placesCause":"moved"}]}""", reply) {
+            positions("k", listOf(report.copy(placesSince = 1, placesCause = PlacesCause.MOVED)))
+        }
     }
 }

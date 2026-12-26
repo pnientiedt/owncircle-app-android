@@ -1,7 +1,9 @@
 package de.pnientiedt.owncircle.api
 
 import de.pnientiedt.owncircle.tracking.Place
+import de.pnientiedt.owncircle.tracking.PlacesCause
 import de.pnientiedt.owncircle.tracking.PlaceWifi
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 
 /** The types of the interface between app and backend. */
@@ -15,6 +17,9 @@ data class ReportDto(
     val battery: Int,
     val placeIds: List<String>,
     val sharing: Boolean,
+    // Left out, not sent as null, if unknown.
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val placesSince: Long? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val placesCause: PlacesCause? = null,
 )
 
 @Serializable data class ReportsBody(val reports: List<ReportDto>)

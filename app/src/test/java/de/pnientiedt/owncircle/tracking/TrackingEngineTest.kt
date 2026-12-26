@@ -326,4 +326,112 @@ class TrackingEngineTest {
         run.send(Event.TimerFired(5 * MIN))
         assertEquals(listOf<Long?>(5 * MIN + 30 * SEC), run.timers)
     }
+
+    private fun Run.since() = state.placesSince to state.placesCause
+
+    @Test
+    fun `arriving by wifi and by gps is a move at the time of the event`() {
+        val wifi = Run().send(Event.NewFix(fix(5_000.0, at = SEC))).send(Event.WifiConnected(homeWifi, 7 * MIN))
+        assertEquals(7 * MIN to PlacesCause.MOVED, wifi.since())
+        assertEquals(7 * MIN, wifi.reports.single().placesSince)
+        assertEquals(PlacesCause.MOVED, wifi.reports.single().placesCause)
+
+        val gps = Run().send(Event.NewFix(fix(5_000.0, at = SEC))).send(Event.NewFix(fix(10.0, at = 6 * MIN)))
+        assertEquals(6 * MIN to PlacesCause.MOVED, gps.since())
+    }
+
+    @Test
+    fun `heartbeats and further movement keep since and cause`() {
+        val run = atHomeOverWifi()
+        val before = run.since()
+
+        run.send(Event.TimerFired(run.state.heartbeatAt!!))
+        assertEquals(before.first, run.reports.single().placesSince)
+        assertEquals(before.second, run.reports.single().placesCause)
+
+        val moving = Run().send(Event.NewFix(fix(5_000.0, at = SEC)))
+        val away = moving.since()
+        moving.send(Event.NewFix(fix(6_000.0, at = MIN)))
+        assertEquals(away, moving.since())
+    }
+
+    @Test
+    fun `adding moving or deleting a place is an edit`() {
+        fun away() = Run(emptyList()).send(Event.NewFix(fix(0.0, at = SEC)))
+
+        val added = away().send(Event.PlacesChanged(listOf(home()), 2 * MIN))
+        assertEquals(2 * MIN to PlacesCause.EDITED, added.since())
+        assertEquals(PlacesCause.EDITED, added.reports.single().placesCause)
+
+        val moved = atHomeOverWifi().send(
+            Event.PlacesChanged(listOf(home().copy(lat = Places.LAT + 1, wifis = emptyList())), 3 * MIN),
+        )
+        assertEquals(3 * MIN to PlacesCause.EDITED, moved.since())
+
+        val deleted = atHomeOverWifi().send(Event.PlacesChanged(emptyList(), 4 * MIN))
+        assertEquals(4 * MIN to PlacesCause.EDITED, deleted.since())
+        assertEquals(PlacesCause.EDITED, deleted.reports.single().placesCause)
+    }
+
+    @Test
+    fun `an edit that leaves the places as they are keeps since and cause`() {
+        val run = atHomeOverWifi()
+        val before = run.since()
+
+        run.send(Event.PlacesChanged(listOf(home().copy(name = "Nest")), 5 * MIN))
+
+        assertEquals(before, run.since())
+    }
+
+    @Test
+    fun `switching sharing on is a start, also for the first place found then, the next change is a move`() {
+        val run = Run()
+        assertEquals(0L to PlacesCause.STARTED, run.since())
+
+        run.send(Event.NewFix(fix(10.0, at = 2 * MIN)))
+        assertEquals(2 * MIN to PlacesCause.STARTED, run.since())
+        assertEquals(PlacesCause.STARTED, run.reports.single().placesCause)
+
+        run.send(Event.NewFix(fix(900.0, at = 9 * MIN)))
+        assertEquals(9 * MIN to PlacesCause.MOVED, run.since())
+
+        assertEquals(SEC to PlacesCause.STARTED, atHomeOverWifi().since())
+    }
+
+    @Test
+    fun `whoever was nowhere when sharing started arrives by moving`() {
+        val run = Run().send(Event.NewFix(fix(5_000.0, at = SEC)))
+        assertEquals(0L to PlacesCause.STARTED, run.since())
+
+        run.send(Event.NewFix(fix(10.0, at = 30 * MIN)))
+
+        assertEquals(30 * MIN to PlacesCause.MOVED, run.since())
+    }
+
+    @Test
+    fun `a router restart changes neither since nor cause`() {
+        val run = atHomeOverWifi()
+        val before = run.since()
+
+        run.send(Event.WifiLost(MIN)).send(Event.TimerFired(3 * MIN)).send(Event.WifiConnected(homeWifi, 4 * MIN))
+
+        assertEquals(before, run.since())
+    }
+
+    @Test
+    fun `leaving after losing the wifi carries the time the wifi went away`() {
+        val run = inCheck().send(Event.NewFix(fix(300.0, at = MIN + 40 * SEC, speed = 1f)))
+
+        assertEquals(MIN to PlacesCause.MOVED, run.since())
+        assertEquals(MIN, run.reports.single().placesSince)
+        assertEquals(MIN + 40 * SEC, run.reports.single().at)
+    }
+
+    @Test
+    fun `leaving long after the check gave up carries its own time`() {
+        val run = inCheck().send(Event.TimerFired(3 * MIN))
+        run.send(Event.LeftGeofence(20 * MIN)).send(Event.NewFix(fix(300.0, at = 20 * MIN + 5 * SEC)))
+
+        assertEquals(20 * MIN + 5 * SEC to PlacesCause.MOVED, run.since())
+    }
 }
