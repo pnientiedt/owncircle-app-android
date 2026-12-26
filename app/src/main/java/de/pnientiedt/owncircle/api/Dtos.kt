@@ -26,7 +26,37 @@ data class ReportDto(
 @Serializable data class PositionsReply(val placesVersion: String)
 @Serializable data class DevicePlaces(val placesVersion: String, val places: List<Place>)
 @Serializable data class BssidBody(val ssid: String, val bssid: String)
-@Serializable data class Config(val region: String, val cognitoDomain: String, val clientId: String)
+@Serializable
+data class Config(
+    val region: String,
+    val cognitoDomain: String,
+    val clientId: String,
+    val userPoolId: String = "",
+    /** Where the web app is; only there the server knows the country of a request. */
+    val webUrl: String = "",
+    val mapStyles: MapStyles? = null,
+)
+
+@Serializable data class MapStyles(val light: String, val dark: String)
+
+@Serializable data class Locale(val language: String? = null)
+
+@Serializable
+data class MemberState(
+    val personId: String,
+    val name: String,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val accuracy: Float? = null,
+    /** The name of the place. */
+    val place: String? = null,
+    val distanceHome: Int? = null,
+    val lastSeen: Long? = null,
+    val battery: Int? = null,
+    val sharing: Boolean = true,
+    val placeSince: Long? = null,
+    val heading: Double? = null,
+)
 
 @Serializable data class CircleRef(val id: String, val name: String, val owner: Boolean = false)
 @Serializable data class Invitation(val circleId: String, val circleName: String, val invitedBy: String)

@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui
 
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,12 +36,24 @@ fun SettingsScreen(
     searchUpdates: (() -> Unit)? = null,
     signIn: (SignInMethod) -> Unit = {},
 ) {
+    val items = rememberSettingsItems(model, ownKeyId, search, searchUpdates, signIn)
+    ScreenList(items)
+}
+
+@Composable
+fun rememberSettingsItems(
+    model: SettingsViewModel,
+    ownKeyId: String?,
+    search: Search?,
+    searchUpdates: (() -> Unit)?,
+    signIn: (SignInMethod) -> Unit,
+): LazyListScope.() -> Unit {
     LaunchedEffect(Unit) { model.load() }
     ConfirmDialog(model)
     val events = rememberEvents()
     var typed by rememberSaveable { mutableStateOf<String?>(null) }
     val name = typed ?: model.name.orEmpty()
-    ScreenList {
+    return {
         item { Message(model, signIn) }
         item { Title(R.string.devices) }
         model.devices.forEach { device ->

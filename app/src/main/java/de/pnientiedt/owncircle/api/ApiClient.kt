@@ -24,6 +24,8 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
 
     suspend fun config(): Config = read(call("GET", null, "config"))
 
+    suspend fun locale(): Locale = read(call("GET", null, "locale"))
+
     suspend fun positions(key: String, reports: List<ReportDto>): PositionsReply =
         read(call("POST", device(key), "positions", body = write(ReportsBody(reports))))
 

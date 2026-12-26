@@ -1,6 +1,8 @@
 package de.pnientiedt.owncircle
 
 import de.pnientiedt.owncircle.account.Auth
+import de.pnientiedt.owncircle.account.AuthResult
+import de.pnientiedt.owncircle.account.PasswordAuth
 import de.pnientiedt.owncircle.account.SignInRequired
 import de.pnientiedt.owncircle.api.Backend
 import de.pnientiedt.owncircle.api.Circle
@@ -29,6 +31,31 @@ class FakeAuth(override var signedIn: Boolean = true) : Auth {
     override fun signOut() {
         signedIn = false
     }
+}
+
+/** The password sign in in memory: it notes what is asked and answers [result]. */
+class FakePasswordAuth : PasswordAuth {
+    val calls = mutableListOf<String>()
+    var result: AuthResult = AuthResult.SignedIn(false)
+
+    /** Thrown by the next call. */
+    var failure: Exception? = null
+
+    private fun call(text: String) {
+        failure?.let { failure = null; throw it }
+        calls += text
+    }
+
+    override suspend fun signIn(email: String, password: String): AuthResult {
+        call("signIn $email")
+        return result
+    }
+
+    override suspend fun signUp(email: String, password: String) = call("signUp $email")
+    override suspend fun confirm(email: String, code: String) = call("confirm $email $code")
+    override suspend fun resendCode(email: String) = call("resend $email")
+    override suspend fun forgot(email: String) = call("forgot $email")
+    override suspend fun reset(email: String, code: String, password: String) = call("reset $email $code")
 }
 
 /** A backend in memory: one person "me" and the circles it knows. Every change is noted in [calls]. */

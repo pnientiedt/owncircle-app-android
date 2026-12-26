@@ -1,5 +1,12 @@
 package de.pnientiedt.owncircle
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.async
+import de.pnientiedt.owncircle.ui.LocalePreselect
+import de.pnientiedt.owncircle.ui.Language
+import de.pnientiedt.owncircle.account.PasswordAuth
+import de.pnientiedt.owncircle.account.CognitoClient
+import de.pnientiedt.owncircle.account.AccountAuth
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -50,7 +57,13 @@ class AppGraph private constructor(private val context: Context) {
     private val delivery = Delivery(scope, ::flushAwake) { TrackingService.refresh(context) }
     private var watchingNetwork = false
     val prefs = AppPrefs(context)
-    val session: Session = Session(context, api, { deviceStore.keyId }, ::handOver)
+    val language = Language(context)
+    private val cognito = CognitoClient(api::config, OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build(), { language.current })
+    val session: Session = Session(
+        context, api, { deviceStore.keyId }, cognito::refresh, { language.current }, handOver = ::handOver,
+    )
+    var passwordAuth: PasswordAuth = AccountAuth(cognito, session)
+        @VisibleForTesting set
     var backend: Backend = SignedInBackend(api, session)
         @VisibleForTesting set
     val registration: Registration = Registration(backend, deviceStore, android.os.Build.MODEL.orEmpty(), ::send)
@@ -80,6 +93,19 @@ class AppGraph private constructor(private val context: Context) {
         }
         delivery.trigger()
     }
+
+    /** Preselects the language by the country, once and before the first sign in; waits at most 3 s. */
+    suspend fun preselectLanguage() = LocalePreselect(context, language, { session.signedIn }) {
+        val answer = scope.async {
+            runCatching {
+                val web = api.config().webUrl
+                web.takeIf { it.isNotBlank() }?.let { ApiClient(it, short).locale().language }
+            }.getOrNull()
+        }
+        withTimeoutOrNull(LOCALE_MILLIS) { answer.await() }
+    }.run()
+
+    private val short by lazy { OkHttpClient.Builder().callTimeout(LOCALE_MILLIS, TimeUnit.MILLISECONDS).build() }
 
     /** Forgets the account and everything recorded on this device. */
     fun wipe() {
@@ -148,6 +174,7 @@ class AppGraph private constructor(private val context: Context) {
 
     companion object {
         private const val SEND_MILLIS = 60_000L
+        private const val LOCALE_MILLIS = 3_000L
 
         // Per application object: there is one per process, and one per test.
         private val graphs = WeakHashMap<Context, AppGraph>()

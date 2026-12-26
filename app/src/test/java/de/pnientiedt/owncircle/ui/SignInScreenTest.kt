@@ -31,8 +31,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-private const val EMAIL = "Sign in with e-mail"
-private const val GOOGLE = "Sign in with Google"
+private const val EMAIL = "Continue with email"
+private const val GOOGLE = "Continue with Google"
 
 @RunWith(RobolectricTestRunner::class)
 class SignInScreenTest {
@@ -70,7 +70,7 @@ class SignInScreenTest {
     fun `the sign in step offers both in german`() {
         compose.setContent { OnboardingScreen(onboarding(), Step.SIGN_IN) { chosen += it } }
 
-        tapBoth("Mit E-Mail anmelden", "Mit Google anmelden")
+        tapBoth("Mit E-Mail fortfahren", "Mit Google fortfahren")
     }
 
     @Test
@@ -166,8 +166,8 @@ class SignInScreenTest {
     fun `every refusal is explained in german`() {
         val texts = messages()
 
-        assertEquals(true, texts[1].contains("Mit Google anmelden"))
-        assertEquals(true, texts[2].contains("Mit E-Mail anmelden"))
+        assertEquals(true, texts[1].contains("Mit Google fortfahren"))
+        assertEquals(true, texts[2].contains("Mit E-Mail fortfahren"))
         assertEquals(false, texts[0].contains("Google"))
     }
 

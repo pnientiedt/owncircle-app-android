@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui
 
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
@@ -25,6 +26,13 @@ import java.util.Date
 
 @Composable
 fun StatusScreen(model: StatusViewModel, signIn: (SignInMethod) -> Unit = {}) {
+    val status = rememberStatus(model)
+    ScreenList { statusItems(model, status, signIn) }
+}
+
+/** The status as it is now, looked at again every second while visible. */
+@Composable
+fun rememberStatus(model: StatusViewModel): Status {
     val context = LocalContext.current
     val tick = rememberTick()
     val status = remember(tick, model.busy) { model.status }
@@ -36,8 +44,15 @@ fun StatusScreen(model: StatusViewModel, signIn: (SignInMethod) -> Unit = {}) {
     // The service also has to hear of a new permission to register motion detection again.
     LaunchedEffect(ready, activity) { if (ready && model.status.sharing) TrackingService.start(context) }
 
-    ScreenList {
+    return status
+}
+
+/** Whether sharing is on, what the server has, and what is in the way. */
+fun LazyListScope.statusItems(model: StatusViewModel, status: Status, signIn: (SignInMethod) -> Unit) {
         item {
+            val context = LocalContext.current
+            val ready = StatusProblem.NO_PRECISE_LOCATION !in status.problems &&
+                StatusProblem.NO_BACKGROUND_LOCATION !in status.problems
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.share_location), Modifier.weight(1f))
                 Switch(
@@ -74,6 +89,7 @@ fun StatusScreen(model: StatusViewModel, signIn: (SignInMethod) -> Unit = {}) {
         }
         status.problems.forEach { problem ->
             item(problem) {
+                val context = LocalContext.current
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(problem.text), Modifier.weight(1f))
                     val tag = Modifier.testTag("fix-$problem")
@@ -96,5 +112,4 @@ fun StatusScreen(model: StatusViewModel, signIn: (SignInMethod) -> Unit = {}) {
             }
         }
         item { Message(model, signIn) }
-    }
 }

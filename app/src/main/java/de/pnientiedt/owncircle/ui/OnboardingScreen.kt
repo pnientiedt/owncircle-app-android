@@ -24,6 +24,19 @@ import de.pnientiedt.owncircle.account.SignInMethod
 @Composable
 fun OnboardingScreen(model: OnboardingViewModel, step: Step, signIn: (SignInMethod) -> Unit) {
     val context = LocalContext.current
+    if (step == Step.SIGN_IN) {
+        val language = LocalLanguage.current
+        StartScreen(
+            language.current,
+            language.choose,
+            google = { signIn(SignInMethod.GOOGLE) },
+            email = { signIn(SignInMethod.EMAIL) },
+            enabled = !model.busy,
+            // The buttons are there anyway.
+            message = { Message(model, null) },
+        )
+        return
+    }
     ScreenList {
         item {
             Title(
@@ -45,7 +58,7 @@ fun OnboardingScreen(model: OnboardingViewModel, step: Step, signIn: (SignInMeth
             Text(
                 stringResource(
                     when (step) {
-                        Step.SIGN_IN -> R.string.sign_in_text
+                        Step.SIGN_IN -> R.string.start_headline
                         Step.NOTICE -> R.string.notice_text
                         Step.NAME -> R.string.name_visible
                         Step.CIRCLE -> R.string.circle_text
@@ -59,11 +72,10 @@ fun OnboardingScreen(model: OnboardingViewModel, step: Step, signIn: (SignInMeth
                 ),
             )
         }
-        // The sign in step has the buttons anyway.
-        item { Message(model, signIn.takeIf { step != Step.SIGN_IN }) }
+        item { Message(model, signIn) }
         item {
             when (step) {
-                Step.SIGN_IN -> SignInButtons(signIn, enabled = !model.busy)
+                Step.SIGN_IN -> Unit
                 Step.NOTICE -> Button(model::consent) { Text(stringResource(R.string.consent)) }
                 Step.NAME -> NameChoice(model)
                 Step.CIRCLE -> CircleChoice(model)

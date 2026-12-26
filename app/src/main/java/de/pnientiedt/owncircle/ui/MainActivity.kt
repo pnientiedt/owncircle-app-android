@@ -1,20 +1,33 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.ui.theme.OwnTheme
+import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
+import de.pnientiedt.owncircle.ui.parts.ListRow
+import de.pnientiedt.owncircle.ui.parts.LanguageSwitch
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Box
+import androidx.activity.compose.BackHandler
+import android.os.Build
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +53,10 @@ import de.pnientiedt.owncircle.status.deviceState
 import kotlinx.coroutines.launch
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
+
+private const val TAB_MAP = 0
+private const val TAB_CIRCLE = 1
+private const val TAB_ME = 2
 
 class MainActivity : ComponentActivity() {
     private val graph by lazy { AppGraph.get(this) }
@@ -113,25 +130,78 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val account by viewModels<AccountViewModel> {
+        viewModelFactory {
+            initializer { AccountViewModel(graph.passwordAuth, applicationContext) }
+        }
+    }
+
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language(newBase).wrap(newBase))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        preselectLanguage()
         setContent {
-            MaterialTheme(if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+            OwnTheme {
                 Surface {
                     val tick = rememberTick()
                     val step = remember(tick, onboarding.busy, onboarding.step) { onboarding.step }
-                    Column(Modifier.safeDrawingPadding()) {
-                        Update()
-                        if (step != Step.DONE) {
-                            val signIn = rememberSignIn(graph.session, onboarding, ::startOver) { onboarding.signedIn() }
-                            OnboardingScreen(onboarding, step, signIn)
-                        } else {
-                            Tabs()
+                    var tab by rememberSaveable { mutableIntStateOf(TAB_MAP) }
+                    account.onSignedIn = ::signedIn
+                    CompositionLocalProvider(
+                        LocalLanguage provides LanguageChoice(graph.language.current, ::chooseLanguage),
+                        LocalEmailSignIn provides ::emailSignIn,
+                    ) {
+                        Column(Modifier.safeDrawingPadding()) {
+                            Update()
+                            if (account.step != AccountStep.NONE) {
+                                AccountScreen(account)
+                            } else if (step != Step.DONE) {
+                                val signIn = rememberSignIn(graph.session, onboarding, ::startOver) { onboarding.signedIn() }
+                                OnboardingScreen(onboarding, step, signIn)
+                            } else {
+                                Tabs(tab) { tab = it }
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    private fun preselectLanguage() {
+        lifecycleScope.launch {
+            val before = graph.language.chosen
+            graph.preselectLanguage()
+            if (graph.language.chosen != before) applyLanguage()
+        }
+    }
+
+    private fun chooseLanguage(tag: String) {
+        graph.language.choose(tag)
+        applyLanguage()
+    }
+
+    /** From Android 13 the system draws the app anew by itself. */
+    private fun applyLanguage() {
+        TrackingService.refresh(applicationContext)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) recreate()
+    }
+
+    private fun emailSignIn(model: ScreenModel, then: suspend () -> Unit) {
+        account.pending = { model.act { model.signingIn { then(); true } } }
+        account.open(AccountStep.LOGIN)
+    }
+
+    private fun signedIn(switched: Boolean) {
+        val then = account.pending
+        account.pending = null
+        when {
+            switched -> startOver()
+            then != null -> then()
+            // The app was ended on the way; the setup goes on from what is stored.
+            else -> onboarding.act { onboarding.signedIn() }
         }
     }
 
@@ -145,8 +215,8 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Tabs() {
-        var tab by rememberSaveable { mutableIntStateOf(0) }
+    private fun ColumnScope.Tabs(tab: Int, select: (Int) -> Unit) {
+        var places by rememberSaveable { mutableStateOf(false) }
         LeftoverPairing(circle)
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         LaunchedEffect(names) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { names.check() } }
@@ -154,32 +224,74 @@ class MainActivity : ComponentActivity() {
         // The other tabs load when they are opened.
         LaunchedEffect(names.renamed) {
             if (names.renamed == 0) return@LaunchedEffect
-            if (tab == 1) circle.load()
-            if (tab == 3) settings.load()
+            if (tab == TAB_CIRCLE) circle.load()
+            if (tab == TAB_ME) settings.load()
         }
-        Column {
-            PrimaryTabRow(tab) {
-                listOf(R.string.tab_status, R.string.circle, R.string.tab_places, R.string.tab_settings)
-                    .forEachIndexed { index, title ->
-                        Tab(tab == index, { tab = index }, text = { Text(stringResource(title), maxLines = 1) })
-                    }
-            }
+        Box(Modifier.weight(1f)) {
             when (tab) {
-                0 -> StatusScreen(status, rememberSignIn(graph.session, status, ::startOver) { status.registerAgain() })
-                1 -> CircleScreen(circle, signIn = rememberSignIn(graph.session, circle, ::startOver) { circle.load() })
-                2 -> PlacesScreen(places, rememberSignIn(graph.session, places, ::startOver) { places.load() })
-                else -> {
-                    val updates = graph.updates
-                    SettingsScreen(
-                        settings,
-                        graph.deviceStore.keyId,
-                        updates.search,
-                        // Not tied to the screen: the answer counts also if the tab is left.
-                        { graph.main.launch { updates.search() }; Unit }.takeIf { updates.enabled },
-                        rememberSignIn(graph.session, settings, ::startOver) { settings.load() },
+                TAB_MAP -> StatusScreen(status, statusSignIn())
+                TAB_CIRCLE -> if (places) {
+                    BackHandler { places = false }
+                    Column {
+                        TextButton({ places = false }) { Text(stringResource(R.string.back)) }
+                        PlacesScreen(this@MainActivity.places, rememberSignIn(graph.session, this@MainActivity.places, ::startOver) { this@MainActivity.places.load() })
+                    }
+                } else {
+                    CircleScreen(
+                        circle,
+                        openPlaces = { places = true },
+                        signIn = rememberSignIn(graph.session, circle, ::startOver) { circle.load() },
                     )
                 }
+                else -> Me()
             }
+        }
+        NavigationBar(containerColor = LocalOwnColors.current.flaeche, windowInsets = WindowInsets(0)) {
+            listOf(
+                Triple(TAB_MAP, R.string.tab_map, R.drawable.ic_map),
+                Triple(TAB_CIRCLE, R.string.circle, R.drawable.ic_circle),
+                Triple(TAB_ME, R.string.tab_me, R.drawable.ic_me),
+            ).forEach { (index, title, icon) ->
+                NavigationBarItem(
+                    selected = tab == index,
+                    onClick = {
+                        places = false
+                        select(index)
+                    },
+                    icon = { Icon(painterResource(icon), null) },
+                    label = { Text(stringResource(title), maxLines = 1) },
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun statusSignIn() = rememberSignIn(graph.session, status, ::startOver) { status.registerAgain() }
+
+    @Composable
+    private fun Me() {
+        val updates = graph.updates
+        val now = rememberStatus(status)
+        val statusSignIn = statusSignIn()
+        val language = LocalLanguage.current
+        val own = rememberSettingsItems(
+            settings,
+            graph.deviceStore.keyId,
+            updates.search,
+            // Not tied to the screen: the answer counts also if the tab is left.
+            { graph.main.launch { updates.search() }; Unit }.takeIf { updates.enabled },
+            rememberSignIn(graph.session, settings, ::startOver) { settings.load() },
+        )
+        ScreenList {
+            item { Text(settings.name ?: stringResource(R.string.tab_me), style = MaterialTheme.typography.titleLarge) }
+            statusItems(status, now, statusSignIn)
+            item("language") {
+                ListRow(
+                    stringResource(R.string.language),
+                    trailing = { LanguageSwitch(language.current, language.choose) },
+                )
+            }
+            own()
         }
     }
 
