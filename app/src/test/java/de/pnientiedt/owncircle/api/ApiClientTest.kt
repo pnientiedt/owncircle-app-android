@@ -88,6 +88,18 @@ class ApiClientTest {
     }
 
     @Test
+    fun `notifications and the push token have the path and body of the interface`() {
+        val settings = """{"enabled":true,"muted":[{"personId":"a","placeId":"p","on":"leave"}]}"""
+        expect("GET /v1/me/notifications", reply = settings) {
+            assertEquals(listOf(Muted("a", "p", "leave")), notifications("t").muted)
+        }
+        expect("PUT /v1/me/notifications", settings, settings) {
+            saveNotifications("t", NotificationSettings(true, listOf(Muted("a", "p", "leave"))))
+        }
+        expect("PUT /v1/device/push-token", """{"token":"abc"}""") { pushToken("key", "abc") }
+    }
+
+    @Test
     fun `whether the name was chosen is read, and unknown if the backend does not say`() {
         val person = """"personId":"p","name":"n","email":"e""""
         server.enqueue(MockResponse().setBody("{$person,\"nameChosen\":false}"))

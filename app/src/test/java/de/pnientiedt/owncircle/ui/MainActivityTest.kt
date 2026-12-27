@@ -3,6 +3,9 @@ package de.pnientiedt.owncircle.ui
 import de.pnientiedt.owncircle.FakePasswordAuth
 import androidx.compose.ui.test.hasClickAction
 import android.app.Application
+import android.content.Intent
+import de.pnientiedt.owncircle.push.EXTRA_CIRCLE
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -265,7 +268,13 @@ class MainActivityTest {
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             // The settings of the server come from another thread, which waitForIdle does not see.
-            compose.waitUntil(5_000) { connector.open == 1 }
+            runCatching { compose.waitUntil(5_000) { connector.open == 1 } }.onFailure {
+                throw AssertionError(
+                    "DIAG me=${backend.meCalls} state=${backend.stateCalls} conn=${connector.connections}/${connector.closed} " +
+                        Thread.getAllStackTraces().entries.filter { e -> e.value.any { f -> f.className.startsWith("de.pnientiedt") } }
+                            .joinToString { e -> e.key.name + e.value.take(30).joinToString() },
+                )
+            }
 
             scenario.moveToState(Lifecycle.State.CREATED)
             compose.waitForIdle()
@@ -288,6 +297,44 @@ class MainActivityTest {
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { assertNull(it.actionBar) }
+        }
+    }
+
+    @Test
+    fun `a tapped notification opens the map of its circle`() {
+        AppPrefs(app).onboarded = true
+        AppGraph.get(app).backend = FakeBackend().apply {
+            circle("c1", "me")
+            circle("c2", "me")
+            circles.replaceAll { if (it.id == "c2") it.copy(name = "Friends") else it }
+        }
+        val intent = Intent(app, MainActivity::class.java).putExtra(EXTRA_CIRCLE, "c2")
+
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            compose.onNodeWithText("Friends ▾").assertExists()
+            // Also while the app is open, on whatever page.
+            compose.onNodeWithText("Me").performClick()
+            scenario.onActivity { activity ->
+                MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java)
+                    .apply { isAccessible = true }
+                    .invoke(activity, Intent(app, MainActivity::class.java).putExtra(EXTRA_CIRCLE, "c1"))
+            }
+            compose.waitForIdle()
+            compose.onNodeWithText("Family ▾").assertExists()
+        }
+    }
+
+    @Test
+    fun `the notifications are a page of the circle`() {
+        AppPrefs(app).onboarded = true
+        AppGraph.get(app).backend = FakeBackend().apply { circle() }
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Circle").performClick()
+            compose.onNodeWithText("Notifications").performClick()
+            compose.onNodeWithText("Report arrivals and departures").assertExists()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithText("Places").assertExists()
         }
     }
 }

@@ -35,6 +35,17 @@ data class Config(
     /** Where the web app is; only there the server knows the country of a request. */
     val webUrl: String = "",
     val mapStyles: MapStyles? = null,
+    /** null as long as push is not set up on the server. */
+    val firebase: FirebaseConfig? = null,
+)
+
+/** [appIds] by package name. */
+@Serializable
+data class FirebaseConfig(
+    val projectId: String,
+    val senderId: String,
+    val apiKey: String,
+    val appIds: Map<String, String> = emptyMap(),
 )
 
 @Serializable data class MapStyles(val light: String, val dark: String)
@@ -134,6 +145,14 @@ data class Day(
 @Serializable data class Addresses(val addresses: List<FoundAddress>, val pending: Boolean)
 
 @Serializable data class ConsentBody(val granted: Boolean)
+
+/** [on]: "arrive" or "leave". */
+@Serializable data class Muted(val personId: String, val placeId: String, val on: String)
+
+/** Everything is on that is not in [muted]. */
+@Serializable data class NotificationSettings(val enabled: Boolean, val muted: List<Muted> = emptyList())
+
+@Serializable data class PushTokenBody(val token: String)
 
 /** A device or adapter key as listed; the secret itself is only in [NewKey]. */
 @Serializable data class KeyInfo(val keyId: String, val label: String, val createdAt: Long)

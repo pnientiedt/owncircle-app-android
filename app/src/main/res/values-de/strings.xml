@@ -227,4 +227,16 @@
     <string name="not_now">Nicht jetzt</string>
     <string name="consent_switch">Verlauf und Meldungen freigeben</string>
     <string name="consent_switch_hint">Der Circle sieht deine letzten 30 Tage</string>
+    <string name="channel_arrivals">Ankunft und Abfahrt</string>
+    <string name="push_arrived">%1$s ist angekommen: %2$s</string>
+    <string name="push_left">%1$s hat verlassen: %2$s</string>
+    <string name="notifications">Benachrichtigungen</string>
+    <string name="notifications_detail">Bei jeder Ankunft und Abfahrt</string>
+    <string name="arrivals_enabled">Ankunft und Abfahrt melden</string>
+    <string name="arrivals_enabled_hint">Gilt für alle deine Geräte</string>
+    <string name="arrivals_when">Wenn %1$s</string>
+    <string name="arrivals_arrive">erreicht</string>
+    <string name="arrivals_leave">verlässt</string>
+    <string name="arrivals_hint">Neue Personen und Orte sind automatisch an. Tippe eine Meldung an, um sie abzuwählen.</string>
+    <string name="arrivals_blocked">Android erlaubt keine Mitteilungen</string>
 </resources>

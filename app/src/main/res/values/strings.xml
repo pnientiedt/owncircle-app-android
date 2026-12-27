@@ -227,4 +227,16 @@
     <string name="not_now">Not now</string>
     <string name="consent_switch">Share history and alerts</string>
     <string name="consent_switch_hint">Your circle sees your last 30 days</string>
+    <string name="channel_arrivals">Arrivals and departures</string>
+    <string name="push_arrived">%1$s has arrived: %2$s</string>
+    <string name="push_left">%1$s has left: %2$s</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_detail">At every arrival and departure</string>
+    <string name="arrivals_enabled">Report arrivals and departures</string>
+    <string name="arrivals_enabled_hint">Applies to all your devices</string>
+    <string name="arrivals_when">When %1$s</string>
+    <string name="arrivals_arrive">arrives</string>
+    <string name="arrivals_leave">leaves</string>
+    <string name="arrivals_hint">New people and places are switched on automatically. Tap a notification to switch it off.</string>
+    <string name="arrivals_blocked">Android does not allow notifications</string>
 </resources>

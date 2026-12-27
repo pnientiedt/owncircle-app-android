@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.activity.compose.BackHandler
 import android.os.Build
 import android.content.Context
+import android.content.Intent
+import de.pnientiedt.owncircle.push.EXTRA_CIRCLE
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -174,12 +176,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val arrivalSettings by viewModels<NotificationsViewModel> {
+        viewModelFactory {
+            initializer { NotificationsViewModel(graph.backend) }
+        }
+    }
+
+    /** Counts the taps on notifications, each of which leads to the map. */
+    private var mapWanted by mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openCircle(intent)
+    }
+
+    private fun openCircle(intent: Intent) {
+        val circle = intent.getStringExtra(EXTRA_CIRCLE) ?: return
+        // Only once, not again when the screen is drawn anew.
+        intent.removeExtra(EXTRA_CIRCLE)
+        map.select(circle)
+        mapWanted++
+    }
+
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language(newBase).wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         preselectLanguage()
+        openCircle(intent)
         setContent {
             OwnTheme {
                 Surface {
@@ -255,6 +280,14 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun ColumnScope.Tabs(tab: Int, select: (Int) -> Unit) {
         var places by rememberSaveable { mutableStateOf(false) }
+        var notifications by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(mapWanted) {
+            if (mapWanted == 0) return@LaunchedEffect
+            places = false
+            notifications = false
+            history.close()
+            select(TAB_MAP)
+        }
         LeftoverPairing(circle)
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         LaunchedEffect(names) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { names.check() } }
@@ -292,7 +325,14 @@ class MainActivity : ComponentActivity() {
                     signIn = rememberSignIn(graph.session, map, ::startOver) {},
                     openDay = ::openDay,
                 )
-                TAB_CIRCLE -> if (places) {
+                TAB_CIRCLE -> if (notifications) {
+                    BackHandler { notifications = false }
+                    NotificationsScreen(
+                        arrivalSettings,
+                        back = { notifications = false },
+                        signIn = rememberSignIn(graph.session, arrivalSettings, ::startOver) { arrivalSettings.load() },
+                    )
+                } else if (places) {
                     BackHandler { places = false }
                     Column {
                         TextButton({ places = false }) { Text(stringResource(R.string.back)) }
@@ -302,6 +342,7 @@ class MainActivity : ComponentActivity() {
                     CircleScreen(
                         circle,
                         openPlaces = { places = true },
+                        openNotifications = { notifications = true },
                         signIn = rememberSignIn(graph.session, circle, ::startOver) { circle.load() },
                     )
                 }
@@ -320,6 +361,7 @@ class MainActivity : ComponentActivity() {
                     selected = tab == index,
                     onClick = {
                         places = false
+                        notifications = false
                         history.close()
                         select(index)
                     },
@@ -400,6 +442,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         graph.send()
+        graph.syncPush()
         graph.main.launch { graph.updates.resumed() }
     }
 

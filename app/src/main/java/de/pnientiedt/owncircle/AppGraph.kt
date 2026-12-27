@@ -38,6 +38,11 @@ import de.pnientiedt.owncircle.tracking.TrackingState
 import de.pnientiedt.owncircle.update.Updater
 import de.pnientiedt.owncircle.update.Updates
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import de.pnientiedt.owncircle.push.ArrivalNotifier
+import de.pnientiedt.owncircle.push.FirebaseClient
+import de.pnientiedt.owncircle.push.Messaging
+import de.pnientiedt.owncircle.push.PushTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
@@ -77,7 +82,23 @@ class AppGraph private constructor(private val context: Context) {
     fun liveCircle() = LiveCircle(BackendLiveSource(backend), connector, main, System::currentTimeMillis, liveCache)
     var backend: Backend = SignedInBackend(api, session)
         @VisibleForTesting set
-    val registration: Registration = Registration(backend, deviceStore, android.os.Build.MODEL.orEmpty(), ::send)
+    val registration: Registration = Registration(backend, deviceStore, android.os.Build.MODEL.orEmpty()) {
+        send()
+        syncPush()
+    }
+
+    var messaging: Messaging = FirebaseClient(context)
+        @VisibleForTesting set(value) {
+            field = value
+            push = pushTokens()
+        }
+    var push: PushTokens = pushTokens()
+        private set
+    val arrivals = ArrivalNotifier(context, language, { push.accepts(it) }, System::currentTimeMillis)
+
+    private fun pushTokens() = PushTokens(
+        context, api::config, api::pushToken, deviceStore, { session.signedIn }, messaging, System::currentTimeMillis,
+    )
 
     /** For what must go on when a screen is left or drawn anew, a download for example. */
     val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -88,6 +109,11 @@ class AppGraph private constructor(private val context: Context) {
 
     init {
         queue.onAdded = delivery::trigger
+    }
+
+    /** Tells the server the push token if it does not have it yet. */
+    fun syncPush() {
+        main.launch { push.sync() }
     }
 
     /** Sends what waits; also from now on whenever the network comes back. */
@@ -122,6 +148,7 @@ class AppGraph private constructor(private val context: Context) {
     fun wipe() {
         session.signOut()
         forgetPerson()
+        syncPush()
     }
 
     /** Somebody else is signing in. Call on the main thread. */
@@ -132,6 +159,7 @@ class AppGraph private constructor(private val context: Context) {
             forgetPerson()
             signIn()
         }
+        syncPush()
     }
 
     /**
@@ -146,6 +174,8 @@ class AppGraph private constructor(private val context: Context) {
     }
 
     private fun forgetPerson() {
+        push.forget()
+        ArrivalNotifier.clear(context)
         deviceStore.clear()
         queue.clear()
         prefs.clear()

@@ -6,6 +6,7 @@ import de.pnientiedt.owncircle.account.PasswordAuth
 import de.pnientiedt.owncircle.account.SignInRequired
 import de.pnientiedt.owncircle.api.Backend
 import de.pnientiedt.owncircle.api.Addresses
+import de.pnientiedt.owncircle.api.NotificationSettings
 import de.pnientiedt.owncircle.api.Day
 import de.pnientiedt.owncircle.api.Circle
 import de.pnientiedt.owncircle.api.CircleRef
@@ -22,10 +23,35 @@ import de.pnientiedt.owncircle.api.NewKey
 import de.pnientiedt.owncircle.api.Person
 import de.pnientiedt.owncircle.api.PlaceInput
 import de.pnientiedt.owncircle.live.StreamConnector
+import de.pnientiedt.owncircle.push.Messaging
+import de.pnientiedt.owncircle.push.PushOptions
 import de.pnientiedt.owncircle.pairing.Handover
 import de.pnientiedt.owncircle.pairing.PairingCode
 import de.pnientiedt.owncircle.tracking.Place
 import kotlinx.coroutines.CompletableDeferred
+
+/** Firebase in memory. */
+class FakeMessaging : Messaging {
+    var current = "token-1"
+    val calls = mutableListOf<String>()
+    var tokenFailure: Exception? = null
+    var deleteFailure: Exception? = null
+
+    override fun start(options: PushOptions) {
+        calls += "start ${options.appId}"
+    }
+
+    override suspend fun token(): String {
+        tokenFailure?.let { throw it }
+        return current
+    }
+
+    override suspend fun deleteToken() {
+        deleteFailure?.let { throw it }
+        calls += "delete $current"
+        current = "$current+"
+    }
+}
 
 /** For the tests that pair nothing. */
 val noHandOver: suspend (PairingCode, String, String) -> Handover = { _, _, _ -> error("no pairing here") }
@@ -129,6 +155,8 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     var addressFailure: Exception? = null
     var addressGate: CompletableDeferred<Unit>? = null
 
+    var notificationSettings = NotificationSettings(true, emptyList())
+
     /** How often the person was asked for. */
     var meCalls = 0
 
@@ -157,6 +185,17 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
         call()
         val refs = circles.map { CircleRef(it.id, it.name, it.ownerId == "me") }
         return Me("me", name, "alex@example.org", refs, invitations.toList(), nameChosen, consent, admin)
+    }
+
+    override suspend fun notifications(): NotificationSettings {
+        call()
+        return notificationSettings
+    }
+
+    override suspend fun saveNotifications(settings: NotificationSettings): NotificationSettings {
+        call("saveNotifications")
+        notificationSettings = settings
+        return settings
     }
 
     override suspend fun consent(granted: Boolean) {
