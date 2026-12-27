@@ -17,6 +17,7 @@ import android.content.ClipboardManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -57,6 +58,12 @@ class ManagementScreenTest {
 
     private fun scrollTo(text: String) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(text))
 
+    private fun openIoBroker() {
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("ioBroker"))
+        compose.onNode(hasText("ioBroker") and hasClickAction()).performClick()
+        compose.waitForIdle()
+    }
+
     private fun showCircle(): CircleViewModel {
         val model = CircleViewModel(backend, "https://server.example", {}, noHandOver, AppPrefs(ApplicationProvider.getApplicationContext()))
         compose.setContent { CircleScreen(model) }
@@ -76,6 +83,7 @@ class ManagementScreenTest {
     fun `a new adapter key can be copied together with the server address`() {
         backend.circle()
         val model = showCircle()
+        openIoBroker()
 
         runBlocking { model.createAdapterKey("ioBroker") }
         compose.waitForIdle()
@@ -94,6 +102,7 @@ class ManagementScreenTest {
         var visible by mutableStateOf(true)
         compose.setContent { if (visible) CircleScreen(model) }
         compose.waitForIdle()
+        openIoBroker()
         runBlocking { model.createAdapterKey("ioBroker") }
         compose.waitForIdle()
 
@@ -167,10 +176,10 @@ class ManagementScreenTest {
     fun `deleting a place asks in a dialog`() {
         backend.circle(places = listOf(Places.home()))
         val model = PlacesViewModel(backend, { null }, { null }, {})
-        compose.setContent { PlacesScreen(model) }
+        model.edit("c1", listOf(Places.home()), Places.home())
+        compose.setContent { PlaceScreen(model, style = null) }
         compose.waitForIdle()
 
-        scrollTo("Delete")
         compose.onNodeWithText("Delete").performScrollTo().performClick()
         assertTrue(backend.calls.isEmpty())
         compose.onNodeWithTag("confirm").performClick()

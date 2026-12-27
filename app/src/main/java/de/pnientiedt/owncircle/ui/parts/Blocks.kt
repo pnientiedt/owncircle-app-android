@@ -30,6 +30,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.res.stringResource
+import de.pnientiedt.owncircle.R
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +64,36 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
 @Composable
 fun CardLine(modifier: Modifier = Modifier) = HorizontalDivider(modifier, 1.dp, LocalOwnColors.current.linie)
 
+/** A row with something in front of one or two lines; with [onClick] the whole row is tapped. */
+@Composable
+fun LeadRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    leading: @Composable () -> Unit,
+    trailing: @Composable (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .heightIn(min = 60.dp)
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leading()
+        Column(Modifier.weight(1f)) {
+            Text(title, style = OwnType.text.copy(fontWeight = FontWeight.SemiBold))
+            if (!detail.isNullOrEmpty()) {
+                Text(detail, style = OwnType.klein.copy(fontWeight = FontWeight.Normal), color = LocalOwnColors.current.leise)
+            }
+        }
+        trailing?.invoke()
+    }
+}
+
 /** A row with a symbol on a round coloured ground. */
 @Composable
 fun IconRow(
@@ -72,24 +107,94 @@ fun IconRow(
     trailing: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .heightIn(min = 60.dp)
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(40.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), iconLabel, Modifier.size(20.dp), tint = LocalOwnColors.current.aufPerson)
+    LeadRow(
+        title,
+        modifier,
+        detail,
+        leading = {
+            Box(Modifier.size(40.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), iconLabel, Modifier.size(20.dp), tint = LocalOwnColors.current.aufPerson)
+            }
+        },
+        trailing = trailing,
+        onClick = onClick,
+    )
+}
+
+/** The head of a page below another: the arrow back and the title. */
+@Composable
+fun PageHeader(title: String, back: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The arrow stands at the edge of the page, its area to tap reaches beyond.
+        Box(
+            Modifier.offset(x = (-14).dp).size(48.dp).clickable(role = Role.Button, onClick = back),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), Modifier.size(24.dp))
         }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = OwnType.text.copy(fontWeight = FontWeight.SemiBold))
-            if (detail != null) Text(detail, style = OwnType.klein, color = LocalOwnColors.current.leise)
-        }
-        trailing?.invoke()
+        Text(title, Modifier.weight(1f).offset(x = (-8).dp), style = OwnType.titel)
     }
+}
+
+/** The title of a part of a page, with its action at the right. */
+@Composable
+fun SectionHeader(title: String, action: @Composable (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp),
+        Arrangement.SpaceBetween,
+        Alignment.CenterVertically,
+    ) {
+        Text(title, Modifier.weight(1f), style = OwnType.abschnitt.copy(fontSize = 17.sp, lineHeight = 22.sp))
+        action?.invoke()
+    }
+}
+
+/** A question or message over the page, in the colours and radii of the design. */
+@Composable
+fun OwnDialog(
+    dismiss: () -> Unit,
+    confirm: @Composable () -> Unit,
+    cancel: @Composable (() -> Unit)? = null,
+    title: String? = null,
+    text: @Composable () -> Unit,
+) {
+    val colors = LocalOwnColors.current
+    AlertDialog(
+        onDismissRequest = dismiss,
+        confirmButton = confirm,
+        dismissButton = cancel,
+        title = title?.let { { Text(it, style = OwnType.abschnitt) } },
+        text = text,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = colors.flaeche,
+        titleContentColor = colors.text,
+        textContentColor = colors.text,
+        tonalElevation = 0.dp,
+    )
+}
+
+/** The answer of a dialog that does something; red on grey where it cannot be taken back. */
+@Composable
+fun DialogButton(text: String, modifier: Modifier = Modifier, danger: Boolean = false, onClick: () -> Unit) {
+    val colors = LocalOwnColors.current
+    Button(
+        onClick,
+        modifier.heightIn(min = 48.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (danger) colors.grund else colors.aktion,
+            contentColor = if (danger) colors.gefahr else colors.aufAktion,
+        ),
+    ) { Text(text, style = OwnType.knopf) }
+}
+
+/** The other answer: words only. */
+@Composable
+fun DialogCancel(text: String, onClick: () -> Unit) {
+    TextButton(
+        onClick,
+        Modifier.heightIn(min = 48.dp),
+        colors = ButtonDefaults.textButtonColors(contentColor = LocalOwnColors.current.text),
+    ) { Text(text, style = OwnType.knopf) }
 }
 
 /** A blue action in words with its symbol. */
@@ -101,7 +206,7 @@ fun TextAction(text: String, icon: Int, modifier: Modifier = Modifier, onClick: 
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = link)
+        Icon(painterResource(icon), null, Modifier.size(17.dp), tint = link)
         Text(text, color = link, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }

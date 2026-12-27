@@ -82,7 +82,9 @@ class PlacesViewModelTest {
     fun `marking a home takes the mark from the previous one`() = runBlocking {
         val model = model(Places.home("a").copy(home = true), Places.home("b").copy(name = "Cabin"))
 
-        model.makeHome(model.places.single { it.id == "b" })
+        model.edit(model.places.single { it.id == "b" })
+        model.draft = model.draft!!.copy(home = true)
+        model.save()
 
         assertEquals(listOf("b"), model.places.filter { it.home }.map { it.id })
         assertEquals(2, model.places.size)
@@ -127,7 +129,9 @@ class PlacesViewModelTest {
         assertEquals(PlaceIcon.CAR, model.draft!!.symbol)
         model.save()
         assertNull(backend.lastPlace!!.icon)
-        model.makeHome(model.places.single())
+        model.edit(model.places.single())
+        model.draft = model.draft!!.copy(home = true)
+        model.save()
         assertNull(backend.lastPlace!!.icon)
         assertEquals("car", stored().single().icon)
 

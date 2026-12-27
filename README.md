@@ -39,14 +39,14 @@ The app is in German or English. You choose on the first screen or under "Me"; o
 - **Map:** the members of your circle live on a map, with the places and a list that shows where each one is and how their day went. A state older than 45 minutes is marked as such. While somebody is on the way, a dotted line shows the way since their last stay; it is drawn from what the map has anyway and asks for nothing more. The app is connected only while the map is visible. If something is in the way of your own sharing, the map says so.
 - **A day:** tap a person in the list to see their day as a 24-hour ring around a map, with the stays and ways listed below. The button with the two arrows at the ring opens a map you can move and zoom, with the same section chosen. You see your own days without limit; others see the last 30 days (today and the 29 days before), and only if you allowed it. The app asks once whether your circles may see your days; "Me" changes it at any time.
 - **Notifications:** arrival at and departure from the places of your circle. All are on; under "Circle", "Notifications" you switch them off per person and place, arrival and departure apart, or all together. They come in the language chosen in the app.
-- **Circle:** members, invitations (only the creator can invite; no e-mail is sent), keys for the ioBroker adapter and, under "Places", the places: create one where you stand, with a radius and optionally the connected Wi-Fi, and mark one as home. Each place has a symbol out of 16; without a choice home shows a house and every other place a pin. A key created by hand is shown only once.
+- **Circle:** members, invitations (only the creator can invite; no e-mail is sent), keys for the ioBroker adapter (under "ioBroker") and the places: "New place" creates one where you stand, with a radius shown on a map and optionally the connected Wi-Fi, and one of them can be marked as home. The arrow next to the name of the circle switches circles, creates one and shows open invitations. Each place has a symbol out of 16; without a choice home shows a house and every other place a pin. A key created by hand is shown only once.
 - **Pair ioBroker:** instead of typing server address and key into the adapter, scan the QR code it shows (see below).
 - **Me:** whether sharing is on, the last report the server confirmed, the place you are at, positions still waiting and anything that is in the way, each with a way to fix it. Below that your name (the members of your circle and a connected ioBroker see it; in ioBroker the folder of the person changes too with adapter 0.3.0 or newer, so scripts that use it have to be adjusted), the language, your devices, deleting your data, and the diagnostics with the last tracking events. The admin of the server also finds "Statistics" there: usage per user and circle and the AWS costs of a month, without any location.
 
 ## Pairing ioBroker
 
 1. In the settings of the [OwnCircle adapter](https://github.com/pnientiedt/ioBroker.owncircle), let it show the pairing code. The phone has to be in the same network as ioBroker.
-2. In the app, tap "Pair ioBroker" under "Circle" and scan the code. The scanner belongs to Google Play services; OwnCircle needs no camera permission.
+2. In the app, open "Circle", then "ioBroker", tap "Pair ioBroker" and scan the code. The scanner belongs to Google Play services; OwnCircle needs no camera permission.
 3. Choose the circle and confirm. ioBroker can then read all locations of that circle.
 
 The app creates an adapter key and sends it, with the server address, straight to ioBroker in your home network: encrypted with a one-time key from the code, through the Wi-Fi and to private IPv4 addresses only. A VPN that does not allow access to the local network has to be switched off for this. If ioBroker does not confirm, the key is revoked again; if the pairing is interrupted, the app says so at its next start. A code is only accepted from a scan inside the app, not from a link. Unencrypted traffic stays blocked for everything else. Creating a key and entering it by hand still works.
@@ -89,7 +89,7 @@ Prepare:
 
 1. Install the app (the release APK, or the debug build with `./gradlew :app:installDebug`).
 2. Open the app, grant all permissions and switch "Share location" on while the phone is connected to the Wi-Fi under test.
-3. On the "Places" tab, tap "New place here" and keep the connected Wi-Fi ticked. The events under "Settings", "Diagnostics" then show that the phone is at the place and GPS is off.
+3. Under "Circle", tap "New place", add the connected Wi-Fi and save. The events under "Me", "Diagnostics" then show that the phone is at the place and GPS is off.
 4. For the run with the battery exemption, set the app to "Unrestricted" in the Android battery settings; for the run without it, to "Optimized".
 
 Run:

@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import de.pnientiedt.owncircle.ui.map.MapScreen
 import de.pnientiedt.owncircle.status.problems
 import de.pnientiedt.owncircle.ui.theme.OwnTheme
+import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import de.pnientiedt.owncircle.ui.parts.BottomMenu
 import de.pnientiedt.owncircle.ui.parts.MenuItem
 import de.pnientiedt.owncircle.ui.parts.ListRow
@@ -17,7 +18,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
@@ -235,7 +235,9 @@ class MainActivity : ComponentActivity() {
                     ) {
                         // The maps reach behind the bars of the system; they keep their buttons clear themselves.
                         val fullMap = account.step == AccountStep.NONE && step == Step.DONE && !consent.asking &&
-                            graph.updates.offer == null && tab == TAB_MAP && (history.open == null || history.large)
+                            graph.updates.offer == null &&
+                            (tab == TAB_MAP && (history.open == null || history.large) ||
+                                tab == TAB_CIRCLE && places.draft != null)
                         Column(if (fullMap) Modifier else Modifier.safeDrawingPadding()) {
                             Update()
                             if (account.step != AccountStep.NONE) {
@@ -299,12 +301,12 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ColumnScope.Tabs(tab: Int, select: (Int) -> Unit) {
-        var places by rememberSaveable { mutableStateOf(false) }
+        var page by rememberSaveable { mutableStateOf(CirclePage.HOME) }
         var notifications by rememberSaveable { mutableStateOf(false) }
         var statistics by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(mapWanted) {
             if (mapWanted == 0) return@LaunchedEffect
-            places = false
+            page = CirclePage.HOME
             notifications = false
             statistics = false
             history.close()
@@ -347,24 +349,28 @@ class MainActivity : ComponentActivity() {
                     signIn = rememberSignIn(graph.session, map, ::startOver) {},
                     openDay = ::openDay,
                 )
-                TAB_CIRCLE -> if (notifications) {
+                // A place being made or edited covers the circle tab until it is left.
+                TAB_CIRCLE -> if (places.draft != null) {
+                    PlaceScreen(
+                        places,
+                        map.styles?.let { if (LocalOwnColors.current.dark) it.dark else it.light },
+                        rememberSignIn(graph.session, places, ::startOver) { places.load() },
+                    )
+                } else if (notifications) {
                     BackHandler { notifications = false }
                     NotificationsScreen(
                         arrivalSettings,
                         back = { notifications = false },
                         signIn = rememberSignIn(graph.session, arrivalSettings, ::startOver) { arrivalSettings.load() },
                     )
-                } else if (places) {
-                    BackHandler { places = false }
-                    Column {
-                        TextButton({ places = false }) { Text(stringResource(R.string.back)) }
-                        PlacesScreen(this@MainActivity.places, rememberSignIn(graph.session, this@MainActivity.places, ::startOver) { this@MainActivity.places.load() })
-                    }
                 } else {
                     CircleScreen(
                         circle,
-                        openPlaces = { places = true },
+                        places = places,
                         openNotifications = { notifications = true },
+                        page = page,
+                        open = { page = it },
+                        placesSignIn = rememberSignIn(graph.session, places, ::startOver) { places.load() },
                         signIn = rememberSignIn(graph.session, circle, ::startOver) { circle.load() },
                     )
                 }
@@ -385,13 +391,15 @@ class MainActivity : ComponentActivity() {
         }
         // The day of a person takes the whole screen; its arrow leads back to the map.
         if (tab == TAB_MAP && history.open != null) return
+        // Nor have the pages below the circle tab a menu.
+        if (tab == TAB_CIRCLE && (page != CirclePage.HOME || notifications || places.draft != null)) return
         val items = listOf(
             MenuItem(stringResource(R.string.tab_map), R.drawable.ic_map, R.drawable.ic_map_bold),
             MenuItem(stringResource(R.string.circle), R.drawable.ic_circle, R.drawable.ic_circle_bold),
             MenuItem(stringResource(R.string.tab_me), R.drawable.ic_me, R.drawable.ic_me_bold),
         )
         BottomMenu(items, tab) { index ->
-            places = false
+            page = CirclePage.HOME
             notifications = false
             statistics = false
             history.close()

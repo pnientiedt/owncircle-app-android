@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -63,6 +64,12 @@ class PairingScreenTest {
         )
         compose.setContent { CircleScreen(model, scanner = scanner) }
         compose.waitForIdle()
+        // Pairing is on the page of ioBroker.
+        if (model.circle != null) {
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("ioBroker"))
+            compose.onNode(hasText("ioBroker") and hasClickAction()).performClick()
+            compose.waitForIdle()
+        }
         return model
     }
 

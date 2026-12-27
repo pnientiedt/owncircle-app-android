@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -23,6 +25,7 @@ import de.pnientiedt.owncircle.api.NotificationSettings
 import de.pnientiedt.owncircle.tracking.Place
 import de.pnientiedt.owncircle.ui.theme.OwnTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -122,5 +125,28 @@ class NotificationsTest {
 
         val intent: Intent = shadowOf(app).nextStartedActivity
         assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, intent.action)
+    }
+
+    @Test
+    fun `why nothing was saved and why Android is silent are notices`() {
+        shadowOf(app.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
+        show()
+        backend.failure = IOException("offline")
+        compose.onNode(isToggleable() and hasText(master)).performClick()
+
+        listOf("No connection to the server.", "Android does not allow notifications").forEach {
+            compose.onNode(hasText(it) and (hasTestTag("notice") or hasAnyAncestor(hasTestTag("notice")))).assertExists()
+        }
+    }
+
+    @Test
+    fun `home comes first among the places`() {
+        backend.circles.replaceAll {
+            it.copy(places = listOf(Place("w", "c1", "Arbeit", 1.0, 2.0, 100.0), Place("h", "c1", "Zuhause", 1.0, 2.0, 100.0, home = true)))
+        }
+        show()
+
+        fun top(name: String) = compose.onNodeWithText(name).fetchSemanticsNode().positionInRoot.y
+        assertTrue(top("Zuhause") < top("Arbeit"))
     }
 }

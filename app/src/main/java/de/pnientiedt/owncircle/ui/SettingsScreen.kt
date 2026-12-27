@@ -113,3 +113,11 @@ private fun Version(search: Search?, searchUpdates: (() -> Unit)?) {
         }
     }
 }
+
+@Composable
+private fun Entry(text: String, action: Int, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f))
+        TextButton(onClick) { Text(stringResource(action)) }
+    }
+}

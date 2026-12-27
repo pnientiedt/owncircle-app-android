@@ -12,6 +12,7 @@ import de.pnientiedt.owncircle.api.Circle
 import de.pnientiedt.owncircle.api.CircleRef
 import de.pnientiedt.owncircle.api.Invitation
 import de.pnientiedt.owncircle.api.KeyInfo
+import de.pnientiedt.owncircle.api.MemberState
 import de.pnientiedt.owncircle.pairing.Handover
 import de.pnientiedt.owncircle.pairing.PairingClient
 import de.pnientiedt.owncircle.pairing.PairingCode
@@ -48,6 +49,15 @@ class CircleViewModel(
         private set
     var isOwner by mutableStateOf(false)
         private set
+
+    /** The person signed in. */
+    var self by mutableStateOf<String?>(null)
+        private set
+
+    /** Where the members are, by person; asked for when the screen is shown. */
+    var states by mutableStateOf(emptyMap<String, MemberState>())
+        private set
+    private var statesOf: String? = null
 
     /** A new adapter key: the only time it can be seen, and nowhere stored. */
     var newKey by mutableStateOf<String?>(null)
@@ -153,7 +163,10 @@ class CircleViewModel(
         leftover = null
     }
 
-    suspend fun load() = attempt { reload() }
+    suspend fun load() = attempt {
+        statesOf = null
+        reload()
+    }
 
     suspend fun select(circleId: String) = attempt {
         selected = circleId
@@ -169,6 +182,21 @@ class CircleViewModel(
         selected = selected.takeIf { id -> circles.any { it.id == id } } ?: circles.firstOrNull()?.id
         circle = selected?.let { backend.circle(it) }
         isOwner = circle?.ownerId == me.personId
+        self = me.personId
+        if (statesOf != selected) loadStates()
+    }
+
+    /** Only for the rings: without it the page still shows everything else. */
+    private suspend fun loadStates() {
+        val id = selected
+        states = try {
+            id?.let { backend.state(it) }.orEmpty().associateBy { it.personId }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyMap()
+        }
+        statesOf = id
     }
 
     /** Changes something about the current circle and shows the result. */

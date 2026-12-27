@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -54,7 +55,10 @@ fun SideButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = t
 fun Notice(title: String, modifier: Modifier = Modifier, text: String? = null, onClick: (() -> Unit)? = null) {
     val colors = LocalOwnColors.current
     Surface(
-        modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+        modifier
+            .fillMaxWidth()
+            .testTag("notice")
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
         shape = MaterialTheme.shapes.medium,
         color = colors.meldungGrund,
         contentColor = colors.meldungText,

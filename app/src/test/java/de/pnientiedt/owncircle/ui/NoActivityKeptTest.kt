@@ -10,6 +10,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.FakeBackend
+import de.pnientiedt.owncircle.tracking.Places
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import de.pnientiedt.owncircle.account.AppPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -52,12 +56,13 @@ class NoActivityKeptTest {
     @Test
     fun `no view model holds the activity`() {
         AppPrefs(app).onboarded = true
-        AppGraph.get(app).backend = FakeBackend().apply { circle() }
+        AppGraph.get(app).backend = FakeBackend().apply { circle(places = listOf(Places.home())) }
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             compose.onNodeWithText("Circle").performClick()
-            compose.onNodeWithText("Places").performClick()
-            compose.onNodeWithText("Back").performClick()
+            // Opening a place makes its view model.
+            compose.onNode(hasText("100 m", substring = true) and hasClickAction()).performClick()
+            compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithText("Me").performClick()
             compose.waitForIdle()
             var found = emptyList<String>()

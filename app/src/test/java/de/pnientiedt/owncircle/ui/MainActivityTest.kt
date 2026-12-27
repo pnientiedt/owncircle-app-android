@@ -34,6 +34,7 @@ import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.FakeConnector
 import de.pnientiedt.owncircle.service.StateStore
+import de.pnientiedt.owncircle.tracking.Places
 import de.pnientiedt.owncircle.tracking.TrackingState
 import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.api.Invitation
@@ -221,16 +222,40 @@ class MainActivityTest {
     }
 
     @Test
-    fun `the places are a page of the circle`() {
+    fun `a place opens from the circle page without the menu, back closes it`() {
+        AppPrefs(app).onboarded = true
+        AppGraph.get(app).backend = FakeBackend().apply { circle(places = listOf(Places.home())) }
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithText("Circle").performClick()
+            compose.onNode(hasText("100 m", substring = true) and hasClickAction()).performClick()
+            compose.onNodeWithText("Edit place").assertExists()
+            compose.onNodeWithText("Me").assertDoesNotExist()
+
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+            compose.onNodeWithText("Places").assertExists()
+            compose.onNodeWithText("Me").assertExists()
+        }
+    }
+
+    @Test
+    fun `the pages of invitations and ioBroker have no menu and survive turning the phone`() {
         AppPrefs(app).onboarded = true
         AppGraph.get(app).backend = FakeBackend().apply { circle() }
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             compose.onNodeWithText("Circle").performClick()
-            compose.onNodeWithText("Places").performClick()
-            compose.onNodeWithText("New place here").assertExists()
-            compose.onNodeWithText("Back").performClick()
-            compose.onNodeWithText("Places").assertExists()
+            compose.onNode(hasText("ioBroker") and hasClickAction()).performClick()
+            compose.onNodeWithText("Pair ioBroker").assertExists()
+            compose.onNodeWithText("Me").assertDoesNotExist()
+
+            scenario.recreate()
+            compose.waitForIdle()
+
+            compose.onNodeWithText("Pair ioBroker").assertExists()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithText("Me").assertExists()
         }
     }
 
@@ -340,6 +365,7 @@ class MainActivityTest {
             compose.onNodeWithText("Circle").performClick()
             compose.onNodeWithText("Notifications").performClick()
             compose.onNodeWithText("Report arrivals and departures").assertExists()
+            compose.onNodeWithText("Me").assertDoesNotExist()
             compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithText("Places").assertExists()
         }
@@ -406,6 +432,7 @@ class MainActivityTest {
             compose.onNodeWithText("Circle").performClick()
             compose.onNodeWithText("Notifications").performClick()
             compose.onNodeWithText("When Anna").assertExists()
+            compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithText("Me").performClick()
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("Delete my data"))
             compose.onNodeWithText("Delete my data").performClick()
