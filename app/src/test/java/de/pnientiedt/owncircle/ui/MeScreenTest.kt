@@ -6,7 +6,6 @@ import android.content.Context
 import android.os.PowerManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -33,6 +32,7 @@ import de.pnientiedt.owncircle.api.Member
 import de.pnientiedt.owncircle.api.PersonUsage
 import de.pnientiedt.owncircle.api.UsageReport
 import de.pnientiedt.owncircle.pixel
+import de.pnientiedt.owncircle.shows
 import de.pnientiedt.owncircle.service.EventLog
 import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.tracking.Effect
@@ -231,15 +231,29 @@ class MeScreenTest {
         backend.circles += Circle("c1", "Family", "me", listOf(Member("me", "Alex", 2), Member("b", "Anna", 3)))
     }
 
+    private fun keptColor() = app.getSharedPreferences("live", Context.MODE_PRIVATE).getInt("color", 0)
+
+    /**
+     * Until the circle of [colouredCircle] is there: the map asks for it after the settings of the
+     * server, which come from another thread, which waitForIdle does not see.
+     */
+    private fun awaitOwnColor() {
+        compose.waitUntil(5_000) { keptColor() == 2 }
+        compose.waitForIdle()
+    }
+
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `the big card takes the own colour from the circle and keeps it`() {
         colouredCircle()
         StateStore(app).save(TrackingState(sharing = true))
 
-        me { assertEquals(LightColors.person(2), compose.onNode(sharing).pixel(0.5f, 0.06f)) }
+        me {
+            awaitOwnColor()
+            assertEquals(LightColors.person(2), compose.onNode(sharing).pixel(0.5f, 0.06f))
+        }
 
-        assertEquals(2, app.getSharedPreferences("live", Context.MODE_PRIVATE).getInt("color", 0))
+        assertEquals(2, keptColor())
     }
 
     @Test
@@ -264,6 +278,7 @@ class MeScreenTest {
         )
 
         me {
+            awaitOwnColor()
             open("Statistics")
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("Anna"))
             val row = compose.onNodeWithText("Anna")
@@ -271,10 +286,6 @@ class MeScreenTest {
             assertFalse(row.shows(LightColors.person(0)))
         }
     }
-
-    /** Whether some pixel inside the node has exactly this colour. */
-    private fun SemanticsNodeInteraction.shows(color: Color) =
-        (1..99).any { x -> (1..99).any { y -> pixel(x / 100f, y / 100f) == color } }
 
     @Test
     fun `statistics are on the card only for the admin`() = me {

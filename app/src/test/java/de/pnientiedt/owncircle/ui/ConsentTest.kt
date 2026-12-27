@@ -58,10 +58,15 @@ class ConsentTest {
     fun `agreeing is stored, and nobody is asked twice`() = launch { scenario ->
         compose.onNodeWithText("Agree").performScrollTo().performClick()
         compose.onNodeWithText(title).assertDoesNotExist()
+        // The map asks for the settings of the server first, which come from another thread, which
+        // waitForIdle does not see: only then does it look for the circles.
+        val map = hasText("You are not in a circle yet.")
+        compose.waitUntil(5_000) { compose.onAllNodes(map).fetchSemanticsNodes().isNotEmpty() }
         val asked = backend.meCalls
 
         scenario.moveToState(Lifecycle.State.CREATED)
         scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitUntil(5_000) { backend.meCalls > asked }
         compose.waitForIdle()
 
         compose.onNodeWithText(title).assertDoesNotExist()

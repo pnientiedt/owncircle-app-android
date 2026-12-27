@@ -2,6 +2,7 @@ package de.pnientiedt.owncircle.ui
 
 import android.app.Application
 import android.content.Intent
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -60,6 +61,13 @@ class MainActivityTest {
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
 
+    /**
+     * For what the map shows once it has loaded: it asks for the settings of the server first, which
+     * come from another thread, which waitForIdle does not see.
+     */
+    private fun await(node: SemanticsMatcher) =
+        compose.waitUntil(5_000) { compose.onAllNodes(node).fetchSemanticsNodes().isNotEmpty() }
+
     @Test
     fun `a new install starts with the sign in`() {
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -74,7 +82,7 @@ class MainActivityTest {
         AppGraph.get(app).backend = FakeBackend()
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText("You are not in a circle yet.").assertExists()
+            await(hasText("You are not in a circle yet."))
             compose.onNodeWithText("Circle").performClick()
             compose.onNodeWithText("Create circle").assertExists()
             compose.onNodeWithText("Me").performClick()
@@ -346,7 +354,7 @@ class MainActivityTest {
         val intent = Intent(app, MainActivity::class.java).putExtra(EXTRA_CIRCLE, "c2")
 
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-            compose.onNodeWithText("Friends").assertExists()
+            await(hasText("Friends"))
             // Also while the app is open, on whatever page.
             compose.onNodeWithText("Me").performClick()
             scenario.onActivity { activity ->
@@ -390,9 +398,8 @@ class MainActivityTest {
         }
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            // The settings of the server come from another thread, which waitForIdle does not see.
             val person = hasText("Alex", substring = true) and hasClickAction()
-            compose.waitUntil(5_000) { compose.onAllNodes(person).fetchSemanticsNodes().isNotEmpty() }
+            await(person)
             compose.onNode(person).performClick()
             compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Cottage"))
             compose.onNode(hasText("Cottage")).performClick()
