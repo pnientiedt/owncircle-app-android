@@ -296,6 +296,21 @@ class DiagnosisTest {
     }
 
     @Test
+    fun `a header cut off while writing is written anew`() {
+        for (left in listOf("", """{"t":1800000000000,"type":"head""")) {
+            val diagnosis = diagnosis().apply { clear(); start() }
+            diagnosis.serviceStarted()
+            // The phone died while the part was begun.
+            app.filesDir.resolve("diagnosis").listFiles()!!.single().writeText(left)
+
+            diagnosis.serviceStarted()
+
+            val types = diagnosis.entries().map { it.text("type") }
+            assertEquals(listOf("header", "service"), types)
+        }
+    }
+
+    @Test
     fun `keeps at most its limit, the oldest goes first`() {
         val diagnosis = diagnosis(limit = 4_000, segment = 1_000).apply { start() }
         val runtime = runtime(diagnosis)

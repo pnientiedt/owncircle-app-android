@@ -81,8 +81,9 @@ class Diagnosis(
 
     /**
      * How long the recording still runs. Within one start of the phone only the time it has been
-     * running counts, so setting the clock changes nothing; across a restart the clock has to say
-     * how long it was off, and never gives time back.
+     * running counts, so setting the clock changes nothing. After a restart only the clock can say
+     * how long ago the time was last noted; if it was set back meanwhile, what ran since then and
+     * the time off do not count.
      */
     private fun remaining(): Long? {
         val left = preferences.getLong(LEFT, 0)
@@ -99,7 +100,7 @@ class Diagnosis(
             }
             return null
         }
-        // Noted from time to time, so that a restart with a wrong clock cannot forget much.
+        // Noted only when asked and then at most every few minutes, for the case of a restart.
         if (!same || passed >= NOTE_EVERY) preferences.edit { anchor(rest) }
         return rest
     }
@@ -209,8 +210,13 @@ class Diagnosis(
         directory.mkdirs()
         if (current().let { it.exists() && it.length() + bytes.size > segmentBytes }) seal()
         val part = current()
-        // A line cut off while writing must not take the next one with it.
-        if (part.exists() && !endsWithNewline(part)) part.appendBytes("\n".toByteArray())
+        // A line cut off while writing must not take the next one with it. A part with no whole line
+        // yet, cut off in its header, begins anew.
+        if (part.exists() && !endsWithNewline(part)) {
+            val lines = part.readLines()
+            if (lines.size == 1 && !isWhole(lines.single())) part.delete() else part.appendBytes("\n".toByteArray())
+        }
+        if (part.length() == 0L) part.delete()
         // Every part says by itself what it was recorded with.
         if (!part.exists()) part.writeBytes("${json.encodeToString(header())}\n".toByteArray())
         part.appendBytes(bytes)
