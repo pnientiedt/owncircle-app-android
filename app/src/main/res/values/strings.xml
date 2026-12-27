@@ -297,6 +297,7 @@
     <string name="sharing_off">You are not sharing</string>
     <string name="sharing_last">Last report %1$s</string>
     <string name="sharing_off_detail">Your circle sees no location</string>
+    <string name="status_place_off">Your place</string>
     <string name="detected_wifi">Detected by Wi-Fi, GPS is off</string>
     <string name="detected_gps">Detected by GPS</string>
     <string name="detected_searching">GPS is running</string>

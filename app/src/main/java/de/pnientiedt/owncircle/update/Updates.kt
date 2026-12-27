@@ -17,7 +17,7 @@ import java.io.File
 
 /** Only so that turning the phone or switching back and forth does not ask again. */
 private const val MIN_GAP = 60_000L
-        const val DAY = 24 * 60 * 60_000L
+private const val DAY = 24 * 60 * 60_000L
 
 /** How far a search the person asked for has come. */
 enum class Search { RUNNING, FOUND, CURRENT, FAILED }

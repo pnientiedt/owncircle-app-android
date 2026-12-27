@@ -2,9 +2,11 @@ package de.pnientiedt.owncircle.ui
 
 import android.Manifest
 import android.app.Application
+import android.content.Context
 import android.os.PowerManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -19,21 +21,28 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.core.content.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.account.AppPrefs
+import de.pnientiedt.owncircle.api.Circle
 import de.pnientiedt.owncircle.api.KeyInfo
+import de.pnientiedt.owncircle.api.Member
+import de.pnientiedt.owncircle.api.PersonUsage
+import de.pnientiedt.owncircle.api.UsageReport
 import de.pnientiedt.owncircle.pixel
 import de.pnientiedt.owncircle.service.EventLog
 import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.tracking.Effect
+import de.pnientiedt.owncircle.tracking.Gps
 import de.pnientiedt.owncircle.tracking.Places
 import de.pnientiedt.owncircle.tracking.Position
 import de.pnientiedt.owncircle.tracking.TrackingState
 import de.pnientiedt.owncircle.ui.theme.LightColors
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -44,6 +53,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.YearMonth
+import java.time.ZoneOffset
 
 /** "Me" as designed, in the real app. */
 @RunWith(RobolectricTestRunner::class)
@@ -182,6 +193,88 @@ class MeScreenTest {
 
         me { see("Detected by GPS") }
     }
+
+    @Test
+    fun `switched off nothing is said about where one is`() {
+        // As switching off leaves it: the places are known, which one one is at is not looked at.
+        StateStore(app).save(TrackingState(places = listOf(Places.home())))
+
+        me {
+            see("Your place")
+            see("Not recognised while you are not sharing")
+            compose.onNodeWithText("At no known place").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `away from the places it says that gps is running`() {
+        StateStore(app).save(TrackingState(sharing = true, gps = Gps.CHECK))
+
+        me {
+            see("At no known place")
+            see("GPS is running")
+        }
+    }
+
+    @Test
+    fun `resting away from the places it says that gps is off`() {
+        StateStore(app).save(TrackingState(sharing = true, gps = Gps.OFF))
+
+        me {
+            see("At no known place")
+            see("GPS is off")
+        }
+    }
+
+    /** A circle in which the own colour and that of the other are not those of their places in a list. */
+    private fun colouredCircle() {
+        backend.circles += Circle("c1", "Family", "me", listOf(Member("me", "Alex", 2), Member("b", "Anna", 3)))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the big card takes the own colour from the circle and keeps it`() {
+        colouredCircle()
+        StateStore(app).save(TrackingState(sharing = true))
+
+        me { assertEquals(LightColors.person(2), compose.onNode(sharing).pixel(0.5f, 0.06f)) }
+
+        assertEquals(2, app.getSharedPreferences("live", Context.MODE_PRIVATE).getInt("color", 0))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `without the circle the big card has the colour kept from before`() {
+        app.getSharedPreferences("live", Context.MODE_PRIVATE).edit { putInt("color", 4) }
+        StateStore(app).save(TrackingState(sharing = true))
+
+        me { assertEquals(LightColors.person(4), compose.onNode(sharing).pixel(0.5f, 0.06f)) }
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `in the statistics everybody has the colour of the circle`() {
+        colouredCircle()
+        backend.admin = true
+        // The device that runs the test decides the month.
+        val month = YearMonth.now(ZoneOffset.UTC).toString()
+        backend.reports[month] = UsageReport(
+            month,
+            people = listOf(PersonUsage("b", "Anna", calls = 10, share = 1.0)),
+        )
+
+        me {
+            open("Statistics")
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Anna"))
+            val row = compose.onNodeWithText("Anna")
+            assertTrue(row.shows(LightColors.person(3)))
+            assertFalse(row.shows(LightColors.person(0)))
+        }
+    }
+
+    /** Whether some pixel inside the node has exactly this colour. */
+    private fun SemanticsNodeInteraction.shows(color: Color) =
+        (1..99).any { x -> (1..99).any { y -> pixel(x / 100f, y / 100f) == color } }
 
     @Test
     fun `statistics are on the card only for the admin`() = me {

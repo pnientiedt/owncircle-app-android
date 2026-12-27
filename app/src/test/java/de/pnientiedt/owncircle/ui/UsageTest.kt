@@ -144,6 +144,32 @@ class UsageTest {
     }
 
     @Test
+    fun `with only deleted accounts the sums and the footnote can still be opened`() {
+        backend.reports["2026-12"] = report("2026-12", costs).let { it.copy(people = it.people.filter { p -> p.personId == null }) }
+        show()
+        see("Show the calls one by one")
+
+        compose.onNodeWithText("Show the calls one by one").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Costs by share of the calls.", substring = true).assertExists()
+        compose.onNodeWithText("0 positions", substring = true).assertExists()
+    }
+
+    @Test
+    fun `when the days of a person cannot be loaded the sums can still be opened`() {
+        backend.reports["2026-12"] = report("2026-12", costs)
+        backend.personDaysFailure = IOException("offline")
+        show()
+        see("Show the calls one by one")
+
+        compose.onNodeWithText("Show the calls one by one").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Costs by share of the calls.", substring = true).assertExists()
+    }
+
+    @Test
     fun `without cost data it says so and no amounts are made up`() {
         backend.reports["2026-12"] = report("2026-12")
         show()

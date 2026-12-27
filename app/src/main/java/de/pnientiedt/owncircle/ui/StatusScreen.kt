@@ -49,13 +49,6 @@ import de.pnientiedt.owncircle.ui.theme.Display
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import de.pnientiedt.owncircle.ui.theme.OwnType
 
-/** The part of "Me" about sharing: it needs no sign in. */
-@Composable
-fun StatusScreen(model: StatusViewModel, signIn: (SignInMethod) -> Unit = {}, name: String = "", color: Int = 0) {
-    val status = rememberStatus(model)
-    PageList(10.dp) { statusItems(model, status, name, color, signIn) }
-}
-
 /** The status as it is now, looked at again every second while visible. */
 @Composable
 fun rememberStatus(model: StatusViewModel): Status {
@@ -172,7 +165,12 @@ private fun CurrentPlace(status: Status) {
     val colors = LocalOwnColors.current
     val place = status.place
     IconRow(
-        if (place == null) stringResource(R.string.status_no_place) else status.places.joinToString(),
+        when {
+            // While off nothing is looked at, so nothing is said about where one is.
+            !status.sharing -> stringResource(R.string.status_place_off)
+            place == null -> stringResource(R.string.status_no_place)
+            else -> status.places.joinToString()
+        },
         PlaceIcon.of(place?.icon, place?.home == true).drawable,
         if (place == null) colors.veraltet else colors.place(place.color),
         detail = stringResource(

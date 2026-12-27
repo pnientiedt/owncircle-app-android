@@ -126,6 +126,16 @@ class ManagementScreenTest {
     }
 
     @Test
+    fun `only the events in sight are built`() {
+        repeat(100) { EventLog(app).add(it * 1000L, "event $it") }
+        compose.setContent { DiagnosticsScreen {} }
+
+        compose.onNodeWithText("event 0", substring = true).assertDoesNotExist()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("event 0", substring = true))
+        compose.onNodeWithText("event 0", substring = true).assertExists()
+    }
+
+    @Test
     fun `the settings show the installed version`() {
         compose.setContent { VersionScreen(null, null) {} }
 

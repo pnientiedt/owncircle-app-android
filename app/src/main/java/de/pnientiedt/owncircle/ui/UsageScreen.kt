@@ -57,6 +57,7 @@ import de.pnientiedt.owncircle.ui.parts.OwnSheet
 import de.pnientiedt.owncircle.ui.parts.PageHeader
 import de.pnientiedt.owncircle.ui.parts.PersonRing
 import de.pnientiedt.owncircle.ui.parts.SideButton
+import de.pnientiedt.owncircle.ui.parts.TextAction
 import de.pnientiedt.owncircle.ui.theme.Display
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import de.pnientiedt.owncircle.ui.theme.OwnType
@@ -298,7 +299,13 @@ private fun People(model: UsageViewModel, report: UsageReport, locale: Locale, c
             if (person.personId != null && person.personId == model.opened) chosen = person to color
             Person(model, person, color, report.costs != null, locale)
         }
-        chosen?.let { (person, color) -> Days(model, report, person, color, locale) }
+        val open = chosen
+        if (open != null) {
+            Days(model, report, open.first, open.second, locale)
+        } else {
+            // Nobody chosen, for instance with only deleted accounts: the sums of all of them.
+            OpenCalls(report, report.people, emptyList(), locale, Modifier.padding(horizontal = 10.dp))
+        }
     }
 }
 
@@ -360,6 +367,7 @@ private fun Days(model: UsageViewModel, report: UsageReport, person: PersonUsage
             } else {
                 Text(stringResource(R.string.loading), style = quiet())
             }
+            OpenCalls(report, listOf(person), emptyList(), locale)
             return@Column
         }
         Text(
@@ -401,31 +409,55 @@ private fun Days(model: UsageViewModel, report: UsageReport, person: PersonUsage
                 .padding(top = 8.dp),
             style = quiet(),
         )
-        if (details) Details(report, person, days.days, locale) { details = false }
+        if (details) Details(report, listOf(person), days.days, locale) { details = false }
     }
 }
 
-/** Every kind of call, the sums of the person and how the costs are shared. */
+/** Opens [Details] where there is no split to tap. */
 @Composable
-private fun Details(report: UsageReport, person: PersonUsage, days: List<DayCalls>, locale: Locale, close: () -> Unit) {
+private fun OpenCalls(
+    report: UsageReport,
+    people: List<PersonUsage>,
+    days: List<DayCalls>,
+    locale: Locale,
+    modifier: Modifier = Modifier,
+) {
+    var details by remember { mutableStateOf(false) }
+    TextAction(stringResource(R.string.usage_split_open), R.drawable.ic_bars, modifier) { details = true }
+    if (details) Details(report, people, days, locale) { details = false }
+}
+
+/** Every kind of call, the sums of each of [people] and how the costs are shared. */
+@Composable
+private fun Details(
+    report: UsageReport,
+    people: List<PersonUsage>,
+    days: List<DayCalls>,
+    locale: Locale,
+    close: () -> Unit,
+) {
     val number = NumberFormat.getIntegerInstance(locale)
     OwnSheet(close) {
-        CardTitle(stringResource(R.string.usage_per_day, name(person)), Modifier.padding(bottom = 8.dp))
+        val title = people.singleOrNull()?.let { stringResource(R.string.usage_per_day, name(it)) }
+        CardTitle(title ?: stringResource(R.string.usage_users), Modifier.padding(bottom = 8.dp))
         val routes = LinkedHashMap<String, Long>()
         days.forEach { day -> day.byRoute.forEach { (route, count) -> routes.merge(route, count, Long::plus) } }
         routes.entries.sortedByDescending { it.value }.forEach {
             Text("${it.key}: ${number.format(it.value)}", style = OwnType.text)
         }
-        Text(
-            stringResource(
-                R.string.usage_person_sums,
-                number.format(person.positions), number.format(person.pushes), number.format(person.messages),
-            ),
-            Modifier.padding(top = 12.dp),
-            style = quiet(),
-        )
-        person.lastActive?.let {
-            Text(stringResource(R.string.usage_last_active, dayMonth(it, locale)), style = quiet())
+        people.forEach { person ->
+            if (people.size > 1) Text(name(person), Modifier.padding(top = 12.dp), style = OwnType.knopf)
+            Text(
+                stringResource(
+                    R.string.usage_person_sums,
+                    number.format(person.positions), number.format(person.pushes), number.format(person.messages),
+                ),
+                Modifier.padding(top = if (people.size > 1) 0.dp else 12.dp),
+                style = quiet(),
+            )
+            person.lastActive?.let {
+                Text(stringResource(R.string.usage_last_active, dayMonth(it, locale)), style = quiet())
+            }
         }
         Text(
             listOf(

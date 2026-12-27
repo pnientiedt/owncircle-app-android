@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.location.LocationManager
 import android.provider.Settings
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.FakeBackend
@@ -46,9 +48,16 @@ class StatusScreenTest {
         )
     }
 
+    /** The part of "Me" about sharing, on a page of its own. */
+    @Composable
+    private fun Status(model: StatusViewModel) {
+        val status = rememberStatus(model)
+        PageList(10.dp) { statusItems(model, status, name = "", color = 0, signIn = {}) }
+    }
+
     private fun show() {
         val model = model()
-        compose.setContent { StatusScreen(model) }
+        compose.setContent { Status(model) }
     }
 
     private fun grantLocation() = shadowOf(app).grantPermissions(
@@ -123,7 +132,7 @@ class StatusScreenTest {
             StateStore(app), graph.deviceStore, graph.queue::count, { deviceState(app) },
             Registration(FakeBackend(), graph.deviceStore, "Phone"), send = { sent++ },
         )
-        compose.setContent { StatusScreen(model) }
+        compose.setContent { Status(model) }
 
         compose.onNodeWithText("Send now").performScrollTo().performClick()
 

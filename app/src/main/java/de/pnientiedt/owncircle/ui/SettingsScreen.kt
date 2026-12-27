@@ -10,8 +10,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -37,6 +39,12 @@ import de.pnientiedt.owncircle.update.Search
 fun NameScreen(model: SettingsViewModel, back: () -> Unit, signIn: (SignInMethod) -> Unit = {}) {
     var typed by rememberSaveable { mutableStateOf<String?>(null) }
     val name = typed ?: model.name.orEmpty()
+    // Saving goes on if the page is left meanwhile; [back] would then close whatever came after it.
+    var shown by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) {
+        shown = true
+        onDispose { shown = false }
+    }
     PageList(12.dp) {
         item("head") { PageHeader(stringResource(R.string.change_name), back = back) }
         if (model.message != null) item("message") { NoticeMessage(model, signIn) }
@@ -58,7 +66,7 @@ fun NameScreen(model: SettingsViewModel, back: () -> Unit, signIn: (SignInMethod
                 model.act {
                     if (model.rename(name)) {
                         typed = null
-                        back()
+                        if (shown) back()
                     }
                 }
             }
