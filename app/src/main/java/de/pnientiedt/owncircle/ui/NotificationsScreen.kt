@@ -156,7 +156,7 @@ private fun MainSwitch(on: Boolean, enabled: Boolean, change: (Boolean) -> Unit)
                 Text(stringResource(R.string.arrivals_enabled), style = OwnType.eingabe.copy(fontWeight = FontWeight.Bold))
                 Text(
                     stringResource(R.string.arrivals_enabled_hint),
-                    Modifier.padding(top = 2.dp),
+                    Modifier.padding(top = 3.dp, bottom = 1.dp),
                     style = OwnType.klein.copy(fontWeight = FontWeight.Normal),
                     color = colors.leise,
                 )

@@ -1,5 +1,16 @@
 package de.pnientiedt.owncircle.ui
 
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import de.pnientiedt.owncircle.ui.parts.OwnDialog
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import java.io.IOException
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import android.app.Application
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -259,5 +270,63 @@ class CircleScreenTest {
         compose.waitForIdle()
 
         assertEquals(listOf("leave c1"), backend.calls)
+    }
+
+    @Test
+    fun `the circle sheet has the handle of the design`() {
+        family()
+        show()
+
+        compose.onNodeWithContentDescription("Switch circle").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag("sheetHandle", useUnmergedTree = true)
+            .assertWidthIsEqualTo(40.dp).assertHeightIsEqualTo(4.dp)
+    }
+
+    @Test
+    fun `the arrow stays when the first circle does not load`() {
+        family()
+        backend.circle("c2", "me")
+        backend.circleFailure = IOException("offline")
+        show()
+
+        compose.onNodeWithContentDescription("Switch circle").assertExists()
+    }
+
+    @Test
+    fun `an invitation card keeps away from the head`() {
+        family()
+        backend.invitations += Invitation("c9", "Friends", "Kim")
+        show()
+
+        val arrow = compose.onNodeWithContentDescription("Switch circle").getUnclippedBoundsInRoot()
+        val text = compose.onNodeWithText("Kim invites you to \"Friends\".").getUnclippedBoundsInRoot()
+        // 8 to the card and 14 inside it
+        assertTrue("${text.top - arrow.bottom}", text.top - arrow.bottom >= 22.dp)
+    }
+
+    @Test
+    fun `a dialog with more text than fits scrolls`() {
+        compose.setContent {
+            OwnTheme {
+                OwnDialog(dismiss = {}, confirm = {}) { Text("long\n".repeat(200)) }
+            }
+        }
+
+        compose.onNode(hasScrollAction()).assertExists()
+    }
+
+    @Test
+    fun `long words in the titles are hyphenated, not cut`() {
+        family()
+        show()
+        scrollTo("Notifications")
+
+        val layout = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Notifications", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+
+        assertEquals(Hyphens.Auto, layout.single().layoutInput.style.hyphens)
     }
 }

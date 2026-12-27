@@ -1,5 +1,13 @@
 package de.pnientiedt.owncircle.ui
 
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -39,14 +47,19 @@ class PlaceScreenTest {
     private val model = PlacesViewModel(backend, { Fix(Places.LAT, Places.LON, 10f, null, 0) }, { wifi }, {})
     private val home = Places.home().copy(home = true, wifis = listOf(PlaceWifi("HomeNet", listOf("aa"))))
 
+    private var fontScale by mutableFloatStateOf(1f)
+
     private fun show(place: Place? = home) {
         backend.circle(places = listOfNotNull(place))
         runBlocking {
             if (place == null) model.startNewPlace("c1", emptyList()) else model.edit("c1", listOf(place), place)
         }
         compose.setContent {
-            OwnTheme {
-                PlaceScreen(model, style = "style", map = { _, _, _, metersPerDp, _ -> Text("map $metersPerDp") })
+            val density = Density(LocalDensity.current.density, fontScale)
+            CompositionLocalProvider(LocalDensity provides density) {
+                OwnTheme {
+                    PlaceScreen(model, style = "style", map = { _, _, _, metersPerDp, _ -> Text("map $metersPerDp") })
+                }
             }
         }
         compose.waitForIdle()
@@ -159,5 +172,24 @@ class PlaceScreenTest {
 
         assertNull(model.draft)
         assertTrue(backend.calls.isEmpty())
+    }
+
+    @Test
+    fun `the radius label leaves the attribution readable, also at large radius and large text`() {
+        show()
+        for (scale in listOf(1f, 2f)) {
+            for (radius in listOf(100.0, 150.0, 2000.0)) {
+                compose.runOnIdle {
+                    fontScale = scale
+                    model.draft = model.draft!!.copy(radius = radius)
+                }
+                val label = compose.onNodeWithTag("placeRadius").getUnclippedBoundsInRoot()
+                val source = compose.onNodeWithTag("attribution").getUnclippedBoundsInRoot()
+                val case = "$radius m at $scale: label $label, attribution $source"
+                assertTrue(case, label.bottom <= source.top)
+                // The sheet starts at 372.
+                assertTrue(case, source.bottom <= 372.dp)
+            }
+        }
     }
 }

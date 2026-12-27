@@ -1,5 +1,7 @@
 package de.pnientiedt.owncircle.ui
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.Layout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -106,7 +108,7 @@ fun PlaceScreen(
         val screen = maxHeight
         Box(Modifier.fillMaxWidth().height(MAP_HEIGHT)) {
             if (style != null) map(style, draft.lat, draft.lon, metersPerDp(draft.radius), Modifier.fillMaxSize())
-            Circle(draft, color)
+            Circle(draft, color, source = style != null)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(SHEET_TOP))
@@ -145,7 +147,7 @@ fun PlaceScreen(
 
 /** The circle of the place with its symbol in the middle and the radius below. */
 @Composable
-private fun Circle(draft: Draft, color: Color) {
+private fun Circle(draft: Draft, color: Color, source: Boolean) {
     val colors = LocalOwnColors.current
     val radius = (draft.radius / metersPerDp(draft.radius)).toFloat().dp
     Box(Modifier.fillMaxSize()) {
@@ -167,22 +169,45 @@ private fun Circle(draft: Draft, color: Color) {
         ) {
             Icon(painterResource(draft.symbol.drawable), null, Modifier.size(22.dp), tint = colors.aufPerson)
         }
-        Surface(
-            // Never under the sheet.
-            Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = minOf(CENTRE + radius + 8.dp, SHEET_TOP - 30.dp))
-                .widthIn(min = 80.dp)
-                .testTag("placeRadius"),
-            shape = CircleShape,
-            color = colors.flaeche,
-        ) {
-            Text(
-                stringResource(R.string.meters, draft.radius.roundToInt()),
-                Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                style = OwnType.klein.copy(fontWeight = FontWeight.SemiBold),
-                textAlign = TextAlign.Center,
-            )
+        Captions(radius, draft.radius.roundToInt(), source)
+    }
+}
+
+/** The radius below the circle and the source of the map, which the radius never covers. */
+@Composable
+private fun Captions(radius: Dp, meters: Int, source: Boolean) {
+    val colors = LocalOwnColors.current
+    Layout(
+        {
+            Surface(Modifier.widthIn(min = 80.dp).testTag("placeRadius"), shape = CircleShape, color = colors.flaeche) {
+                Text(
+                    stringResource(R.string.meters, meters),
+                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = OwnType.klein.copy(fontWeight = FontWeight.SemiBold),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (source) {
+                Text(
+                    "© OpenStreetMap, OpenFreeMap",
+                    Modifier.testTag("attribution"),
+                    style = OwnType.menue.copy(fontSize = 10.sp),
+                    color = colors.leise,
+                )
+            }
+        },
+        Modifier.fillMaxSize(),
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val label = measurables[0].measure(loose)
+        val start = 8.dp.roundToPx()
+        val from = measurables.getOrNull(1)?.measure(loose.copy(maxWidth = constraints.maxWidth - 2 * start))
+        // Both end above the sheet; the radius gives way to the source.
+        val sourceTop = (SHEET_TOP - 4.dp).roundToPx() - (from?.height ?: 0)
+        val top = minOf((CENTRE + radius + 8.dp).roundToPx(), sourceTop - 2.dp.roundToPx() - label.height)
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            label.place((constraints.maxWidth - label.width) / 2, top)
+            from?.place(start, sourceTop)
         }
     }
 }
@@ -219,7 +244,7 @@ private fun Settings(model: PlacesViewModel, draft: Draft, color: Color, signIn:
             Slider(
                 draft.radius.toFloat(),
                 { model.draft = draft.copy(radius = (it / 50).roundToInt() * 50.0) },
-                Modifier.fillMaxWidth().height(44.dp),
+                Modifier.fillMaxWidth().height(42.5.dp),
                 valueRange = PlacesViewModel.MIN_RADIUS.toFloat()..PlacesViewModel.MAX_RADIUS.toFloat(),
                 thumb = { Box(Modifier.size(THUMB).background(color, CircleShape)) },
                 track = { state ->

@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.noHandOver
 import android.app.Activity
@@ -186,5 +187,21 @@ class ManagementScreenTest {
         compose.waitForIdle()
 
         assertEquals(listOf("deletePlace home"), backend.calls)
+    }
+
+    @Test
+    fun `the arrow back from the ioBroker page discards the new key`() {
+        backend.circle()
+        val model = CircleViewModel(backend, "https://server.example", {}, noHandOver, AppPrefs(ApplicationProvider.getApplicationContext()))
+        compose.setContent { CircleScreen(model) }
+        compose.waitForIdle()
+        openIoBroker()
+        runBlocking { model.createAdapterKey("ioBroker") }
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForIdle()
+
+        assertEquals(null, model.newKey)
     }
 }

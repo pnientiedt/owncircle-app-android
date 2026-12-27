@@ -259,8 +259,12 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
         return CircleRef("new", name, true)
     }
 
+    /** Thrown by every request for a circle. */
+    var circleFailure: Exception? = null
+
     override suspend fun circle(id: String): Circle {
         call()
+        circleFailure?.let { throw it }
         return circles.single { it.id == id }
     }
 

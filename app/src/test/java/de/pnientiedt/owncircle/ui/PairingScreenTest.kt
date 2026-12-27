@@ -1,5 +1,10 @@
 package de.pnientiedt.owncircle.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsSelected
 import android.app.Application
 import android.content.ClipboardManager
 import android.content.Intent
@@ -108,6 +113,8 @@ class PairingScreenTest {
         scan()
 
         compose.onNodeWithTag("pair-circle-c2").performClick()
+        compose.onNodeWithTag("pair-circle-c2").assertIsSelected()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
         compose.onNodeWithText("ioBroker can then read all locations of the circle \"Friends\".").assertExists()
         compose.onNodeWithTag("pair-confirm").performClick()
         compose.waitForIdle()
@@ -212,4 +219,5 @@ class PairingScreenTest {
         assertTrue("android.permission.CAMERA" !in info.requestedPermissions.orEmpty())
         assertEquals(0, info.applicationInfo!!.flags and ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC)
     }
+
 }

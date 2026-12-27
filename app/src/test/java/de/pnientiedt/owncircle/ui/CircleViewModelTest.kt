@@ -1,5 +1,7 @@
 package de.pnientiedt.owncircle.ui
 
+import java.io.IOException
+import de.pnientiedt.owncircle.api.MemberState
 import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.noHandOver
 import android.app.Application
@@ -186,5 +188,37 @@ class CircleViewModelTest {
 
         assertTrue(log.isEmpty())
         assertEquals(R.string.error_sign_in_again, model.message)
+    }
+
+    @Test
+    fun `the states are asked for at most once a minute`() = runBlocking {
+        backend.circle()
+        var now = 0L
+        val model = CircleViewModel(backend, "https://server.example", {}, noHandOver, AppPrefs(app), clock = { now })
+        model.load()
+
+        now += 59_000
+        model.load()
+        assertEquals(1, backend.stateCalls)
+
+        now += 1_000
+        model.load()
+        assertEquals(2, backend.stateCalls)
+    }
+
+    @Test
+    fun `if the states cannot be had the ones known of the circle stay`() = runBlocking {
+        backend.circle()
+        backend.states += MemberState("me", "Alex", 1.0, 2.0)
+        var now = 0L
+        val model = CircleViewModel(backend, "https://server.example", {}, noHandOver, AppPrefs(app), clock = { now })
+        model.load()
+
+        backend.liveFailure = IOException("offline")
+        now += 60_000
+        model.load()
+
+        assertEquals(setOf("me"), model.states.keys)
+        assertNull(model.message)
     }
 }

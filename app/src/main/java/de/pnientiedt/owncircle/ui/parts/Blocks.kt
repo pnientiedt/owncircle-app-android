@@ -1,5 +1,13 @@
 package de.pnientiedt.owncircle.ui.parts
 
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -85,7 +93,7 @@ fun LeadRow(
     ) {
         leading()
         Column(Modifier.weight(1f)) {
-            Text(title, style = OwnType.text.copy(fontWeight = FontWeight.SemiBold))
+            Text(title, style = OwnType.text.copy(fontWeight = FontWeight.SemiBold).hyphenated())
             if (!detail.isNullOrEmpty()) {
                 Text(detail, style = OwnType.klein.copy(fontWeight = FontWeight.Normal), color = LocalOwnColors.current.leise)
             }
@@ -132,7 +140,7 @@ fun PageHeader(title: String, back: () -> Unit) {
         ) {
             Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), Modifier.size(24.dp))
         }
-        Text(title, Modifier.weight(1f).offset(x = (-8).dp), style = OwnType.titel)
+        Text(title, Modifier.weight(1f).offset(x = (-8).dp), style = OwnType.titel.hyphenated())
     }
 }
 
@@ -164,7 +172,8 @@ fun OwnDialog(
         confirmButton = confirm,
         dismissButton = cancel,
         title = title?.let { { Text(it, style = OwnType.abschnitt) } },
-        text = text,
+        // With large text the message is longer than the dialog.
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { text() } },
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = colors.flaeche,
         titleContentColor = colors.text,
@@ -342,5 +351,51 @@ fun BottomMenu(items: List<MenuItem>, chosen: Int, modifier: Modifier = Modifier
                 }
             }
         }
+    }
+}
+
+/** Long words break with a hyphen instead of anywhere, as with large text. */
+private fun TextStyle.hyphenated() = copy(hyphens = Hyphens.Auto, lineBreak = LineBreak.Paragraph)
+
+/** The sheet from the bottom edge: its handle, and a column that scrolls. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OwnSheet(close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val colors = LocalOwnColors.current
+    ModalBottomSheet(
+        onDismissRequest = close,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = colors.flaeche,
+        contentColor = colors.text,
+        scrimColor = Color(0x7313202B),
+        dragHandle = {
+            Box(
+                Modifier.padding(top = 12.dp, bottom = 16.dp).size(40.dp, 4.dp).background(colors.griff, CircleShape)
+                    .testTag("sheetHandle"),
+            )
+        },
+    ) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            content = content,
+        )
+    }
+}
+
+/** One of several to choose from, with a tick at the chosen one. */
+@Composable
+fun ChoiceRow(name: String, chosen: Boolean, modifier: Modifier = Modifier, choose: () -> Unit) {
+    Row(
+        modifier.fillMaxWidth().selectable(chosen, role = Role.RadioButton, onClick = choose).heightIn(min = 56.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Text(
+            name,
+            Modifier.weight(1f),
+            style = OwnType.text.copy(fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium),
+        )
+        if (chosen) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = LocalOwnColors.current.an)
     }
 }

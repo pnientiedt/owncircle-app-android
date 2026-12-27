@@ -1,5 +1,7 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.ui.parts.OwnSheet
+import de.pnientiedt.owncircle.ui.parts.ChoiceRow
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipDescription
@@ -9,8 +11,6 @@ import android.os.PersistableBundle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,20 +20,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -49,7 +40,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -142,7 +132,8 @@ private fun Home(
         item("head") {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(circle?.name ?: stringResource(R.string.circle), Modifier.weight(1f), style = OwnType.titel)
-                if (circle != null) {
+                // Also if the circle shown could not be loaded: another one may be.
+                if (circle != null || model.circles.isNotEmpty()) {
                     // 44 drawn, 48 to tap: the circle ends where the cards end.
                     RoundButton(
                         R.drawable.ic_chevron_down,
@@ -155,7 +146,8 @@ private fun Home(
         }
         item("message") { NoticeMessage(model, signIn, Modifier.padding(bottom = 8.dp)) }
         items(model.invitations.size, { "invitation-${model.invitations[it].circleId}" }) {
-            InvitationCard(model, model.invitations[it], Modifier.padding(bottom = 8.dp))
+            // Away from the title and its round button.
+            InvitationCard(model, model.invitations[it], Modifier.padding(top = if (it == 0) 8.dp else 0.dp, bottom = 8.dp))
         }
         if (circle == null) {
             // Nothing to choose from: the way to the first circle is on the page.
@@ -348,69 +340,43 @@ private fun NewCircle(model: CircleViewModel, done: () -> Unit) {
 }
 
 /** Behind the arrow: the other circles, open invitations and a new circle. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CircleSheet(model: CircleViewModel, close: () -> Unit) {
-    val colors = LocalOwnColors.current
-    ModalBottomSheet(
-        onDismissRequest = close,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = colors.flaeche,
-        contentColor = colors.text,
-        scrimColor = Color(0x7313202B),
-    ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
-            Text(
-                stringResource(R.string.switch_circle),
-                Modifier.padding(bottom = 10.dp),
-                style = OwnType.titel.copy(fontSize = 24.sp),
-            )
-            model.circles.forEachIndexed { index, ref ->
-                if (index > 0) CardLine()
-                val here = ref.id == model.circle?.id
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .selectable(here, role = Role.RadioButton) {
-                            model.act { model.select(ref.id) }
-                            close()
-                        }
-                        .heightIn(min = 56.dp),
-                    Arrangement.spacedBy(12.dp),
-                    Alignment.CenterVertically,
-                ) {
-                    Text(
-                        ref.name,
-                        Modifier.weight(1f),
-                        style = OwnType.text.copy(fontWeight = if (here) FontWeight.Bold else FontWeight.Medium),
-                    )
-                    if (here) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = colors.an)
-                }
+    OwnSheet(close) {
+        Text(
+            stringResource(R.string.switch_circle),
+            Modifier.padding(bottom = 10.dp),
+            style = OwnType.titel.copy(fontSize = 24.sp),
+        )
+        model.circles.forEachIndexed { index, ref ->
+            if (index > 0) CardLine()
+            ChoiceRow(ref.name, ref.id == model.circle?.id) {
+                model.act { model.select(ref.id) }
+                close()
             }
-            model.invitations.forEach { invitation ->
-                CardLine()
-                Column(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
-                    InvitationText(invitation)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DialogButton(stringResource(R.string.accept)) {
-                            model.act { model.accept(invitation.circleId) }
-                            close()
-                        }
-                        DialogCancel(stringResource(R.string.decline)) {
-                            model.act { model.decline(invitation.circleId) }
-                        }
+        }
+        model.invitations.forEach { invitation ->
+            CardLine()
+            Column(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
+                InvitationText(invitation)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DialogButton(stringResource(R.string.accept)) {
+                        model.act { model.accept(invitation.circleId) }
+                        close()
+                    }
+                    DialogCancel(stringResource(R.string.decline)) {
+                        model.act { model.decline(invitation.circleId) }
                     }
                 }
             }
-            CardLine()
-            Text(
-                stringResource(R.string.new_circle),
-                Modifier.padding(top = 16.dp),
-                style = OwnType.abschnitt.copy(fontSize = 17.sp),
-            )
-            NewCircle(model, close)
         }
+        CardLine()
+        Text(
+            stringResource(R.string.new_circle),
+            Modifier.padding(top = 16.dp),
+            style = OwnType.abschnitt.copy(fontSize = 17.sp),
+        )
+        NewCircle(model, close)
     }
 }
 
@@ -552,7 +518,6 @@ private fun IoBrokerPage(
 }
 
 /** The consent: which circle, and what ioBroker may read then. Nothing is created before it. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PairDialog(model: CircleViewModel) {
     val request = model.pairRequest ?: return
@@ -569,15 +534,12 @@ private fun PairDialog(model: CircleViewModel) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (model.circles.size > 1) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    model.circles.forEach {
-                        FilterChip(
-                            it.id == request.circleId,
-                            { model.choosePairCircle(it.id) },
-                            { Text(it.name) },
-                            Modifier.testTag("pair-circle-${it.id}"),
-                            shape = CircleShape,
-                        )
+                Column {
+                    model.circles.forEachIndexed { index, ref ->
+                        if (index > 0) CardLine()
+                        ChoiceRow(ref.name, ref.id == request.circleId, Modifier.testTag("pair-circle-${ref.id}")) {
+                            model.choosePairCircle(ref.id)
+                        }
                     }
                 }
             }

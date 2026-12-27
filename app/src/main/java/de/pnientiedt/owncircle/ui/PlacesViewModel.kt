@@ -53,6 +53,9 @@ class PlacesViewModel(
         private set
     var draft by mutableStateOf<Draft?>(null)
 
+    /** Counts what the person opened or left, so that a late new place does not take over. */
+    private var turns = 0
+
     suspend fun load() = attempt { reload() }
 
     suspend fun select(circleId: String) = attempt {
@@ -70,7 +73,9 @@ class PlacesViewModel(
     /** A new place is where one stands, so the position has to be fresh and good. */
     suspend fun startNewPlace() = attempt {
         draft = null
+        val turn = ++turns
         val fix = currentFix()
+        if (turn != turns) return@attempt
         if (fix == null || fix.accuracy > MAX_ACCURACY) {
             message = R.string.hint_position
             return@attempt
@@ -106,11 +111,13 @@ class PlacesViewModel(
 
     /** Leaves the place without saving. */
     fun close() {
+        turns++
         draft = null
         message = null
     }
 
     fun edit(place: Place) {
+        turns++
         val wifi = currentWifi()?.takeIf { connected ->
             place.wifis.none { it.ssid == connected.ssid && connected.bssid in it.bssids }
         }

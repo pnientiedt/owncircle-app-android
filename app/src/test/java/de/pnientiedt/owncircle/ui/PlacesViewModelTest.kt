@@ -1,5 +1,8 @@
 package de.pnientiedt.owncircle.ui
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.CompletableDeferred
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.domain.PlaceIcon
@@ -139,5 +142,37 @@ class PlacesViewModelTest {
         model.draft = model.draft!!.copy(picked = PlaceIcon.CAFE)
         model.save()
         assertEquals("cafe", backend.lastPlace!!.icon)
+    }
+
+    @Test
+    fun `a place opened while the position is awaited stays open`() = runBlocking {
+        val position = CompletableDeferred<Fix?>()
+        backend.circle(places = listOf(Places.home("a")))
+        val model = PlacesViewModel(backend, { position.await() }, { wifi }, {})
+        model.load()
+
+        val starting = launch(start = CoroutineStart.UNDISPATCHED) { model.startNewPlace() }
+        model.edit(model.places.single())
+        model.draft = model.draft!!.copy(name = "Renamed")
+        position.complete(Places.fix(0.0, accuracy = 20f))
+        starting.join()
+
+        assertEquals("Renamed", model.draft?.name)
+    }
+
+    @Test
+    fun `a place opened and closed meanwhile is not followed by a new one`() = runBlocking {
+        val position = CompletableDeferred<Fix?>()
+        backend.circle(places = listOf(Places.home("a")))
+        val model = PlacesViewModel(backend, { position.await() }, { wifi }, {})
+        model.load()
+
+        val starting = launch(start = CoroutineStart.UNDISPATCHED) { model.startNewPlace() }
+        model.edit(model.places.single())
+        model.close()
+        position.complete(Places.fix(0.0, accuracy = 20f))
+        starting.join()
+
+        assertNull(model.draft)
     }
 }
