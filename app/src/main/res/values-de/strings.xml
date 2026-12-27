@@ -59,7 +59,7 @@
     <string name="tab_places">Orte</string>
     <string name="tab_settings">Einstellungen</string>
     <string name="new_place">Neuer Ort hier</string>
-    <string name="place_name">Name des Orts</string>
+    <string name="place_name">Name</string>
     <string name="radius">Radius %1$d m</string>
     <string name="home">Zuhause</string>
     <string name="make_home">Als Zuhause</string>
@@ -263,4 +263,23 @@
     <string name="marker_moving">unterwegs</string>
     <string name="marker_stale">seit %1$s keine Meldung</string>
     <string name="day_away">%1$s unterwegs</string>
+    <string name="symbol">Symbol</string>
+    <string name="choose_symbol">Symbol wählen</string>
+    <string name="symbol_button">Symbol: %1$s</string>
+    <string name="place_icon_pin">Stecknadel</string>
+    <string name="place_icon_home">Zuhause</string>
+    <string name="place_icon_work">Arbeit</string>
+    <string name="place_icon_school">Schule</string>
+    <string name="place_icon_kita">Kita</string>
+    <string name="place_icon_family">Familie</string>
+    <string name="place_icon_shopping">Einkaufen</string>
+    <string name="place_icon_sport">Sport</string>
+    <string name="place_icon_doctor">Arzt</string>
+    <string name="place_icon_restaurant">Restaurant</string>
+    <string name="place_icon_cafe">Café</string>
+    <string name="place_icon_garden">Garten</string>
+    <string name="place_icon_station">Bahnhof</string>
+    <string name="place_icon_car">Auto</string>
+    <string name="place_icon_music">Musik</string>
+    <string name="place_icon_heart">Herz</string>
 </resources>

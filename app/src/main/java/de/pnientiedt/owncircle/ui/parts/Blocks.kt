@@ -67,6 +67,8 @@ fun IconRow(
     color: Color,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    /** What the symbol says, where the words beside it do not. */
+    iconLabel: String? = null,
     trailing: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -80,7 +82,7 @@ fun IconRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, Modifier.size(20.dp), tint = LocalOwnColors.current.aufPerson)
+            Icon(painterResource(icon), iconLabel, Modifier.size(20.dp), tint = LocalOwnColors.current.aufPerson)
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = OwnType.text.copy(fontWeight = FontWeight.SemiBold))

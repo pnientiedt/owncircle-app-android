@@ -230,6 +230,8 @@ data class PlaceInput(
     val radius: Double,
     val home: Boolean,
     val wifis: List<PlaceWifi>,
+    // Left out unless newly chosen: the server keeps the one it has.
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val icon: String? = null,
 )
 
 @Serializable data class NameBody(val name: String)

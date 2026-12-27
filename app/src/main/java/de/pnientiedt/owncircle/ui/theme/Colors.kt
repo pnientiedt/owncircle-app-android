@@ -25,6 +25,8 @@ data class OwnColors(
     val an: Color,
     /** The border of an input field. */
     val feldRand: Color,
+    /** The handle of a sheet. */
+    val griff: Color,
     /** Text on a person colour. */
     val aufPerson: Color,
     private val persons: List<Color>,
@@ -57,6 +59,7 @@ val LightColors = OwnColors(
     meldungText = Color(0xFF7A1D10),
     an = Color(0xFF0B7466),
     feldRand = Color(0xFF8A9AA4),
+    griff = Color(0xFFC9D3D8),
     aufPerson = Color(0xFFFFFFFF),
     persons = colors(
         0x1F4FD8, 0xC2410C, 0xA21A6B, 0x5B6B00, 0x7A4B1E, 0x0A6A8A,
@@ -87,6 +90,7 @@ val DarkColors = OwnColors(
     meldungText = Color(0xFFFFD0C7),
     an = Color(0xFF4FC3B0),
     feldRand = Color(0xFF647784),
+    griff = Color(0xFF3A4C59),
     aufPerson = Color(0xFF0F1922),
     persons = colors(
         0x8FB0FF, 0xFF9A62, 0xF49AC9, 0xC3D25A, 0xD9B08C, 0x6CC9EA,

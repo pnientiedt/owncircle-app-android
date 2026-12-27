@@ -2,6 +2,7 @@ package de.pnientiedt.owncircle.ui
 
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.domain.PlaceIcon
 import de.pnientiedt.owncircle.tracking.Fix
 import de.pnientiedt.owncircle.tracking.PlaceWifi
 import de.pnientiedt.owncircle.tracking.Places
@@ -116,5 +117,23 @@ class PlacesViewModelTest {
 
         assertEquals(listOf("deletePlace home"), backend.calls)
         assertEquals(emptyList<Any>(), model.places)
+    }
+
+    @Test
+    fun `only a newly chosen symbol is sent, so the stored one stays`() = runBlocking {
+        val model = model(Places.home().copy(icon = "car"))
+
+        model.edit(model.places.single())
+        assertEquals(PlaceIcon.CAR, model.draft!!.symbol)
+        model.save()
+        assertNull(backend.lastPlace!!.icon)
+        model.makeHome(model.places.single())
+        assertNull(backend.lastPlace!!.icon)
+        assertEquals("car", stored().single().icon)
+
+        model.edit(model.places.single())
+        model.draft = model.draft!!.copy(picked = PlaceIcon.CAFE)
+        model.save()
+        assertEquals("cafe", backend.lastPlace!!.icon)
     }
 }

@@ -290,10 +290,16 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
         circles.removeAll { it.id == circleId }
     }
 
-    /** Like the backend: a circle has at most one home. */
+    var lastPlace: PlaceInput? = null
+
+    /** Like the backend: a circle has at most one home, and a symbol left out stays. */
     override suspend fun putPlace(circleId: String, placeId: String, place: PlaceInput): Place {
         call("putPlace ${place.name}")
-        val stored = Place(placeId, circleId, place.name, place.lat, place.lon, place.radius, place.home, place.wifis)
+        lastPlace = place
+        val icon = place.icon ?: circles.firstOrNull { it.id == circleId }?.places?.firstOrNull { it.id == placeId }?.icon
+        val stored = Place(
+            placeId, circleId, place.name, place.lat, place.lon, place.radius, place.home, place.wifis, icon = icon,
+        )
         change(circleId) { circle ->
             val others = circle.places.filter { it.id != placeId }.map { if (place.home) it.copy(home = false) else it }
             circle.copy(places = others + stored)
