@@ -18,6 +18,8 @@ data class Place(
     val wifis: List<PlaceWifi> = emptyList(),
     /** The number in the palette of the design system, for the map. */
     val color: Int = 0,
+    /** The chosen symbol as the server has it, possibly one this version does not know. */
+    val icon: String? = null,
 )
 
 @Serializable

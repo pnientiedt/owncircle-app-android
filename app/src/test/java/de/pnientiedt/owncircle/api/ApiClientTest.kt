@@ -166,4 +166,17 @@ class ApiClientTest {
             reply = """{"from":1,"to":2,"members":[{"personId":"p","segments":[{"kind":"trip","from":1,"to":2,"meters":5}]}]}""",
         ) { assertEquals("trip", today("t", "c", "Europe/Berlin").members.single().segments.single().kind) }
     }
+
+    @Test
+    fun `the symbol of a place is sent only if chosen and read also if unknown`() {
+        val reply = """{"id":"p","circleId":"c","name":"Home","lat":10,"lon":20,"radius":100,"home":false,"icon":"rocket","wifis":[]}"""
+        expect(
+            "PUT /v1/circles/c/places/p",
+            """{"name":"Home","lat":10.0,"lon":20.0,"radius":100.0,"home":false,"wifis":[],"icon":"work"}""",
+            reply,
+        ) {
+            val place = putPlace("t", "c", "p", PlaceInput("Home", 10.0, 20.0, 100.0, false, emptyList(), "work"))
+            assertEquals("rocket", place.icon)
+        }
+    }
 }

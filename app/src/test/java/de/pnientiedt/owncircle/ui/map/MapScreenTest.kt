@@ -1,5 +1,10 @@
 package de.pnientiedt.owncircle.ui.map
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import android.app.Application
 import de.pnientiedt.owncircle.live.Snapshot
 import de.pnientiedt.owncircle.live.LiveCache
@@ -8,9 +13,22 @@ import de.pnientiedt.owncircle.account.SignInRequired
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import de.pnientiedt.owncircle.api.MemberDay
+import de.pnientiedt.owncircle.api.Segment
+import de.pnientiedt.owncircle.domain.GeoPoint
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasText
+import de.pnientiedt.owncircle.tracking.Place
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -87,20 +105,23 @@ class MapScreenTest {
         compose.waitForIdle()
     }
 
-    private fun show(model: MapViewModel = model()) {
+    private fun show(model: MapViewModel = model(), fontScale: Float = 1f) {
         compose.setContent {
+            val density = Density(LocalDensity.current.density, fontScale)
             if (visible) OwnTheme {
+              CompositionLocalProvider(LocalDensity provides density) {
                 MapScreen(
                     model,
                     { problems },
                     openStatus = { openedMe++ },
                     openCircle = {},
                     openDay = { openedDays += it },
-                    map = { content, _, failed, _ ->
+                    map = { content, _, failed, modifier ->
                         shown = content
-                        if (mapFails) failed() else Text("the map")
+                        if (mapFails) failed() else Box(modifier.testTag("map")) { Text("the map") }
                     },
                 )
+              }
             }
         }
         compose.waitForIdle()
@@ -161,6 +182,35 @@ class MapScreenTest {
         compose.onNodeWithText("Location is switched off").performClick()
 
         assertEquals(1, openedMe)
+    }
+
+    @Test
+    fun `the camera leaves out what a notice covers too`() {
+        show()
+        val without = shown!!.covered.top
+
+        problems = listOf(StatusProblem.LOCATION_OFF)
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.waitForIdle()
+
+        val notice = compose.onNodeWithText("Location is switched off").getUnclippedBoundsInRoot()
+        assertTrue("$without less than ${shown!!.covered.top}", shown!!.covered.top > without)
+        assertTrue("${shown!!.covered.top} dp covers $notice", shown!!.covered.top >= notice.bottom.value)
+    }
+
+    @Test
+    fun `with a single circle its field opens nothing`() {
+        backend.circles.subList(1, backend.circles.size).clear()
+        show()
+
+        compose.onNodeWithTag("circleField").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `with large text the button that shows all keeps its size`() {
+        show(fontScale = 2f)
+
+        compose.onNodeWithContentDescription("Show all").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
     }
 
     @Test
@@ -332,5 +382,131 @@ class MapScreenTest {
 
         assertEquals(listOf("b"), openedDays)
         assertEquals("me", model.self)
+    }
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    private fun textBounds(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+    @Test
+    fun `the sheet is only as high as what it holds and the map fills the screen behind it`() {
+        show()
+
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val sheet = bounds("peopleSheet")
+        assertEquals(screen.bottom, sheet.bottom)
+        assertTrue("$sheet", sheet.bottom - sheet.top < 300.dp)
+        assertEquals(screen.top, bounds("map").top)
+        assertEquals(screen.bottom, bounds("map").bottom)
+        // The map is told what lies over it, so that nobody is hidden there.
+        assertTrue("${shown!!.covered}", shown!!.covered.bottom.dp >= sheet.bottom - sheet.top)
+        assertTrue("${shown!!.covered}", shown!!.covered.top > 0)
+    }
+
+    @Test
+    fun `with many persons the sheet takes half of the screen and scrolls`() {
+        repeat(12) { backend.states += member("p$it", "Person $it", lastSeen = now) }
+        show()
+
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val sheet = bounds("peopleSheet")
+        assertEquals((screen.bottom - screen.top) / 2, sheet.bottom - sheet.top)
+    }
+
+    @Test
+    fun `the button that shows all floats just above the sheet`() {
+        show()
+
+        val button = compose.onNodeWithContentDescription("Show all").getUnclippedBoundsInRoot()
+        val gap = bounds("peopleSheet").top - button.bottom
+        assertTrue("$gap", gap > 0.dp && gap <= 32.dp)
+    }
+
+    @Test
+    fun `a person row has name and report above the state and the day below, with a line between persons`() {
+        backend.segments = listOf(MemberDay("me", listOf(Segment("stay", now - 3_600_000, now, "home"))))
+        show()
+
+        val name = textBounds("Alex")
+        val report = textBounds("12 min ago · 80 %")
+        val state = compose.onNode(hasText("Home since", substring = true), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val strip = compose.onAllNodesWithTag("dayStrip", useUnmergedTree = true)[0].getUnclippedBoundsInRoot()
+        assertTrue("$report beside $name", report.left > name.right && report.top < name.bottom)
+        assertTrue("$state below $name", state.top >= name.bottom)
+        assertTrue("$strip below $state", strip.top >= state.bottom)
+        assertTrue("large: $state", state.bottom - state.top >= 24.dp)
+        assertEquals(1, compose.onAllNodesWithTag("personLine", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `of a person not heard of the battery is the last known one`() {
+        backend.states[1] = backend.states[1].copy(battery = 9)
+        show()
+
+        compose.onNodeWithText("Battery last 9 %").assertExists()
+    }
+
+    @Test
+    fun `the head has the circle on the left and the connection in a field of its own`() {
+        show()
+
+        val circle = compose.onNodeWithTag("circleField").getUnclippedBoundsInRoot()
+        val state = compose.onNodeWithTag("connectionField").getUnclippedBoundsInRoot()
+        assertTrue("$circle left of $state", circle.right < state.left)
+        compose.onNodeWithTag("liveDot", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `other connection states have no green dot`() {
+        backend.liveFailure = IOException("offline")
+        connector.fails = true
+        show()
+
+        compose.onNodeWithTag("connectionField").assertExists()
+        compose.onNodeWithTag("liveDot", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the label under a marker says where the person is, and that place has no second label`() {
+        backend.circle("c1", places = listOf(Place("home", "c1", "Home", 10.0, 20.0, 100.0, true)))
+        backend.circles.removeAt(0)
+        show()
+
+        assertEquals("Home", shown!!.persons.single().caption)
+        assertEquals(false, shown!!.places.single().labelled)
+    }
+
+    @Test
+    fun `on the way a dotted line leads from the last stay over the live positions`() {
+        backend.states[0] = member("me", "Alex", lastSeen = now - 60_000, latitude = 1.0, longitude = 2.0)
+        backend.segments = listOf(
+            MemberDay("me", listOf(Segment("stay", now - 7_200_000, now - 600_000, "home", lat = 0.5, lon = 1.5))),
+        )
+        show()
+        assertEquals(listOf(GeoPoint(0.5, 1.5), GeoPoint(1.0, 2.0)), shown!!.ways.single().points)
+
+        connector.send(
+            """{"type":"member","member":{"personId":"me","name":"Alex","latitude":1.2,"longitude":2.2,""" +
+                """"lastSeen":$now,"sharing":true}}""",
+        )
+        compose.waitForIdle()
+
+        assertEquals(
+            listOf(GeoPoint(0.5, 1.5), GeoPoint(1.0, 2.0), GeoPoint(1.2, 2.2)),
+            shown!!.ways.single().points,
+        )
+        // From what was loaded anyway.
+        assertEquals(1, backend.todayCalls)
+        assertEquals(emptyList<String>(), backend.dayCalls)
+    }
+
+    @Test
+    fun `at a place there is no dotted line`() {
+        backend.segments = listOf(
+            MemberDay("me", listOf(Segment("stay", now - 7_200_000, now, "home", lat = 0.5, lon = 1.5))),
+        )
+        show()
+
+        assertEquals(emptyList<MapWay>(), shown!!.ways)
     }
 }

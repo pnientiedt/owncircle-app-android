@@ -7,6 +7,7 @@ import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.api.Backend
 import de.pnientiedt.owncircle.api.CircleRef
 import de.pnientiedt.owncircle.api.PlaceInput
+import de.pnientiedt.owncircle.domain.PlaceIcon
 import de.pnientiedt.owncircle.tracking.Fix
 import de.pnientiedt.owncircle.tracking.Place
 import de.pnientiedt.owncircle.tracking.PlaceWifi
@@ -25,7 +26,13 @@ data class Draft(
     val wifis: List<PlaceWifi>,
     val wifi: WifiId?,
     val useWifi: Boolean,
-)
+    /** The symbol the place has, as the server says. */
+    val icon: String? = null,
+    /** A newly chosen one; only that is sent. */
+    val picked: PlaceIcon? = null,
+) {
+    val symbol: PlaceIcon get() = picked ?: PlaceIcon.of(icon, home)
+}
 
 class PlacesViewModel(
     private val backend: Backend,
@@ -84,7 +91,7 @@ class PlacesViewModel(
         // A network the place already knows by name is added at once; a new one only on request.
         val known = wifi != null && place.wifis.any { it.ssid == wifi.ssid }
         draft = Draft(
-            place.id, place.name, place.lat, place.lon, place.radius, place.home, place.wifis, wifi, known,
+            place.id, place.name, place.lat, place.lon, place.radius, place.home, place.wifis, wifi, known, place.icon,
         )
     }
 
@@ -98,6 +105,7 @@ class PlacesViewModel(
             edited.radius.coerceIn(MIN_RADIUS, MAX_RADIUS),
             edited.home,
             wifis,
+            edited.picked?.id,
         )
         put(edited.id, input)
         draft = null
@@ -106,6 +114,13 @@ class PlacesViewModel(
     /** A circle has one home; the backend takes the mark from the previous one. */
     suspend fun makeHome(place: Place) = attempt {
         put(place.id, PlaceInput(place.name, place.lat, place.lon, place.radius, true, place.wifis))
+    }
+
+    /** As the server counts: 0 for home, the others from 1 in the order they were made. */
+    fun colorOf(draft: Draft): Int = if (draft.home) {
+        0
+    } else {
+        places.firstOrNull { it.id == draft.id }?.color?.takeIf { it != 0 } ?: (places.count { !it.home } + 1)
     }
 
     fun askDelete(place: Place) = ask(R.string.confirm_delete_place, place.name) {

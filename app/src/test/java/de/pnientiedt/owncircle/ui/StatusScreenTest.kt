@@ -7,6 +7,7 @@ import android.provider.Settings
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -71,6 +72,16 @@ class StatusScreenTest {
         show()
 
         compose.onNode(isToggleable()).assertIsEnabled().performClick()
+
+        assertEquals(TrackingService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
+    }
+
+    @Test
+    fun `sharing is switched by the whole row`() {
+        grantLocation()
+        show()
+
+        compose.onNode(isToggleable() and hasText("Share location")).performClick()
 
         assertEquals(TrackingService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
     }

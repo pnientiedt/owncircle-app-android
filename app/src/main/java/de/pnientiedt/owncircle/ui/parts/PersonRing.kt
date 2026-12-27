@@ -75,8 +75,8 @@ fun PersonRing(
                     drawCircle(person, 21.5f * unit, centre)
                 }
                 PersonState.STALE -> {
-                    val dashes = PathEffect.dashPathEffect(floatArrayOf(7 * unit, 7 * unit))
-                    drawCircle(colors.veraltet, 28 * unit, centre, style = Stroke(4 * unit, pathEffect = dashes))
+                    val dashes = PathEffect.dashPathEffect(floatArrayOf(4 * unit, 5 * unit))
+                    drawCircle(colors.veraltet, 28 * unit, centre, style = Stroke(3 * unit, pathEffect = dashes))
                     drawCircle(colors.veraltet, 21.5f * unit, centre)
                 }
                 PersonState.OFF -> drawCircle(colors.veraltet, 21.5f * unit, centre, style = Stroke(2 * unit))
@@ -85,7 +85,7 @@ fun PersonRing(
         val letter = with(LocalDensity.current) { (size * 23 / 64).toSp() }
         Text(
             initial(name),
-            color = if (state == PersonState.OFF) colors.text else colors.aufPerson,
+            color = if (state == PersonState.OFF) colors.veraltet else colors.aufPerson,
             fontFamily = Display,
             fontWeight = FontWeight.ExtraBold,
             fontSize = letter,

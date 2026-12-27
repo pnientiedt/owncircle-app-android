@@ -2,6 +2,7 @@ package de.pnientiedt.owncircle.ui.map
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import de.pnientiedt.owncircle.domain.GeoPoint
 import de.pnientiedt.owncircle.domain.PersonState
 
 data class MapPerson(
@@ -15,11 +16,33 @@ data class MapPerson(
     val heading: Float?,
     /** For screen readers. */
     val label: String,
+    /** The words under the marker. */
+    val caption: String = "",
 )
 
-data class MapPlace(val name: String, val color: Int, val lat: Double, val lon: Double, val radius: Double)
+data class MapPlace(
+    val name: String,
+    val color: Int,
+    val lat: Double,
+    val lon: Double,
+    val radius: Double,
+    /** false while somebody is there: the words under the marker name the place then. */
+    val labelled: Boolean = true,
+)
 
-data class MapContent(val style: String, val persons: List<MapPerson>, val places: List<MapPlace>)
+/** The way somebody has come since their last stay. */
+data class MapWay(val color: Int, val points: List<GeoPoint>)
+
+/** How much of the map lies under other things at the top and at the bottom, in dp. */
+data class Covered(val top: Int = 0, val bottom: Int = 0)
+
+data class MapContent(
+    val style: String,
+    val persons: List<MapPerson>,
+    val places: List<MapPlace>,
+    val ways: List<MapWay> = emptyList(),
+    val covered: Covered = Covered(),
+)
 
 /** A new [request] moves the map so that all persons fit. */
 data class Camera(val request: Int = 0)

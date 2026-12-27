@@ -318,7 +318,7 @@ class MainActivityTest {
         val intent = Intent(app, MainActivity::class.java).putExtra(EXTRA_CIRCLE, "c2")
 
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-            compose.onNodeWithText("Friends ▾").assertExists()
+            compose.onNodeWithText("Friends").assertExists()
             // Also while the app is open, on whatever page.
             compose.onNodeWithText("Me").performClick()
             scenario.onActivity { activity ->
@@ -327,7 +327,7 @@ class MainActivityTest {
                     .invoke(activity, Intent(app, MainActivity::class.java).putExtra(EXTRA_CIRCLE, "c1"))
             }
             compose.waitForIdle()
-            compose.onNodeWithText("Family ▾").assertExists()
+            compose.onNodeWithText("Family").assertExists()
         }
     }
 
@@ -367,8 +367,9 @@ class MainActivityTest {
             compose.onNode(person).performClick()
             compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Cottage"))
             compose.onNode(hasText("Cottage")).performClick()
-            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Show large map"))
-            compose.onNodeWithText("Show large map").performClick()
+            // As drawn, the day of a person has no main menu; the arrow leads back.
+            compose.onNodeWithText("Circle").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Show large map").performClick()
 
             scenario.recreate()
             compose.waitForIdle()

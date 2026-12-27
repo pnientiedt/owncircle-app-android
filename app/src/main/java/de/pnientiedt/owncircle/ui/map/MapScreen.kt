@@ -1,6 +1,31 @@
 package de.pnientiedt.owncircle.ui.map
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import de.pnientiedt.owncircle.ui.parts.CardLine
+import de.pnientiedt.owncircle.ui.parts.RoundButton
+import de.pnientiedt.owncircle.ui.sinceText
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +38,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -94,95 +118,148 @@ fun MapScreen(
     val colorOf = circle?.members.orEmpty().associate { it.personId to it.color }
     val placeColors = circle?.places.orEmpty().associate { it.id to it.color }
     val style = model.styles?.let { if (LocalOwnColors.current.dark) it.dark else it.light }
-    val content = style?.let {
+    val density = LocalDensity.current
+    var sheetHeight by remember { mutableStateOf(0.dp) }
+    var headHeight by remember { mutableStateOf(0.dp) }
+    // The head with a notice or message below it covers the map further down.
+    val top = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() } + maxOf(HEAD_HEIGHT, headHeight + HEAD_SPACE)
+    val content = style?.let { chosen ->
+        val persons = members.mapNotNull { marker(it, colorOf[it.personId] ?: 0, now, context) }
+        val occupied = members.filter { personState(it, now) == PersonState.PLACE }.mapNotNull { it.place }.toSet()
         MapContent(
-            it,
-            members.mapNotNull { member -> marker(member, colorOf[member.personId] ?: 0, now, context) },
-            circle?.places.orEmpty().map { place -> MapPlace(place.name, place.color, place.lat, place.lon, place.radius) },
+            chosen,
+            persons,
+            circle?.places.orEmpty().map {
+                MapPlace(it.name, it.color, it.lat, it.lon, it.radius, labelled = it.name !in occupied)
+            },
+            ways = members.filter { personState(it, now) == PersonState.MOVING }.mapNotNull { member ->
+                wayPoints(model.today[member.personId].orEmpty(), model.trails[member.personId].orEmpty())
+                    .takeIf { it.isNotEmpty() }
+                    ?.let { MapWay(colorOf[member.personId] ?: 0, it) }
+            },
+            covered = Covered(top.value.roundToInt(), ceil(sheetHeight.value).toInt()),
         )
     }
+    val sheet = model.circles?.isEmpty() == true || members.isNotEmpty()
 
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1.1f).fillMaxWidth()) {
-            if (content != null && !failed) {
-                map(content, camera, { failed = true }, Modifier.fillMaxSize())
-            } else if (failed || model.stylesAsked) {
-                Text(
-                    stringResource(R.string.map_unavailable),
-                    Modifier.align(Alignment.Center).padding(16.dp),
-                    color = LocalOwnColors.current.leise,
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val half = maxHeight / 2
+        if (content != null && !failed) {
+            map(content, camera, { failed = true }, Modifier.fillMaxSize())
+        } else if (failed || model.stylesAsked) {
+            Text(
+                stringResource(R.string.map_unavailable),
+                Modifier.align(Alignment.Center).padding(16.dp),
+                color = LocalOwnColors.current.leise,
+            )
+        }
+        Column(
+            Modifier
+                .align(Alignment.TopStart)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(horizontal = 16.dp, vertical = 20.dp)
+                .onSizeChanged { headHeight = with(density) { it.height.toDp() } },
+            Arrangement.spacedBy(8.dp),
+        ) {
+            Head(model, selected, mode, asOf)
+            problem.firstOrNull()?.let {
+                Notice(
+                    stringResource(it.text),
+                    text = if (problem.size > 1) stringResource(R.string.more_problems, problem.size - 1) else null,
+                    onClick = openStatus,
                 )
             }
-            Column(Modifier.align(Alignment.TopStart).padding(12.dp), Arrangement.spacedBy(8.dp)) {
-                Head(model, selected, mode, asOf)
-                problem.firstOrNull()?.let {
-                    Notice(
-                        stringResource(it.text),
-                        text = if (problem.size > 1) stringResource(R.string.more_problems, problem.size - 1) else null,
-                        onClick = openStatus,
-                    )
-                }
-                if (model.message != null) {
-                    Surface(
-                        Modifier.testTag("mapMessage"),
-                        shape = MaterialTheme.shapes.medium,
-                        color = LocalOwnColors.current.flaeche,
-                        shadowElevation = 2.dp,
-                    ) {
-                        Box(Modifier.padding(12.dp)) { Message(model, signIn) }
-                    }
-                }
-            }
-            if (content != null && !failed) {
+            if (model.message != null) {
                 Surface(
-                    Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                    shape = MaterialTheme.shapes.extraLarge,
+                    Modifier.testTag("mapMessage"),
+                    shape = MaterialTheme.shapes.medium,
                     color = LocalOwnColors.current.flaeche,
                     shadowElevation = 2.dp,
                 ) {
-                    IconButton({ camera = Camera(camera.request + 1) }, Modifier.size(48.dp)) {
-                        Icon(painterResource(R.drawable.ic_all), stringResource(R.string.show_all))
-                    }
+                    Box(Modifier.padding(12.dp)) { Message(model, signIn) }
                 }
             }
         }
-        Surface(Modifier.weight(1f).fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = LocalOwnColors.current.flaeche) {
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                if (model.circles?.isEmpty() == true) {
-                    item {
-                        Column {
-                            Text(stringResource(R.string.no_circle))
-                            TextButton(openCircle) { Text(stringResource(R.string.create_circle)) }
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.End,
+        ) {
+            if (content != null && !failed) {
+                RoundButton(
+                    R.drawable.ic_all,
+                    stringResource(R.string.show_all),
+                    Modifier.padding(end = 16.dp, bottom = 24.dp),
+                    size = 52.dp,
+                    floating = true,
+                ) { camera = Camera(camera.request + 1) }
+            }
+            if (sheet) {
+                Surface(
+                    Modifier
+                        .fillMaxWidth()
+                        // Only as high as what it holds, and never more than half of the screen.
+                        .heightIn(max = half)
+                        .onSizeChanged { sheetHeight = with(density) { it.height.toDp() } }
+                        .testTag("peopleSheet"),
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                    color = LocalOwnColors.current.flaeche,
+                    shadowElevation = 8.dp,
+                ) {
+                    LazyColumn(
+                        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 10.dp),
+                    ) {
+                        if (model.circles?.isEmpty() == true) {
+                            item {
+                                Column {
+                                    Text(stringResource(R.string.no_circle))
+                                    TextButton(openCircle) { Text(stringResource(R.string.create_circle)) }
+                                }
+                            }
                         }
-                    }
-                }
-                if (members.isNotEmpty()) {
-                    item {
-                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            Text(stringResource(R.string.today), style = OwnType.abschnitt)
-                            Text(
-                                stringResource(R.string.tap_for_day),
-                                style = OwnType.klein,
-                                color = LocalOwnColors.current.leise,
-                            )
+                        if (members.isNotEmpty()) {
+                            item {
+                                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                                    Text(
+                                        stringResource(R.string.today),
+                                        Modifier.alignByBaseline(),
+                                        style = OwnType.abschnitt.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                                    )
+                                    Text(
+                                        stringResource(R.string.tap_for_day),
+                                        Modifier.alignByBaseline(),
+                                        style = OwnType.klein.copy(fontWeight = FontWeight.Normal),
+                                        color = LocalOwnColors.current.leise,
+                                    )
+                                }
+                            }
                         }
-                    }
-                }
-                members.forEach { member ->
-                    item(member.personId) {
-                        PersonRow(
-                            member,
-                            colorOf[member.personId] ?: 0,
-                            now,
-                            dayParts(model.today[member.personId].orEmpty(), ZoneId.systemDefault()),
-                            placeColors,
-                        ) { openDay(member.personId) }
+                        members.forEachIndexed { index, member ->
+                            item(member.personId) {
+                                if (index > 0) CardLine(Modifier.testTag("personLine"))
+                                PersonRow(
+                                    member,
+                                    colorOf[member.personId] ?: 0,
+                                    now,
+                                    dayParts(model.today[member.personId].orEmpty(), ZoneId.systemDefault()),
+                                    placeColors,
+                                ) { openDay(member.personId) }
+                            }
+                        }
                     }
                 }
             }
         }
     }
 }
+
+/** What the head takes of the map, with the space around it. */
+private val HEAD_HEIGHT = 72.dp
+
+/** Added to the height of what stands at the top: the 20 dp above it and 4 dp below. */
+private val HEAD_SPACE = 24.dp
 
 private fun marker(member: MemberState, color: Int, now: Long, context: android.content.Context): MapPerson? {
     val state = personState(member, now)
@@ -200,47 +277,87 @@ private fun marker(member: MemberState, color: Int, now: Long, context: android.
         member.accuracy,
         member.heading?.toFloat(),
         "${member.name}, ${statusText(context, member, now)}",
+        caption(context, member, now),
     )
 }
 
-/** The circle, to choose if there are several, and how current the map is. */
+/** The words under a marker: the place, that the person is on the way, or since when nothing came. */
+private fun caption(context: android.content.Context, member: MemberState, now: Long): String =
+    when (personState(member, now)) {
+        PersonState.PLACE -> member.place.orEmpty()
+        PersonState.MOVING -> context.getString(R.string.marker_moving)
+        PersonState.STALE -> member.lastSeen
+            ?.let { context.getString(R.string.marker_stale, sinceText(context, it, now, ZoneId.systemDefault())) }
+            .orEmpty()
+        PersonState.OFF -> ""
+    }
+
+/** The circle in a field on the left, and in one of its own how current the map is. */
 @Composable
 private fun Head(model: MapViewModel, selected: String?, mode: LiveMode, asOf: Long?) {
     val circles = model.circles.orEmpty()
     val name = circles.find { it.id == selected }?.name ?: return
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = LocalOwnColors.current.flaeche, shadowElevation = 2.dp) {
-        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                TextButton({ open = true }, enabled = circles.size > 1) {
-                    Text(if (circles.size > 1) "$name ▾" else name, color = LocalOwnColors.current.text)
-                }
-                DropdownMenu(open, { open = false }) {
-                    circles.forEach {
-                        DropdownMenuItem({ Text(it.name) }, {
-                            open = false
-                            model.select(it.id)
-                        })
-                    }
+    val colors = LocalOwnColors.current
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            Surface(
+                onClick = { open = true },
+                // With a single circle there is nothing to choose.
+                enabled = circles.size > 1,
+                modifier = Modifier.testTag("circleField"),
+                shape = CircleShape,
+                color = colors.flaeche,
+                shadowElevation = 4.dp,
+            ) {
+                Row(
+                    Modifier.heightIn(min = 48.dp).padding(start = 18.dp, end = 16.dp),
+                    Arrangement.spacedBy(8.dp),
+                    Alignment.CenterVertically,
+                ) {
+                    Text(
+                        name,
+                        Modifier.weight(1f, fill = false),
+                        style = OwnType.abschnitt.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(painterResource(R.drawable.ic_chevron_down), null, Modifier.size(18.dp))
                 }
             }
-            Text(
-                when (mode) {
-                    LiveMode.LIVE -> stringResource(R.string.mode_live)
-                    LiveMode.POLLING -> stringResource(R.string.mode_polling)
-                    LiveMode.OFFLINE -> asOf
-                        ?.let { stringResource(R.string.mode_offline_since, clockText(context, it)) }
-                        ?: stringResource(R.string.mode_offline)
-                },
-                Modifier.padding(end = 12.dp),
-                style = OwnType.klein,
-                color = LocalOwnColors.current.leise,
-            )
+            DropdownMenu(open, { open = false }) {
+                circles.forEach {
+                    DropdownMenuItem({ Text(it.name) }, {
+                        open = false
+                        model.select(it.id)
+                    })
+                }
+            }
+        }
+        Surface(Modifier.testTag("connectionField"), shape = CircleShape, color = colors.flaeche, shadowElevation = 4.dp) {
+            Row(
+                Modifier.widthIn(max = 200.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                Arrangement.spacedBy(7.dp),
+                Alignment.CenterVertically,
+            ) {
+                if (mode == LiveMode.LIVE) Box(Modifier.size(8.dp).background(colors.an, CircleShape).testTag("liveDot"))
+                Text(
+                    when (mode) {
+                        LiveMode.LIVE -> stringResource(R.string.mode_live)
+                        LiveMode.POLLING -> stringResource(R.string.mode_polling)
+                        LiveMode.OFFLINE -> asOf
+                            ?.let { stringResource(R.string.mode_offline_since, clockText(context, it)) }
+                            ?: stringResource(R.string.mode_offline)
+                    },
+                    style = OwnType.klein.copy(fontWeight = FontWeight.SemiBold),
+                )
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PersonRow(
     member: MemberState,
@@ -252,30 +369,34 @@ private fun PersonRow(
 ) {
     val context = LocalContext.current
     val status = statusText(context, member, now)
-    val age = member.lastSeen?.let { ageText(now - it) }
-    val battery = member.battery?.let { "$it %" }
+    val state = personState(member, now)
+    // Of somebody not heard of, how long ago is said below; what counts is the battery left then.
+    val report = if (state == PersonState.STALE) {
+        member.battery?.let { stringResource(R.string.battery_last, it) }.orEmpty()
+    } else {
+        listOfNotNull(member.lastSeen?.let { ageText(now - it) }, member.battery?.let { "$it %" }).joinToString(" · ")
+    }
+    val small = OwnType.klein.copy(fontWeight = FontWeight.Normal)
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(vertical = 12.dp),
+        Arrangement.spacedBy(14.dp),
+        Alignment.CenterVertically,
     ) {
-        PersonRing(
-            member.name,
-            color,
-            personState(member, now),
-            "${member.name}, $status",
-            heading = member.heading?.toFloat(),
-        )
-        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text(member.name, Modifier.weight(1f), style = OwnType.zeile, maxLines = 1)
+        PersonRing(member.name, color, state, "${member.name}, $status", heading = member.heading?.toFloat())
+        Column(Modifier.weight(1f)) {
+            // Below the name if there is no room beside it, as with large text.
+            FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 Text(
-                    listOfNotNull(age, battery).joinToString(" · "),
-                    style = OwnType.klein,
+                    member.name,
+                    style = small.copy(fontWeight = FontWeight.SemiBold),
                     color = LocalOwnColors.current.leise,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                Text(report, style = small, color = LocalOwnColors.current.leise)
             }
-            Text(status, style = OwnType.klein)
-            if (day.isNotEmpty()) DayBar(day, color, places)
+            Text(status, style = OwnType.abschnitt.copy(lineHeight = 25.sp, letterSpacing = (-0.01).em))
+            if (day.isNotEmpty()) DayBar(day, color, places, Modifier.padding(top = 8.dp))
         }
     }
 }

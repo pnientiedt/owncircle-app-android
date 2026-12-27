@@ -5,6 +5,7 @@ import de.pnientiedt.owncircle.api.Addresses
 import de.pnientiedt.owncircle.api.ApiException
 import de.pnientiedt.owncircle.api.Day
 import de.pnientiedt.owncircle.api.FoundAddress
+import de.pnientiedt.owncircle.api.MemberState
 import de.pnientiedt.owncircle.api.Segment
 import de.pnientiedt.owncircle.domain.PersonState
 import kotlinx.coroutines.CompletableDeferred
@@ -44,6 +45,28 @@ class DayViewModelTest {
     private fun show(person: String = "b") = model.show("c1", person, people, emptyMap(), "me")
 
     private fun TestScope.watch(): Job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.watch() }
+
+    @Test
+    fun `a person of the map comes with state and direction`() {
+        val member = MemberState("b", "Ben", latitude = 1.0, longitude = 2.0, heading = 90.0, lastSeen = clock, sharing = true)
+
+        val person = dayPerson(member, 1, clock)
+
+        assertEquals(DayPerson("b", "Ben", 1, PersonState.MOVING, 90f), person)
+    }
+
+    @Test
+    fun `the map is large only once there is a day to draw on it`() = runTest {
+        day("b", today)
+        show()
+        model.full = true
+        assertEquals(false, model.large)
+
+        watch()
+        model.full = true
+
+        assertEquals(true, model.large)
+    }
 
     @Test
     fun `it opens with today and loads it`() = runTest {

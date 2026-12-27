@@ -3,9 +3,13 @@ package de.pnientiedt.owncircle.ui
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import de.pnientiedt.owncircle.ui.parts.OwnSwitch
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,13 +57,15 @@ fun LazyListScope.statusItems(model: StatusViewModel, status: Status, signIn: (S
             val context = LocalContext.current
             val ready = StatusProblem.NO_PRECISE_LOCATION !in status.problems &&
                 StatusProblem.NO_BACKGROUND_LOCATION !in status.problems
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val enabled = ready || status.sharing
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(status.sharing, enabled, Role.Switch) {
+                    if (it) TrackingService.start(context) else TrackingService.stop(context)
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(stringResource(R.string.share_location), Modifier.weight(1f))
-                Switch(
-                    checked = status.sharing,
-                    enabled = ready || status.sharing,
-                    onCheckedChange = { if (it) TrackingService.start(context) else TrackingService.stop(context) },
-                )
+                OwnSwitch(status.sharing, enabled)
             }
         }
         item {

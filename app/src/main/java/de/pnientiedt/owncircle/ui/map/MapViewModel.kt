@@ -56,6 +56,9 @@ class MapViewModel(
     /** The segments of today by person. */
     var today by mutableStateOf(emptyMap<String, List<Segment>>())
         private set
+    /** Where each person was seen since their last place, by person. */
+    var trails by mutableStateOf(emptyMap<String, List<Fix>>())
+        private set
     private var todayOf: String? = null
     private var todayAt = 0L
     private val askedFor = mutableSetOf<String>()
@@ -81,6 +84,11 @@ class MapViewModel(
                     while (circles == null) {
                         delay(RETRY_MILLIS)
                         load()
+                    }
+                }
+                launch {
+                    live.members.collect { members ->
+                        trails = members.associate { it.personId to trail(trails[it.personId].orEmpty(), it) }
                     }
                 }
                 launch { live.members.collect(::newcomers) }
@@ -110,6 +118,7 @@ class MapViewModel(
         if (_selected.value != id) return
         circle = null
         today = emptyMap()
+        trails = emptyMap()
         todayOf = null
         val next = others?.firstOrNull()?.id
         if (next != null) {
