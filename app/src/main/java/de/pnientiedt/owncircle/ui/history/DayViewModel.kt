@@ -1,5 +1,7 @@
 package de.pnientiedt.owncircle.ui.history
 
+import de.pnientiedt.owncircle.domain.personState
+import de.pnientiedt.owncircle.api.MemberState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,6 +28,10 @@ data class DayPerson(
     /** Where the person is on the way to, for the arrow of the ring. */
     val heading: Float? = null,
 )
+
+/** A member of the map as the day view knows them. */
+fun dayPerson(member: MemberState, color: Int, now: Long) =
+    DayPerson(member.personId, member.name, color, personState(member, now), member.heading?.toFloat())
 
 data class DayTarget(val circleId: String, val personId: String, val date: LocalDate)
 

@@ -258,7 +258,7 @@ fun MapScreen(
 /** What the head takes of the map, with the space around it. */
 private val HEAD_HEIGHT = 72.dp
 
-/** The space above and below what stands at the top. */
+/** Added to the height of what stands at the top: the 20 dp above it and 4 dp below. */
 private val HEAD_SPACE = 24.dp
 
 private fun marker(member: MemberState, color: Int, now: Long, context: android.content.Context): MapPerson? {

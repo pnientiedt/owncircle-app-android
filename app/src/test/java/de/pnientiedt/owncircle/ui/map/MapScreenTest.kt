@@ -1,5 +1,10 @@
 package de.pnientiedt.owncircle.ui.map
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import android.app.Application
 import de.pnientiedt.owncircle.live.Snapshot
 import de.pnientiedt.owncircle.live.LiveCache
@@ -100,9 +105,11 @@ class MapScreenTest {
         compose.waitForIdle()
     }
 
-    private fun show(model: MapViewModel = model()) {
+    private fun show(model: MapViewModel = model(), fontScale: Float = 1f) {
         compose.setContent {
+            val density = Density(LocalDensity.current.density, fontScale)
             if (visible) OwnTheme {
+              CompositionLocalProvider(LocalDensity provides density) {
                 MapScreen(
                     model,
                     { problems },
@@ -114,6 +121,7 @@ class MapScreenTest {
                         if (mapFails) failed() else Box(modifier.testTag("map")) { Text("the map") }
                     },
                 )
+              }
             }
         }
         compose.waitForIdle()
@@ -196,6 +204,13 @@ class MapScreenTest {
         show()
 
         compose.onNodeWithTag("circleField").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `with large text the button that shows all keeps its size`() {
+        show(fontScale = 2f)
+
+        compose.onNodeWithContentDescription("Show all").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
     }
 
     @Test

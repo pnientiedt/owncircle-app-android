@@ -3,9 +3,8 @@ package de.pnientiedt.owncircle.ui
 import de.pnientiedt.owncircle.ui.map.MapViewModel
 import de.pnientiedt.owncircle.ui.history.DayViewModel
 import de.pnientiedt.owncircle.ui.history.DayScreen
-import de.pnientiedt.owncircle.ui.history.DayPerson
+import de.pnientiedt.owncircle.ui.history.dayPerson
 import de.pnientiedt.owncircle.ui.parts.SwitchRow
-import de.pnientiedt.owncircle.domain.personState
 import androidx.compose.runtime.collectAsState
 import de.pnientiedt.owncircle.ui.map.MapScreen
 import de.pnientiedt.owncircle.status.problems
@@ -409,7 +408,7 @@ class MainActivity : ComponentActivity() {
             circleId,
             personId,
             map.live.members.value.map {
-                DayPerson(it.personId, it.name, colors[it.personId] ?: 0, personState(it, now), it.heading?.toFloat())
+                dayPerson(it, colors[it.personId] ?: 0, now)
             },
             circle?.places.orEmpty().associate { it.id to it.color },
             map.self,

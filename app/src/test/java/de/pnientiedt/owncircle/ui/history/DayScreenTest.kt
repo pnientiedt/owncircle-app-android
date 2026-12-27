@@ -7,6 +7,7 @@ import org.robolectric.annotation.GraphicsMode
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -133,6 +134,30 @@ class DayScreenTest {
         show(person = "me", heading = 90f)
 
         assertArrowToTheRight("Switch to Ben")
+    }
+
+    private fun assertFullSize(description: String) =
+        compose.onNodeWithContentDescription(description).assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `with large text every round button of the large map keeps its size`() {
+        show(fontScale = 2f)
+        model.full = true
+        compose.waitForIdle()
+
+        listOf("Zoom in", "Zoom out", "Show the whole day", "Previous section", "Next section").forEach { assertFullSize(it) }
+        assertFullSize("Back to the day ring")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `with large text the round buttons of the day view keep their size`() {
+        show(fontScale = 2f)
+
+        listOf("Previous day", "Next day").forEach { assertFullSize(it) }
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("Show large map"))
+        assertFullSize("Show large map")
     }
 
     private fun entry(text: String) = compose.onNode(hasText(text))

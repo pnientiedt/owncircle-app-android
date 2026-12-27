@@ -574,7 +574,8 @@ private fun FullMap(
             } else {
                 Column(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
-                        Box(Modifier.padding(bottom = 6.dp)) { attribution() }
+                        // Wraps with large text, instead of taking the room of the buttons.
+                        Box(Modifier.weight(1f, fill = false).padding(bottom = 6.dp)) { attribution() }
                         Box(Modifier.padding(bottom = 56.dp)) { buttons() }
                     }
                     panel(Modifier.fillMaxWidth())
