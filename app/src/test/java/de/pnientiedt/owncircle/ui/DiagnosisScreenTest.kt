@@ -30,7 +30,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
 import java.text.DateFormat
+import java.time.Duration
 import java.util.Date
 
 /** The switch for the recording, above the events. */
@@ -94,8 +96,9 @@ class DiagnosisScreenTest {
 
     @Test
     fun `the end after three days can be seen`() {
-        val ended = System.currentTimeMillis() - 1_000
-        app.getSharedPreferences("diagnosis", 0).edit().putLong("until", ended).commit()
+        graph.diagnosis.start()
+        ShadowSystemClock.advanceBy(Duration.ofDays(3))
+        val ended = graph.diagnosis.endedByItself!!
         show()
 
         compose.onNode(switch).assertIsOff()

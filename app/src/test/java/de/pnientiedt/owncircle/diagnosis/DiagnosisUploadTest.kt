@@ -87,7 +87,6 @@ class DiagnosisUploadTest {
     fun `without a network it stays on the phone`() = runBlocking {
         record(3)
         val pending = diagnosis.pendingBytes()
-        answer = { MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START) }
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) =
                 MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
@@ -96,6 +95,24 @@ class DiagnosisUploadTest {
         assertEquals(SendResult.OFFLINE, upload.send())
 
         assertEquals(pending, diagnosis.pendingBytes())
+    }
+
+    @Test
+    fun `attempts that fail do not cut the recording into ever more parts`() = runBlocking {
+        answer = { status(500) }
+
+        repeat(5) {
+            record(1)
+            assertEquals(SendResult.FAILED, upload.send())
+        }
+
+        assertEquals(1, diagnosis.sealed().size)
+        answer = { MockResponse().setResponseCode(204) }
+        requests.clear()
+        assertEquals(SendResult.SENT, upload.send())
+        assertEquals(2, requests.size)
+        assertEquals(5, requests.sumOf { r -> r.text.lines().count { it.contains("\"geofence\"") } })
+        assertEquals(0L, diagnosis.pendingBytes())
     }
 
     @Test

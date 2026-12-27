@@ -31,10 +31,25 @@ import org.robolectric.RobolectricTestRunner
 class DiagnosisTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private var now = START
+    /** Time since the phone started, which no setting of the clock changes. */
+    private var uptime = 1_000_000L
+    private var boot = 1
     private var batteryAsked = 0
     private val battery = { batteryAsked++; 77 }
     private fun diagnosis(limit: Int = Diagnosis.LIMIT, segment: Int = Diagnosis.SEGMENT) =
-        Diagnosis(app, { now }, battery, limit, segment)
+        Diagnosis(app, { now }, battery, limit, segment, { uptime }, { boot })
+
+    /** Time passes: the clock and the running phone alike. */
+    private fun pass(millis: Long) {
+        now += millis
+        uptime += millis
+    }
+
+    private fun restart(off: Long = 60_000) {
+        now += off
+        uptime = 30_000
+        boot++
+    }
 
     @Before
     fun empty() = diagnosis().clear()
@@ -192,9 +207,9 @@ class DiagnosisTest {
         assertEquals(START + THREE_DAYS, diagnosis.until)
         assertNull(diagnosis.endedByItself)
 
-        now = START + THREE_DAYS - 1
+        pass(THREE_DAYS - 1)
         assertTrue(diagnosis.active)
-        now = START + THREE_DAYS
+        pass(1)
         assertFalse(diagnosis.active)
         assertNull(diagnosis.until)
         assertEquals(START + THREE_DAYS, diagnosis.endedByItself)
@@ -213,11 +228,71 @@ class DiagnosisTest {
     }
 
     @Test
-    fun `a clock set back does not make it run longer than three days`() {
+    fun `a clock set back a little, as the network time does, does not end it`() {
         val diagnosis = diagnosis().apply { start() }
-        now = START - THREE_DAYS
 
+        now -= 1
+        assertTrue(diagnosis.active)
+        pass(1_000)
+        now -= 90_000
+        assertTrue(diagnosis.active)
+        assertNull(diagnosis.endedByItself)
+        // What is left stays the same: three days of real time, shown in the time of the clock.
+        assertEquals(now + THREE_DAYS - 1_000, diagnosis.until)
+    }
+
+    @Test
+    fun `a clock changed by days does not make it run longer or shorter than three days`() {
+        for (change in listOf(-THREE_DAYS, THREE_DAYS * 10)) {
+            val diagnosis = diagnosis().apply { start() }
+            now += change
+
+            pass(THREE_DAYS - 1)
+            assertTrue(diagnosis.active)
+            pass(1)
+            assertFalse(diagnosis.active)
+        }
+    }
+
+    @Test
+    fun `after a restart the time the phone was off counts too`() {
+        val diagnosis = diagnosis().apply { start() }
+        pass(60_000)
+        assertTrue(diagnosis.active)
+
+        restart(off = THREE_DAYS - 120_000)
+        assertTrue(diagnosis.active)
+        pass(60_000)
         assertFalse(diagnosis.active)
+    }
+
+    @Test
+    fun `a restart with a wrong clock does not give it three days anew`() {
+        val diagnosis = diagnosis().apply { start() }
+        pass(THREE_DAYS - 60_000)
+        assertTrue(diagnosis.active)
+
+        restart()
+        now = START - THREE_DAYS
+        assertTrue(diagnosis.active)
+        pass(60_000)
+        assertFalse(diagnosis.active)
+    }
+
+    @Test
+    fun `a line cut off while writing is the only one lost`() {
+        val diagnosis = diagnosis().apply { start() }
+        diagnosis.serviceStarted()
+        // The phone died in the middle of the next line.
+        app.filesDir.resolve("diagnosis").listFiles()!!.single().appendText("""{"t":1800000000001,"type":"fi""")
+        pass(10)
+        diagnosis.serviceStarted()
+        diagnosis.seal()
+
+        val lines = diagnosis.sealed().flatMap { String(diagnosis.read(it)!!).trimEnd('\n').split('\n') }
+
+        val types = lines.map { Json.parseToJsonElement(it).jsonObject.text("type") }
+        assertEquals(listOf("header", "service", "service"), types)
     }
 
     @Test

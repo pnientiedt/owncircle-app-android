@@ -1,7 +1,10 @@
 package de.pnientiedt.owncircle.diagnosis
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.core.content.edit
 import de.pnientiedt.owncircle.BuildConfig
 import de.pnientiedt.owncircle.tracking.Effect
@@ -12,7 +15,9 @@ import de.pnientiedt.owncircle.tracking.TrackingState
 import de.pnientiedt.owncircle.tracking.WifiMatch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import java.io.File
+import java.io.RandomAccessFile
 
 /**
  * One line of a recording. These fields are all there is: no name of a network, no access point,
@@ -56,6 +61,10 @@ class Diagnosis(
     private val battery: () -> Int,
     private val limit: Int = LIMIT,
     private val segmentBytes: Int = SEGMENT,
+    /** The time since the phone started: no setting of the clock moves it. */
+    private val elapsed: () -> Long = SystemClock::elapsedRealtime,
+    /** Which start of the phone this is. */
+    private val boot: () -> Int = { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0) },
 ) {
     private val preferences = context.getSharedPreferences("diagnosis", Context.MODE_PRIVATE)
     private val directory = File(context.filesDir, "diagnosis")
@@ -64,32 +73,51 @@ class Diagnosis(
     /** Something new waits to be sent. */
     var onRecorded: () -> Unit = {}
 
-    val active: Boolean get() = until != null
+    val active: Boolean @Synchronized get() = remaining() != null
 
-    /** When the running recording ends by itself. */
+    /** When the running recording ends by itself, as the clock stands now. */
     val until: Long?
-        @Synchronized get() {
-            val set = preferences.getLong(UNTIL, 0)
-            if (set == 0L) return null
-            val at = now()
-            // Also over if the clock was set back so far that it would run longer than it may.
-            if (at >= set || set - at > DURATION) {
-                preferences.edit {
-                    remove(UNTIL)
-                    putLong(ENDED, minOf(set, at))
-                }
-                return null
+        @Synchronized get() = remaining()?.let { now() + it }
+
+    /**
+     * How long the recording still runs. Within one start of the phone only the time it has been
+     * running counts, so setting the clock changes nothing; across a restart the clock has to say
+     * how long it was off, and never gives time back.
+     */
+    private fun remaining(): Long? {
+        val left = preferences.getLong(LEFT, 0)
+        if (left == 0L) return null
+        val up = elapsed()
+        val since = preferences.getLong(ANCHOR_ELAPSED, 0)
+        val same = boot() == preferences.getInt(ANCHOR_BOOT, 0) && up >= since
+        val passed = if (same) up - since else maxOf(0, now() - preferences.getLong(ANCHOR_WALL, 0))
+        val rest = left - passed
+        if (rest <= 0) {
+            preferences.edit {
+                remove(LEFT)
+                putLong(ENDED, now() + rest)
             }
-            return set
+            return null
         }
+        // Noted from time to time, so that a restart with a wrong clock cannot forget much.
+        if (!same || passed >= NOTE_EVERY) preferences.edit { anchor(rest) }
+        return rest
+    }
+
+    private fun SharedPreferences.Editor.anchor(left: Long) {
+        putLong(LEFT, left)
+        putLong(ANCHOR_WALL, now())
+        putLong(ANCHOR_ELAPSED, elapsed())
+        putInt(ANCHOR_BOOT, boot())
+    }
 
     /** When the last recording ended because its three days were over. */
     val endedByItself: Long?
-        @Synchronized get() = if (until != null) null else preferences.getLong(ENDED, 0).takeIf { it != 0L }
+        @Synchronized get() = if (active) null else preferences.getLong(ENDED, 0).takeIf { it != 0L }
 
     @Synchronized
     fun start() = preferences.edit {
-        putLong(UNTIL, now() + DURATION)
+        anchor(DURATION)
         remove(ENDED)
         remove(MOTION)
     }
@@ -97,7 +125,7 @@ class Diagnosis(
     /** Ends the recording; what was recorded still waits to be sent. */
     @Synchronized
     fun stop() = preferences.edit {
-        remove(UNTIL)
+        remove(LEFT)
         remove(ENDED)
         remove(MOTION)
     }
@@ -181,6 +209,8 @@ class Diagnosis(
         directory.mkdirs()
         if (current().let { it.exists() && it.length() + bytes.size > segmentBytes }) seal()
         val part = current()
+        // A line cut off while writing must not take the next one with it.
+        if (part.exists() && !endsWithNewline(part)) part.appendBytes("\n".toByteArray())
         // Every part says by itself what it was recorded with.
         if (!part.exists()) part.writeBytes("${json.encodeToString(header())}\n".toByteArray())
         part.appendBytes(bytes)
@@ -191,6 +221,12 @@ class Diagnosis(
             total -= oldest.length()
             oldest.delete()
         }
+    }
+
+    private fun endsWithNewline(part: File): Boolean = RandomAccessFile(part, "r").use {
+        if (it.length() == 0L) return true
+        it.seek(it.length() - 1)
+        it.read() == '\n'.code
     }
 
     private fun header() = Entry(
@@ -216,9 +252,17 @@ class Diagnosis(
     @Synchronized
     fun sealed(): List<File> = parts().filter { it.name < name(number) }
 
-    /** Null if the part is gone meanwhile. */
+    /**
+     * The whole lines of a part: one cut off while writing would make the server refuse all of it.
+     * Null if the part is gone meanwhile.
+     */
     @Synchronized
-    fun read(part: File): ByteArray? = runCatching { part.readBytes() }.getOrNull()
+    fun read(part: File): ByteArray? = runCatching {
+        part.readLines().filter(::isWhole).joinToString("") { "$it\n" }.toByteArray()
+    }.getOrNull()
+
+    private fun isWhole(line: String) =
+        runCatching { "t" in json.parseToJsonElement(line).jsonObject }.getOrDefault(false)
 
     @Synchronized
     fun delete(part: File) {
@@ -231,7 +275,11 @@ class Diagnosis(
         /** Small enough that the server takes a part also if it packs badly. */
         const val SEGMENT = 256 * 1024
         private const val DURATION = 3 * 24 * 60 * 60_000L
-        private const val UNTIL = "until"
+        private const val NOTE_EVERY = 10 * 60_000L
+        private const val LEFT = "left"
+        private const val ANCHOR_WALL = "anchorWall"
+        private const val ANCHOR_ELAPSED = "anchorElapsed"
+        private const val ANCHOR_BOOT = "anchorBoot"
         private const val ENDED = "ended"
         private const val MOTION = "motion"
         private const val PART = "part"

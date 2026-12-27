@@ -32,12 +32,27 @@ class DiagnosisUpload(
     /** Right away and over any network. */
     suspend fun send(): SendResult = running.withLock {
         val key = deviceStore.key ?: return SendResult.NOT_REGISTERED
+        // What an earlier try left goes first. Only then the part being written is closed, so that
+        // tries that fail do not cut the recording into ever more parts.
+        val earlier = deliver(key)
+        if (earlier != SendResult.SENT && earlier != SendResult.NOTHING) return earlier
         diagnosis.seal()
+        val rest = deliver(key)
+        if (rest == SendResult.NOTHING) earlier else rest
+    }
+
+    /** Sends the closed parts; [SendResult.NOTHING] if there was none to take. */
+    private suspend fun deliver(key: String): SendResult {
         var sent = false
         for (part in diagnosis.sealed()) {
             val content = diagnosis.read(part) ?: continue
             // Another account meanwhile: what waits now is not for this key.
             if (deviceStore.key != key) break
+            // Nothing but a line cut off.
+            if (content.isEmpty()) {
+                diagnosis.delete(part)
+                continue
+            }
             try {
                 api.diagnosis(key, pack(content))
                 sent = true
@@ -51,7 +66,7 @@ class DiagnosisUpload(
             }
             diagnosis.delete(part)
         }
-        if (sent) SendResult.SENT else SendResult.NOTHING
+        return if (sent) SendResult.SENT else SendResult.NOTHING
     }
 
     /** By itself: only in wifi, once an hour or when the network changed. Null if it was not due. */
