@@ -1,5 +1,12 @@
 package de.pnientiedt.owncircle.ui
 
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
+import org.robolectric.annotation.GraphicsMode
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
@@ -328,5 +335,28 @@ class CircleScreenTest {
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
 
         assertEquals(Hyphens.Auto, layout.single().layoutInput.style.hyphens)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `with large text the answers to an invitation do not break within a word`() {
+        family()
+        backend.invitations += Invitation("c9", "Friends", "Kim")
+        val model = CircleViewModel(backend, "https://server.example", {}, noHandOver, AppPrefs(app))
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
+                OwnTheme { Box(Modifier.width(300.dp)) { CircleScreen(model, places = places) } }
+            }
+        }
+        compose.waitForIdle()
+
+        fun lines(word: String): Int {
+            val layout = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(word, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+            return layout.single().lineCount
+        }
+        assertEquals(1, lines("Accept"))
+        assertEquals(1, lines("Decline"))
     }
 }

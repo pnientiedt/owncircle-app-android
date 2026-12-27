@@ -1,5 +1,7 @@
 package de.pnientiedt.owncircle.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import de.pnientiedt.owncircle.ui.parts.OwnSheet
 import de.pnientiedt.owncircle.ui.parts.ChoiceRow
 import android.app.Activity
@@ -312,15 +314,25 @@ private fun InvitationText(invitation: Invitation) = Text(
     style = OwnType.text.copy(fontWeight = FontWeight.SemiBold),
 )
 
+/** Side by side, below each other where large text leaves no room for that. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InvitationAnswers(accept: () -> Unit, decline: () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DialogButton(stringResource(R.string.accept), onClick = accept)
+        DialogCancel(stringResource(R.string.decline), decline)
+    }
+}
+
 @Composable
 private fun InvitationCard(model: CircleViewModel, invitation: Invitation, modifier: Modifier = Modifier) {
     Card(modifier) {
         Column(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
             InvitationText(invitation)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                DialogButton(stringResource(R.string.accept)) { model.act { model.accept(invitation.circleId) } }
-                DialogCancel(stringResource(R.string.decline)) { model.act { model.decline(invitation.circleId) } }
-            }
+            InvitationAnswers(
+                accept = { model.act { model.accept(invitation.circleId) } },
+                decline = { model.act { model.decline(invitation.circleId) } },
+            )
         }
     }
 }
@@ -359,15 +371,13 @@ private fun CircleSheet(model: CircleViewModel, close: () -> Unit) {
             CardLine()
             Column(Modifier.padding(vertical = 12.dp), Arrangement.spacedBy(8.dp)) {
                 InvitationText(invitation)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DialogButton(stringResource(R.string.accept)) {
+                InvitationAnswers(
+                    accept = {
                         model.act { model.accept(invitation.circleId) }
                         close()
-                    }
-                    DialogCancel(stringResource(R.string.decline)) {
-                        model.act { model.decline(invitation.circleId) }
-                    }
-                }
+                    },
+                    decline = { model.act { model.decline(invitation.circleId) } },
+                )
             }
         }
         CardLine()
