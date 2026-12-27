@@ -6,6 +6,8 @@ import de.pnientiedt.owncircle.account.PasswordAuth
 import de.pnientiedt.owncircle.account.SignInRequired
 import de.pnientiedt.owncircle.api.Backend
 import de.pnientiedt.owncircle.api.Addresses
+import de.pnientiedt.owncircle.api.UsageReport
+import de.pnientiedt.owncircle.api.PersonUsageReply
 import de.pnientiedt.owncircle.api.NotificationSettings
 import de.pnientiedt.owncircle.api.Day
 import de.pnientiedt.owncircle.api.Circle
@@ -157,6 +159,13 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
 
     var notificationSettings = NotificationSettings(true, emptyList())
 
+    /** Reports by month; a month without one fails like a missing page. */
+    val reports = mutableMapOf<String, UsageReport>()
+    val usageCalls = mutableListOf<String>()
+    var usageFailure: Exception? = null
+    val usageGates = mutableMapOf<String, CompletableDeferred<Unit>>()
+    var personDays = PersonUsageReply(emptyList())
+
     /** How often the person was asked for. */
     var meCalls = 0
 
@@ -185,6 +194,19 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
         call()
         val refs = circles.map { CircleRef(it.id, it.name, it.ownerId == "me") }
         return Me("me", name, "alex@example.org", refs, invitations.toList(), nameChosen, consent, admin)
+    }
+
+    override suspend fun usage(month: String): UsageReport {
+        usageCalls += month
+        usageGates[month]?.await()
+        usageFailure?.let { throw it }
+        return reports[month] ?: UsageReport(month)
+    }
+
+    override suspend fun personUsage(personId: String, month: String): PersonUsageReply {
+        usageCalls += "$personId/$month"
+        usageFailure?.let { throw it }
+        return personDays
     }
 
     override suspend fun notifications(): NotificationSettings {

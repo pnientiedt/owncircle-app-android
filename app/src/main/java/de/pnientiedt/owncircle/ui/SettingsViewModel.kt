@@ -44,7 +44,8 @@ class SettingsViewModel(
         devices = backend.devices()
         val me = backend.me()
         name = me.name
-        consent = me.consent
+        // Not asked and no are the same here: others see nothing.
+        consent = me.consent == true
         admin = me.admin
         nameChosen = me.nameChosen
         me.nameChosen?.let(noteName)

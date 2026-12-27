@@ -3,6 +3,8 @@ package de.pnientiedt.owncircle.ui
 import android.app.Application
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -94,5 +96,21 @@ class ConsentTest {
 
             assertEquals(listOf("consent true"), backend.calls)
         }
+    }
+
+    @Test
+    fun `the switch is there, off, also when no answer could be stored`() = launch {
+        backend.failure = IOException("offline")
+        compose.onNodeWithText("Not now").performScrollTo().performClick()
+        compose.onNodeWithText("Me").performClick()
+
+        val switch = isToggleable() and hasText("Share history and alerts")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Share history and alerts"))
+        compose.onNode(switch).assertIsOff()
+        compose.onNode(switch).performClick()
+        compose.waitForIdle()
+
+        compose.onNode(switch).assertIsOn()
+        assertEquals(listOf("consent true"), backend.calls)
     }
 }

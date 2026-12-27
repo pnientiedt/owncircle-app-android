@@ -2,6 +2,13 @@ package de.pnientiedt.owncircle.ui.history
 
 import android.app.Application
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -59,12 +66,14 @@ class DayScreenTest {
     private var shown: DayMapContent? = null
     private var interactive: Boolean? = null
 
-    private fun show(person: String = "b", back: Boolean = true) {
+    private fun show(person: String = "b", back: Boolean = true, fontScale: Float = 1f) {
         val people = listOf(DayPerson("me", "Alex", 0, PersonState.PLACE), DayPerson("b", "Ben", 1, PersonState.MOVING))
         model.show("c1", person, people, mapOf("home" to 0), "me")
         if (back) model.date(date)
         compose.setContent {
+            val density = Density(LocalDensity.current.density, fontScale)
             OwnTheme {
+              CompositionLocalProvider(LocalDensity provides density) {
                 DayScreen(
                     model,
                     MapStyles("https://tiles.example/light", "https://tiles.example/dark"),
@@ -75,6 +84,7 @@ class DayScreenTest {
                         Text("the map")
                     },
                 )
+              }
             }
         }
         compose.waitForIdle()
@@ -83,6 +93,17 @@ class DayScreenTest {
     private fun entry(text: String) = compose.onNode(hasText(text))
 
     private fun scrollTo(text: String) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(text))
+
+    @Test
+    fun `with large text the arrows of the date keep their size, and a way is written below its name`() {
+        show(fontScale = 2f)
+
+        compose.onNodeWithContentDescription("Next day").assertWidthIsEqualTo(48.dp)
+        scrollTo("14 km in 25 min")
+        val title = compose.onNodeWithText("On the way", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val detail = compose.onNodeWithText("14 km in 25 min", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("$detail below $title", detail.top >= title.bottom)
+    }
 
     @Test
     fun `the day with its ring, the fixed map and the list`() {

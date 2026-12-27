@@ -239,4 +239,24 @@
     <string name="arrivals_leave">leaves</string>
     <string name="arrivals_hint">New people and places are switched on automatically. Tap a notification to switch it off.</string>
     <string name="arrivals_blocked">Android does not allow notifications</string>
+    <string name="usage">Statistics</string>
+    <string name="usage_detail">Usage and AWS costs</string>
+    <string name="usage_previous_month">Previous month</string>
+    <string name="usage_next_month">Next month</string>
+    <string name="usage_as_of">As of %1$s</string>
+    <string name="usage_empty">No numbers for this month yet.</string>
+    <string name="usage_costs">AWS costs</string>
+    <string name="usage_no_costs">Costs not available yet</string>
+    <string name="usage_others">Others</string>
+    <string name="usage_users">Users</string>
+    <string name="usage_circles">Circles</string>
+    <string name="usage_deleted">Deleted accounts</string>
+    <string name="usage_calls">%1$s calls</string>
+    <string name="usage_creator">%1$s (creator)</string>
+    <string name="usage_per_day">Calls by %1$s per day</string>
+    <string name="usage_person_sums">%1$s positions, %2$s notifications, %3$s live messages</string>
+    <string name="usage_last_active">Last active %1$s</string>
+    <string name="usage_footnote">Costs by share of the calls.</string>
+    <string name="usage_adapters">%1$s calls by ioBroker are split evenly across the circle.</string>
+    <string name="usage_unassigned">%1$s calls without a valid sign-in are not assigned.</string>
 </resources>

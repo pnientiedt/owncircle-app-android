@@ -100,6 +100,24 @@ class ApiClientTest {
     }
 
     @Test
+    fun `the statistics have the paths of the interface`() {
+        val report = """{"month":"2026-12","until":null,"costs":null,"circles":[{"id":"c","name":"Family",
+            "owner":"Alex","members":["Alex"],"calls":1,"positions":0,"messages":0,"pushes":0,"costMicros":0}],
+            "adapters":[{"circleId":"c","name":"Family","calls":3}],"unassigned":2,
+            "people":[{"personId":null,"name":null,"circles":[],"calls":5,"positions":1,"messages":2,"pushes":3,
+            "share":0.5,"costMicros":7,"lastActive":null}]}"""
+        expect("GET /v1/admin/usage?month=2026-12", reply = report) {
+            val read = usage("t", "2026-12")
+            assertEquals(null, read.people.single().name)
+            assertEquals(3L, read.adapters.single().calls)
+        }
+        expect(
+            "GET /v1/admin/usage/p?month=2026-12",
+            reply = """{"days":[{"date":"2026-12-01","calls":4,"byRoute":{"GET /v1/me":4}}]}""",
+        ) { assertEquals(4L, personUsage("t", "p", "2026-12").days.single().calls) }
+    }
+
+    @Test
     fun `whether the name was chosen is read, and unknown if the backend does not say`() {
         val person = """"personId":"p","name":"n","email":"e""""
         server.enqueue(MockResponse().setBody("{$person,\"nameChosen\":false}"))

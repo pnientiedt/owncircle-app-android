@@ -239,4 +239,24 @@
     <string name="arrivals_leave">verlässt</string>
     <string name="arrivals_hint">Neue Personen und Orte sind automatisch an. Tippe eine Meldung an, um sie abzuwählen.</string>
     <string name="arrivals_blocked">Android erlaubt keine Mitteilungen</string>
+    <string name="usage">Statistik</string>
+    <string name="usage_detail">Nutzung und AWS-Kosten</string>
+    <string name="usage_previous_month">Monat zurück</string>
+    <string name="usage_next_month">Monat vor</string>
+    <string name="usage_as_of">Stand %1$s</string>
+    <string name="usage_empty">Noch keine Zahlen für diesen Monat.</string>
+    <string name="usage_costs">AWS-Kosten</string>
+    <string name="usage_no_costs">Kosten noch nicht verfügbar</string>
+    <string name="usage_others">Übrige</string>
+    <string name="usage_users">Nutzer</string>
+    <string name="usage_circles">Circles</string>
+    <string name="usage_deleted">Gelöschte Konten</string>
+    <string name="usage_calls">%1$s Aufrufe</string>
+    <string name="usage_creator">%1$s (Ersteller)</string>
+    <string name="usage_per_day">Aufrufe von %1$s je Tag</string>
+    <string name="usage_person_sums">%1$s Positionen, %2$s Mitteilungen, %3$s Live-Nachrichten</string>
+    <string name="usage_last_active">Zuletzt %1$s</string>
+    <string name="usage_footnote">Kosten nach Anteil an den Aufrufen.</string>
+    <string name="usage_adapters">%1$s Aufrufe von ioBroker sind gleichmäßig auf den Circle verteilt.</string>
+    <string name="usage_unassigned">%1$s Aufrufe ohne gültige Anmeldung sind nicht zugeordnet.</string>
 </resources>

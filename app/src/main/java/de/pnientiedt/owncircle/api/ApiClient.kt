@@ -57,6 +57,12 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
     suspend fun today(token: String, circleId: String, zone: String): Today =
         read(call("GET", bearer(token), "circles", circleId, "today", query = "tz" to zone))
 
+    suspend fun usage(token: String, month: String): UsageReport =
+        read(call("GET", bearer(token), "admin", "usage", query = "month" to month))
+
+    suspend fun personUsage(token: String, personId: String, month: String): PersonUsageReply =
+        read(call("GET", bearer(token), "admin", "usage", personId, query = "month" to month))
+
     suspend fun pushToken(key: String, token: String) {
         call("PUT", device(key), "device", "push-token", body = write(PushTokenBody(token)))
     }

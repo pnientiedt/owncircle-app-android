@@ -37,9 +37,11 @@ If somebody else signs in on a phone, sharing stops, everything the app kept abo
 The app is in German or English. You choose on the first screen or under "Me"; on the very first start the choice is preselected once by the country the server sees, otherwise the language of the phone counts.
 
 - **Map:** the members of your circle live on a map, with the places and a list that shows where each one is and how their day went. A state older than 45 minutes is marked as such. The app is connected only while the map is visible. If something is in the way of your own sharing, the map says so.
+- **A day:** tap a person in the list to see their day as a 24-hour ring around a map, with the stays and ways listed below. "Show large map" opens a map you can move and zoom, with the same section chosen. You see your own days without limit; others see the last 30 days (today and the 29 days before), and only if you allowed it. The app asks once whether your circles may see your days; "Me" changes it at any time.
+- **Notifications:** arrival at and departure from the places of your circle. All are on; under "Circle", "Notifications" you switch them off per person and place, arrival and departure apart, or all together. They come in the language chosen in the app.
 - **Circle:** members, invitations (only the creator can invite; no e-mail is sent), keys for the ioBroker adapter and, under "Places", the places: create one where you stand, with a radius and optionally the connected Wi-Fi, and mark one as home. A key created by hand is shown only once.
 - **Pair ioBroker:** instead of typing server address and key into the adapter, scan the QR code it shows (see below).
-- **Me:** whether sharing is on, the last report the server confirmed, the place you are at, positions still waiting and anything that is in the way, each with a way to fix it. Below that your name (the members of your circle and a connected ioBroker see it; in ioBroker the folder of the person changes too with adapter 0.3.0 or newer, so scripts that use it have to be adjusted), the language, your devices, deleting your data, and the diagnostics with the last tracking events.
+- **Me:** whether sharing is on, the last report the server confirmed, the place you are at, positions still waiting and anything that is in the way, each with a way to fix it. Below that your name (the members of your circle and a connected ioBroker see it; in ioBroker the folder of the person changes too with adapter 0.3.0 or newer, so scripts that use it have to be adjusted), the language, your devices, deleting your data, and the diagnostics with the last tracking events. The admin of the server also finds "Statistics" there: usage per user and circle and the AWS costs of a month, without any location.
 
 ## Pairing ioBroker
 
@@ -52,7 +54,8 @@ The app creates an adapter key and sends it, with the server address, straight t
 ## Your data
 
 - While sharing is on, the app records your location, also when it is closed. A permanent notification shows this.
-- The members of your circle see your current location. The server keeps the history of your locations without time limit, until you delete your data.
+- The members of your circle see your current location. The server keeps the history of your locations without time limit, until you delete your data. If you allow it, the members of your circle see your days of the last 30 days, with stays, ways and addresses.
+- Notifications are sent with Firebase Cloud Messaging (Google) if the server has it set up; without it the app works, just without notifications. Google receives a token of the installation and the content of each message: names of the person, the place and the circle, and the time, but no coordinates. Nothing of Firebase is built into the app (no `google-services.json`): the settings come from the server. Analytics, the advertising ID and automatic registration are switched off; the token is created only after you signed in and is deleted when you sign out, change the account or delete your data.
 - The last state of your circle that the map showed stays on the phone, so that it is there at once, with its time.
 - The map is drawn with data from [OpenFreeMap](https://openfreemap.org) and OpenStreetMap; loading it tells that service which area you look at, and your IP address.
 - Positions that could not be sent yet are kept on the phone (at most 10,000) and are removed once the server has confirmed them.

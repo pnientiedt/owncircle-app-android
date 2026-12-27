@@ -13,6 +13,8 @@ interface Backend {
     suspend fun live(circleId: String): Stream
     suspend fun today(circleId: String, zone: String): Today
     suspend fun consent(granted: Boolean)
+    suspend fun usage(month: String): UsageReport
+    suspend fun personUsage(personId: String, month: String): PersonUsageReply
     suspend fun notifications(): NotificationSettings
     suspend fun saveNotifications(settings: NotificationSettings): NotificationSettings
     suspend fun day(circleId: String, personId: String, date: String, zone: String): Day
@@ -41,6 +43,9 @@ class SignedInBackend(private val api: ApiClient, private val auth: Auth) : Back
     override suspend fun live(circleId: String) = api.live(auth.idToken(), circleId)
     override suspend fun today(circleId: String, zone: String) = api.today(auth.idToken(), circleId, zone)
     override suspend fun consent(granted: Boolean) = api.consent(auth.idToken(), granted)
+    override suspend fun usage(month: String) = api.usage(auth.idToken(), month)
+    override suspend fun personUsage(personId: String, month: String) =
+        api.personUsage(auth.idToken(), personId, month)
     override suspend fun notifications() = api.notifications(auth.idToken())
     override suspend fun saveNotifications(settings: NotificationSettings) =
         api.saveNotifications(auth.idToken(), settings)

@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -75,6 +77,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 private const val ATTRIBUTION = "© OpenStreetMap, OpenFreeMap"
+private const val LARGE_TEXT = 1.3f
 
 /** The day of a person: a ring around a fixed map and a list; or the large map with a strip. */
 @Composable
@@ -147,8 +150,13 @@ fun DayScreen(
                     Modifier.size(48.dp),
                     enabled = model.oldest?.let { target.date > it } != false,
                 ) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.day_previous)) }
-                TextButton({ picking = true }) {
-                    Text(dateText(target.date, "EEEEdMMMM"), color = LocalOwnColors.current.text)
+                // Takes what the arrows leave, so that a long date wraps and does not push them away.
+                TextButton({ picking = true }, Modifier.weight(1f)) {
+                    Text(
+                        dateText(target.date, "EEEEdMMMM"),
+                        color = LocalOwnColors.current.text,
+                        textAlign = TextAlign.Center,
+                    )
                 }
                 IconButton({ model.step(1) }, Modifier.size(48.dp), enabled = target.date < model.today()) {
                     Icon(painterResource(R.drawable.ic_forward), stringResource(R.string.day_next))
@@ -173,7 +181,10 @@ fun DayScreen(
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceBetween) {
                         Text(stringResource(R.string.day_course), style = OwnType.abschnitt)
                         if (!empty) {
-                            Text(summary(day.segments), style = OwnType.klein, color = LocalOwnColors.current.leise)
+                            Text(
+                                summary(day.segments), Modifier.padding(start = 8.dp),
+                                style = OwnType.klein, color = LocalOwnColors.current.leise,
+                            )
                         }
                     }
                 }
@@ -320,8 +331,16 @@ private fun Entry(model: DayViewModel, day: Day, segment: Segment, person: Int, 
                     color = dot,
                 ) {}
             }
-            Text(title, Modifier.weight(1f), style = OwnType.zeile)
-            Text(detail, style = OwnType.klein, color = colors.leise)
+            // With large text there is no room for both side by side.
+            if (LocalDensity.current.fontScale >= LARGE_TEXT) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = OwnType.zeile)
+                    Text(detail, style = OwnType.klein, color = colors.leise)
+                }
+            } else {
+                Text(title, Modifier.weight(1f), style = OwnType.zeile)
+                Text(detail, style = OwnType.klein, color = colors.leise)
+            }
         }
     }
 }

@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.activity.compose.BackHandler
 import android.os.Build
 import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import android.content.Intent
 import de.pnientiedt.owncircle.push.EXTRA_CIRCLE
 import android.os.Bundle
@@ -176,6 +178,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val usage by viewModels<UsageViewModel> {
+        viewModelFactory {
+            initializer { UsageViewModel(graph.backend, System::currentTimeMillis) }
+        }
+    }
+
     private val arrivalSettings by viewModels<NotificationsViewModel> {
         viewModelFactory {
             initializer { NotificationsViewModel(graph.backend) }
@@ -281,10 +289,12 @@ class MainActivity : ComponentActivity() {
     private fun ColumnScope.Tabs(tab: Int, select: (Int) -> Unit) {
         var places by rememberSaveable { mutableStateOf(false) }
         var notifications by rememberSaveable { mutableStateOf(false) }
+        var statistics by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(mapWanted) {
             if (mapWanted == 0) return@LaunchedEffect
             places = false
             notifications = false
+            statistics = false
             history.close()
             select(TAB_MAP)
         }
@@ -346,7 +356,19 @@ class MainActivity : ComponentActivity() {
                         signIn = rememberSignIn(graph.session, circle, ::startOver) { circle.load() },
                     )
                 }
-                else -> Me()
+                else -> if (statistics) {
+                    BackHandler { statistics = false }
+                    UsageScreen(
+                        usage,
+                        back = { statistics = false },
+                        signIn = rememberSignIn(graph.session, usage, ::startOver) { usage.retry() },
+                    )
+                } else {
+                    Me {
+                        usage.open()
+                        statistics = true
+                    }
+                }
             }
         }
         // The large map takes the whole screen.
@@ -362,6 +384,7 @@ class MainActivity : ComponentActivity() {
                     onClick = {
                         places = false
                         notifications = false
+                        statistics = false
                         history.close()
                         select(index)
                     },
@@ -392,7 +415,7 @@ class MainActivity : ComponentActivity() {
     private fun statusSignIn() = rememberSignIn(graph.session, status, ::startOver) { status.registerAgain() }
 
     @Composable
-    private fun Me() {
+    private fun Me(openStatistics: () -> Unit) {
         val updates = graph.updates
         val now = rememberStatus(status)
         val statusSignIn = statusSignIn()
@@ -423,6 +446,16 @@ class MainActivity : ComponentActivity() {
                     stringResource(R.string.language),
                     trailing = { LanguageSwitch(language.current, language.choose) },
                 )
+            }
+            if (settings.admin) {
+                item("statistics") {
+                    ListRow(
+                        stringResource(R.string.usage),
+                        Modifier.clickable(role = Role.Button, onClick = openStatistics),
+                        detail = stringResource(R.string.usage_detail),
+                        trailing = { Icon(painterResource(R.drawable.ic_forward), null) },
+                    )
+                }
             }
             own()
         }
