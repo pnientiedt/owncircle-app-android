@@ -1,16 +1,17 @@
 package de.pnientiedt.owncircle.ui
 
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsSelected
 import android.app.Application
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.XmlResourceParser
 import android.net.Uri
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -21,16 +22,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
-import android.content.res.XmlResourceParser
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.account.PendingPairing
 import de.pnientiedt.owncircle.noHandOver
-import kotlinx.coroutines.CompletableDeferred
-import org.xmlpull.v1.XmlPullParser
-import java.io.IOException
 import de.pnientiedt.owncircle.pairing.Handover
 import de.pnientiedt.owncircle.service.EventLog
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -39,6 +37,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.xmlpull.v1.XmlPullParser
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 class PairingScreenTest {

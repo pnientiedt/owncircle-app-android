@@ -19,7 +19,7 @@ The app tells you when there is a newer release: a banner "Update to … availab
 - The app asks GitHub for the latest release of this repository only when you open it, each time (not again within a minute of its last answer), never in the background. No sign-in, identifier, key or location goes to GitHub; as with any download, GitHub sees your IP address.
 - Before installing, the app checks that the file has the same package name and signature as the installed app and is newer.
 - An update keeps your sign-in, places and waiting positions, and sharing goes on without opening the app.
-- The installed version is shown under "Me". "Check for updates" next to it asks GitHub at once and says whether there is an update. Debug builds offer no updates and have no such button.
+- The installed version is shown under "Me". A tap on it opens the page with "Check for updates", which asks GitHub at once and says whether there is an update. Debug builds offer no updates and have no such button.
 
 ## Signing in
 
@@ -41,7 +41,7 @@ The app is in German or English. You choose on the first screen or under "Me"; o
 - **Notifications:** arrival at and departure from the places of your circle. All are on; under "Circle", "Notifications" you switch them off per person and place, arrival and departure apart, or all together. They come in the language chosen in the app.
 - **Circle:** members, invitations (only the creator can invite; no e-mail is sent), keys for the ioBroker adapter (under "ioBroker") and the places: "New place" creates one where you stand, with a radius shown on a map and optionally the connected Wi-Fi, and one of them can be marked as home. The arrow next to the name of the circle switches circles, creates one and shows open invitations. Each place has a symbol out of 16; without a choice home shows a house and every other place a pin. A key created by hand is shown only once.
 - **Pair ioBroker:** instead of typing server address and key into the adapter, scan the QR code it shows (see below).
-- **Me:** whether sharing is on, the last report the server confirmed, the place you are at, positions still waiting and anything that is in the way, each with a way to fix it. Below that your name (the members of your circle and a connected ioBroker see it; in ioBroker the folder of the person changes too with adapter 0.3.0 or newer, so scripts that use it have to be adjusted), the language, your devices, deleting your data, and the diagnostics with the last tracking events. The admin of the server also finds "Statistics" there: usage per user and circle and the AWS costs of a month, without any location.
+- **Me:** your name with "Change name" (the members of your circle and a connected ioBroker see it; in ioBroker the folder of the person changes too with adapter 0.3.0 or newer, so scripts that use it have to be adjusted); a large card in your colour with the sharing switch and the last report the server confirmed; the place you are at and how it was recognised; and whether everything is in order, or what is in the way, each with a way to fix it, and positions still waiting. Below that: sharing your history with your circles, your devices, the language, the version, the diagnostics with the last tracking events and deleting your data. The admin of the server also finds "Statistics" there: usage per user and circle and the AWS costs of a month, without any location.
 
 ## Pairing ioBroker
 
@@ -106,4 +106,4 @@ adb shell dumpsys deviceidle unforce
 adb shell dumpsys battery reset
 ```
 
-Read the result: "Settings", "Diagnostics" lists the last 100 events with the time to the second. `WifiLost` marks the moment the loss arrived (GPS changes to `CHECK`), `WifiConnected` the moment the Wi-Fi was back. The difference to your noted times is the delay. The clocks of the phone and of the device you read the time from should agree.
+Read the result: "Me", "Diagnostics" lists the last 100 events with the time to the second. `WifiLost` marks the moment the loss arrived (GPS changes to `CHECK`), `WifiConnected` the moment the Wi-Fi was back. The difference to your noted times is the delay. The clocks of the phone and of the device you read the time from should agree.

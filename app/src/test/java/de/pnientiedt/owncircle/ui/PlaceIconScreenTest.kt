@@ -13,14 +13,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.account.AppPrefs
-import de.pnientiedt.owncircle.noHandOver
-import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.domain.PlaceIcon
+import de.pnientiedt.owncircle.noHandOver
 import de.pnientiedt.owncircle.tracking.Fix
-import de.pnientiedt.owncircle.ui.parts.title
 import de.pnientiedt.owncircle.tracking.Places
+import de.pnientiedt.owncircle.ui.parts.title
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

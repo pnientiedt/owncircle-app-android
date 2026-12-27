@@ -1,9 +1,5 @@
 package de.pnientiedt.owncircle.ui
 
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import de.pnientiedt.owncircle.ui.parts.OwnSheet
-import de.pnientiedt.owncircle.ui.parts.ChoiceRow
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipDescription
@@ -13,6 +9,8 @@ import android.os.PersistableBundle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,6 +55,7 @@ import de.pnientiedt.owncircle.domain.PlaceIcon
 import de.pnientiedt.owncircle.domain.personState
 import de.pnientiedt.owncircle.ui.parts.Card
 import de.pnientiedt.owncircle.ui.parts.CardLine
+import de.pnientiedt.owncircle.ui.parts.ChoiceRow
 import de.pnientiedt.owncircle.ui.parts.DangerButton
 import de.pnientiedt.owncircle.ui.parts.DialogButton
 import de.pnientiedt.owncircle.ui.parts.DialogCancel
@@ -65,6 +64,7 @@ import de.pnientiedt.owncircle.ui.parts.IconRow
 import de.pnientiedt.owncircle.ui.parts.LeadRow
 import de.pnientiedt.owncircle.ui.parts.MainButton
 import de.pnientiedt.owncircle.ui.parts.OwnDialog
+import de.pnientiedt.owncircle.ui.parts.OwnSheet
 import de.pnientiedt.owncircle.ui.parts.PageHeader
 import de.pnientiedt.owncircle.ui.parts.PersonRing
 import de.pnientiedt.owncircle.ui.parts.RoundButton

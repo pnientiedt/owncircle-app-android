@@ -27,6 +27,10 @@ data class OwnColors(
     val feldRand: Color,
     /** The handle of a sheet. */
     val griff: Color,
+    /** The track of a share in the statistics. */
+    val balken: Color,
+    /** The services in the bar of the costs, the dearest first. */
+    val kosten: List<Color>,
     /** Text on a person colour. */
     val aufPerson: Color,
     private val persons: List<Color>,
@@ -60,6 +64,8 @@ val LightColors = OwnColors(
     an = Color(0xFF0B7466),
     feldRand = Color(0xFF8A9AA4),
     griff = Color(0xFFC9D3D8),
+    balken = Color(0xFFD3DCE0),
+    kosten = colors(0x13202B, 0x47617A, 0x7E97AB, 0xBCCAD5),
     aufPerson = Color(0xFFFFFFFF),
     persons = colors(
         0x1F4FD8, 0xC2410C, 0xA21A6B, 0x5B6B00, 0x7A4B1E, 0x0A6A8A,
@@ -91,6 +97,8 @@ val DarkColors = OwnColors(
     an = Color(0xFF4FC3B0),
     feldRand = Color(0xFF647784),
     griff = Color(0xFF3A4C59),
+    balken = Color(0xFF33454F),
+    kosten = colors(0xF1F5F7, 0xB7C6D3, 0x7E97AB, 0x47617A),
     aufPerson = Color(0xFF0F1922),
     persons = colors(
         0x8FB0FF, 0xFF9A62, 0xF49AC9, 0xC3D25A, 0xD9B08C, 0x6CC9EA,

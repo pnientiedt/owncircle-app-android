@@ -1,15 +1,14 @@
 package de.pnientiedt.owncircle.ui
 
-import java.io.IOException
-import de.pnientiedt.owncircle.api.MemberState
-import de.pnientiedt.owncircle.account.AppPrefs
-import de.pnientiedt.owncircle.noHandOver
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.FakeAuth
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.api.KeyInfo
+import de.pnientiedt.owncircle.api.MemberState
+import de.pnientiedt.owncircle.noHandOver
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.joinAll
@@ -21,6 +20,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowSystemClock
+import java.io.IOException
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 class CircleViewModelTest {
@@ -220,5 +222,17 @@ class CircleViewModelTest {
 
         assertEquals(setOf("me"), model.states.keys)
         assertNull(model.message)
+    }
+
+    @Test
+    fun `time asleep counts, so the states are asked for again afterwards`() = runBlocking {
+        backend.circle()
+        val model = circle()
+        model.load()
+
+        ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(2))
+        model.load()
+
+        assertEquals(2, backend.stateCalls)
     }
 }

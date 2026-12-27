@@ -336,7 +336,9 @@ class NameTest {
     @Test
     fun `the settings show the name and change it`() {
         val model = settings()
-        compose.setContent { SettingsScreen(model, null) }
+        runBlocking { model.load() }
+        var left = 0
+        compose.setContent { NameScreen(model, back = { left++ }) }
         compose.waitForIdle()
 
         scrollTo("In ioBroker the folder of the person changes too (adapter 0.3.0 or newer); scripts that use it have to be adjusted.")
@@ -359,13 +361,15 @@ class NameTest {
         assertEquals("Sam", backend.name)
         assertEquals("Sam", model.name)
         assertEquals(true, prefs.nameChosen)
+        assertEquals(1, left)
     }
 
     @Test
     fun `the settings confirm the suggested name as it is`() {
         unnamed()
         val model = settings()
-        compose.setContent { SettingsScreen(model, null) }
+        runBlocking { model.load() }
+        compose.setContent { NameScreen(model, back = {}) }
         compose.waitForIdle()
 
         scrollTo("Save")
@@ -380,7 +384,7 @@ class NameTest {
     @Test
     @Config(qualifiers = "de")
     fun `the settings explain ioBroker in german`() {
-        compose.setContent { SettingsScreen(settings(), null) }
+        compose.setContent { NameScreen(settings(), back = {}) }
 
         scrollTo("In ioBroker ändert sich auch der Ordner der Person (ab Adapter 0.3.0); Skripte, die ihn verwenden, müssen angepasst werden.")
     }

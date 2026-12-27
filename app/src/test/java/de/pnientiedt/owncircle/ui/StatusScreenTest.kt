@@ -6,10 +6,11 @@ import android.location.LocationManager
 import android.provider.Settings
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -20,6 +21,8 @@ import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.service.TrackingService
 import de.pnientiedt.owncircle.status.StatusProblem
 import de.pnientiedt.owncircle.status.deviceState
+import de.pnientiedt.owncircle.tracking.Effect
+import de.pnientiedt.owncircle.tracking.Position
 import de.pnientiedt.owncircle.tracking.TrackingState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -81,7 +84,7 @@ class StatusScreenTest {
         grantLocation()
         show()
 
-        compose.onNode(isToggleable() and hasText("Share location")).performClick()
+        compose.onNode(isToggleable() and hasText("You are not sharing")).performClick()
 
         assertEquals(TrackingService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
     }
@@ -109,5 +112,21 @@ class StatusScreenTest {
         compose.waitForIdle()
 
         assertEquals(TrackingService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
+    }
+
+    @Test
+    fun `the button for waiting positions sends them`() {
+        val graph = AppGraph.get(app)
+        graph.queue.add(Effect.Report(Position(1.0, 2.0, 5f), emptySet(), true, 0))
+        var sent = 0
+        val model = StatusViewModel(
+            StateStore(app), graph.deviceStore, graph.queue::count, { deviceState(app) },
+            Registration(FakeBackend(), graph.deviceStore, "Phone"), send = { sent++ },
+        )
+        compose.setContent { StatusScreen(model) }
+
+        compose.onNodeWithText("Send now").performScrollTo().performClick()
+
+        assertEquals(1, sent)
     }
 }

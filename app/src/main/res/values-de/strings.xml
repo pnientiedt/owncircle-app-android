@@ -32,11 +32,7 @@
     <string name="permission_activity">Körperliche Aktivität</string>
     <string name="permission_notifications">Benachrichtigungen</string>
     <string name="status_never_confirmed">Noch keine Meldung bestätigt</string>
-    <string name="status_last_confirmed">Letzte bestätigte Meldung: %1$s</string>
     <string name="status_no_place">An keinem bekannten Ort</string>
-    <string name="status_place">Ort: %1$s</string>
-    <string name="status_queued">Wartende Positionen: %1$d</string>
-    <string name="status_problems">Probleme</string>
     <string name="problem_precise_location">Genauer Standort ist nicht erlaubt</string>
     <string name="problem_background_location">Standort ist nicht immer erlaubt</string>
     <string name="problem_location_off">Standort ist ausgeschaltet</string>
@@ -57,7 +53,6 @@
     <string name="confirm">Bestätigen</string>
     <string name="cancel">Abbrechen</string>
     <string name="tab_places">Orte</string>
-    <string name="tab_settings">Einstellungen</string>
     <string name="new_place">Neuer Ort</string>
     <string name="place_name">Name</string>
     <string name="save">Speichern</string>
@@ -235,8 +230,6 @@
     <string name="arrivals_blocked">Android erlaubt keine Mitteilungen</string>
     <string name="usage">Statistik</string>
     <string name="usage_detail">Nutzung und AWS-Kosten</string>
-    <string name="usage_previous_month">Monat zurück</string>
-    <string name="usage_next_month">Monat vor</string>
     <string name="usage_as_of">Stand %1$s</string>
     <string name="usage_empty">Noch keine Zahlen für diesen Monat.</string>
     <string name="usage_costs">AWS-Kosten</string>
@@ -247,7 +240,7 @@
     <string name="usage_deleted">Gelöschte Konten</string>
     <string name="usage_calls">%1$s Aufrufe</string>
     <string name="usage_creator">%1$s (Ersteller)</string>
-    <string name="usage_per_day">Aufrufe von %1$s je Tag</string>
+    <string name="usage_per_day">%1$s, Aufrufe je Tag</string>
     <string name="usage_person_sums">%1$s Positionen, %2$s Mitteilungen, %3$s Live-Nachrichten</string>
     <string name="usage_last_active">Zuletzt %1$s</string>
     <string name="usage_footnote">Kosten nach Anteil an den Aufrufen.</string>
@@ -299,4 +292,32 @@
         <item quantity="one">%d WLAN</item>
         <item quantity="other">%d WLANs</item>
     </plurals>
+    <string name="change_name">Name ändern</string>
+    <string name="sharing_on">Du teilst deinen Standort</string>
+    <string name="sharing_off">Du teilst gerade nicht</string>
+    <string name="sharing_last">Zuletzt gemeldet %1$s</string>
+    <string name="sharing_off_detail">Dein Circle sieht keinen Standort</string>
+    <string name="detected_wifi">Erkannt über WLAN, GPS ist aus</string>
+    <string name="detected_gps">Erkannt über GPS</string>
+    <string name="detected_searching">GPS läuft</string>
+    <string name="detected_resting">GPS ist aus</string>
+    <string name="detected_nothing">Wird nicht erkannt, solange du nicht teilst</string>
+    <string name="all_fine">Alles in Ordnung</string>
+    <string name="all_fine_detail">Berechtigungen erteilt, nichts wartet</string>
+    <string name="waiting_detail">Sie werden gesendet, sobald eine Verbindung besteht</string>
+    <string name="send_now">Jetzt senden</string>
+    <string name="this_phone">Dieses Handy</string>
+    <string name="diagnostics_empty">Noch keine Ereignisse</string>
+    <string name="usage_as_of_yesterday">Stand gestern</string>
+    <string name="usage_split">Positionen %1$s, Karte und Verlauf %2$s, Verwaltung %3$s</string>
+    <string name="usage_split_open">Aufrufe einzeln zeigen</string>
+    <plurals name="status_waiting">
+        <item quantity="one">%d Position wartet</item>
+        <item quantity="other">%d Positionen warten</item>
+    </plurals>
+    <plurals name="device_count">
+        <item quantity="one">%d Gerät</item>
+        <item quantity="other">%d Geräte</item>
+    </plurals>
+    <string name="tab_version">Version</string>
 </resources>

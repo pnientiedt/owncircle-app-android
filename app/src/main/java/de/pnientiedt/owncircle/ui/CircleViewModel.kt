@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,8 +31,8 @@ class CircleViewModel(
     private val handOver: suspend (PairingCode, String, String) -> Handover,
     private val prefs: AppPrefs,
     private val askName: (String) -> Unit = {},
-    /** Milliseconds that only go forward. */
-    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** Milliseconds that only go forward, also while the phone sleeps. */
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
     /** The circle that was just left. */
     private val onLeft: (String) -> Unit = {},
 ) : ScreenModel() {

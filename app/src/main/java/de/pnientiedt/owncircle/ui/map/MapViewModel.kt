@@ -16,7 +16,6 @@ import de.pnientiedt.owncircle.api.MemberState
 import de.pnientiedt.owncircle.api.Segment
 import de.pnientiedt.owncircle.live.LiveCircle
 import de.pnientiedt.owncircle.ui.ScreenModel
-import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -24,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 
 private const val TODAY_MILLIS = 5 * 60_000L
 private const val RETRY_MILLIS = 30_000L
@@ -66,6 +66,15 @@ class MapViewModel(
     /** The person signed in, as far as the backend has said. */
     var self by mutableStateOf(preferences.getString("self", null))
         private set
+
+    /** The colour of the own person, for the card under "Me"; kept for a start without the map. */
+    val ownColor: Int
+        get() = circle?.members?.firstOrNull { it.personId == self }?.color ?: preferences.getInt("color", 0)
+
+    private fun show(loaded: Circle) {
+        circle = loaded
+        loaded.members.firstOrNull { it.personId == self }?.let { preferences.edit { putInt("color", it.color) } }
+    }
 
     fun select(id: String) {
         preferences.edit { putString("circle", id) }
@@ -155,11 +164,11 @@ class MapViewModel(
             val id = _selected.value ?: mine.firstOrNull()?.id ?: return@attempt
             if (id != _selected.value) select(id)
             // Colours and places may have changed since the last look.
-            circle = backend.circle(id)
+            show(backend.circle(id))
         }
     }
 
-    private suspend fun details(id: String) = attempt { circle = backend.circle(id) }
+    private suspend fun details(id: String) = attempt { show(backend.circle(id)) }
 
     /** Somebody who joined while the map is open has no colour yet. Asked once for each. */
     private suspend fun newcomers(members: List<MemberState>) {

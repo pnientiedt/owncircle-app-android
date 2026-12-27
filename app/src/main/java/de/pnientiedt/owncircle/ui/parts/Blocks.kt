@@ -1,13 +1,5 @@
 package de.pnientiedt.owncircle.ui.parts
 
-import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.text.style.Hyphens
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,57 +7,73 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.res.stringResource
-import de.pnientiedt.owncircle.R
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
+import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.ui.LARGE_TEXT
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import de.pnientiedt.owncircle.ui.theme.OwnType
 
 /** A white area with rounded corners; rows inside are divided by [CardLine]. */
 @Composable
-fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Card(
+    modifier: Modifier = Modifier,
+    padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = LocalOwnColors.current.flaeche) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp), content = content)
+        Column(Modifier.padding(padding), content = content)
     }
 }
 
@@ -81,13 +89,15 @@ fun LeadRow(
     leading: @Composable () -> Unit,
     trailing: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    /** Above and below the content of a row that is higher than 60. */
+    space: Dp = 4.dp,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .heightIn(min = 60.dp)
-            .padding(vertical = 4.dp),
+            .padding(vertical = space),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -131,16 +141,22 @@ fun IconRow(
 
 /** The head of a page below another: the arrow back and the title. */
 @Composable
-fun PageHeader(title: String, back: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        // The arrow stands at the edge of the page, its area to tap reaches beyond.
-        Box(
-            Modifier.offset(x = (-14).dp).size(48.dp).clickable(role = Role.Button, onClick = back),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), Modifier.size(24.dp))
+fun PageHeader(title: String, back: () -> Unit, action: @Composable (() -> Unit)? = null) {
+    // With large text the action goes below, so that the title keeps its line.
+    val below = LocalDensity.current.fontScale > LARGE_TEXT
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The arrow stands at the edge of the page, its area to tap reaches beyond.
+            Box(
+                Modifier.offset(x = (-14).dp).size(48.dp).clickable(role = Role.Button, onClick = back),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), Modifier.size(24.dp))
+            }
+            Text(title, Modifier.weight(1f).offset(x = (-12).dp), style = OwnType.titel.hyphenated())
+            if (!below) action?.invoke()
         }
-        Text(title, Modifier.weight(1f).offset(x = (-8).dp), style = OwnType.titel.hyphenated())
+        if (below && action != null) Box(Modifier.align(Alignment.End)) { action() }
     }
 }
 
@@ -164,11 +180,13 @@ fun OwnDialog(
     confirm: @Composable () -> Unit,
     cancel: @Composable (() -> Unit)? = null,
     title: String? = null,
+    properties: DialogProperties = DialogProperties(),
     text: @Composable () -> Unit,
 ) {
     val colors = LocalOwnColors.current
     AlertDialog(
         onDismissRequest = dismiss,
+        properties = properties,
         confirmButton = confirm,
         dismissButton = cancel,
         title = title?.let { { Text(it, style = OwnType.abschnitt) } },
@@ -184,11 +202,18 @@ fun OwnDialog(
 
 /** The answer of a dialog that does something; red on grey where it cannot be taken back. */
 @Composable
-fun DialogButton(text: String, modifier: Modifier = Modifier, danger: Boolean = false, onClick: () -> Unit) {
+fun DialogButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    danger: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     val colors = LocalOwnColors.current
     Button(
         onClick,
         modifier.heightIn(min = 48.dp),
+        enabled,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (danger) colors.grund else colors.aktion,
             contentColor = if (danger) colors.gefahr else colors.aufAktion,
@@ -258,12 +283,19 @@ fun RoundButton(
 
 /** Deleting and leaving: red words, no filled button. */
 @Composable
-fun DangerButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+fun DangerButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    padding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
+    onClick: () -> Unit,
+) {
     TextButton(
         onClick,
         modifier.fillMaxWidth().heightIn(min = 48.dp),
         enabled,
         colors = ButtonDefaults.textButtonColors(contentColor = LocalOwnColors.current.gefahr),
+        contentPadding = padding,
     ) { Text(text, style = OwnType.knopf) }
 }
 

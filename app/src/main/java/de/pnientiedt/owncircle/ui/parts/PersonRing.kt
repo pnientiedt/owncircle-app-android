@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -86,6 +87,36 @@ fun PersonRing(
         Text(
             initial(name),
             color = if (state == PersonState.OFF) colors.veraltet else colors.aufPerson,
+            fontFamily = Display,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = letter,
+            lineHeight = letter,
+        )
+    }
+}
+
+/**
+ * The own ring on the card of one's person colour: white while sharing, only a thin circle while
+ * not. The words beside it say which, so it is not read aloud.
+ */
+@Composable
+fun SharingRing(name: String, ground: Color, sharing: Boolean, modifier: Modifier = Modifier, size: Dp = 72.dp) {
+    val white = LocalOwnColors.current.aufPerson
+    Box(modifier.size(size).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(size)) {
+            val unit = this.size.width / 64f
+            drawCircle(ground, 31 * unit)
+            if (sharing) {
+                drawCircle(white, 28 * unit, style = Stroke(4 * unit))
+                drawCircle(white, 21.5f * unit)
+            } else {
+                drawCircle(white, 21.5f * unit, style = Stroke(2 * unit))
+            }
+        }
+        val letter = with(LocalDensity.current) { (size * 23 / 64).toSp() }
+        Text(
+            initial(name),
+            color = if (sharing) ground else white,
             fontFamily = Display,
             fontWeight = FontWeight.ExtraBold,
             fontSize = letter,

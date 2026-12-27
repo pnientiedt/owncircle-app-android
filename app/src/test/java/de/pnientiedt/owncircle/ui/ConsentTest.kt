@@ -1,16 +1,19 @@
 package de.pnientiedt.owncircle.ui
 
 import android.app.Application
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -18,10 +21,12 @@ import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.account.AppPrefs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
@@ -82,6 +87,15 @@ class ConsentTest {
 
         compose.onNodeWithText(title).assertExists()
         compose.onNodeWithText("No connection to the server.").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp")
+    fun `the day ring is on top and the two answers stand at the bottom`() = launch {
+        val ring = compose.onNodeWithTag("consentRing").getUnclippedBoundsInRoot()
+        assertTrue("$ring", ring.top < 80.dp && ring.right - ring.left == 120.dp)
+        val later = compose.onNodeWithText("Not now").getUnclippedBoundsInRoot()
+        assertTrue("$later", later.bottom > 780.dp)
     }
 
     @Test

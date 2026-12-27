@@ -61,6 +61,7 @@ class PlacesViewModel(
     suspend fun select(circleId: String) = attempt {
         selected = circleId
         draft = null
+        turns++
         reload()
     }
 

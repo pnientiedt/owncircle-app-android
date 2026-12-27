@@ -1,10 +1,8 @@
 package de.pnientiedt.owncircle.ui
 
-import androidx.compose.ui.test.onNodeWithContentDescription
-import de.pnientiedt.owncircle.account.AppPrefs
-import de.pnientiedt.owncircle.noHandOver
 import android.app.Activity
 import android.app.Application
+import android.content.ClipboardManager
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.LocalActivityResultRegistryOwner
@@ -13,8 +11,6 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.core.app.ActivityOptionsCompat
-import android.content.ClipboardManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,15 +19,19 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.BuildConfig
 import de.pnientiedt.owncircle.FakeAuth
 import de.pnientiedt.owncircle.FakeBackend
+import de.pnientiedt.owncircle.account.AppPrefs
+import de.pnientiedt.owncircle.noHandOver
 import de.pnientiedt.owncircle.service.EventLog
 import de.pnientiedt.owncircle.tracking.Places
 import kotlinx.coroutines.runBlocking
@@ -120,16 +120,14 @@ class ManagementScreenTest {
     fun `the settings show the events to the second`() {
         EventLog(app).add(1_000_000, "WifiLost")
         val time = SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date(1_000_000))
-        val model = SettingsViewModel(backend, FakeAuth(), {}, {})
-        compose.setContent { SettingsScreen(model, null) }
+        compose.setContent { DiagnosticsScreen {} }
 
         scrollTo("$time  WifiLost")
     }
 
     @Test
     fun `the settings show the installed version`() {
-        val model = SettingsViewModel(backend, FakeAuth(), {}, {})
-        compose.setContent { SettingsScreen(model, null) }
+        compose.setContent { VersionScreen(null, null) {} }
 
         scrollTo("Version ${BuildConfig.VERSION_NAME}")
     }

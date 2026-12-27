@@ -1,14 +1,5 @@
 package de.pnientiedt.owncircle.ui
 
-import de.pnientiedt.owncircle.ui.parts.SideButton
-import de.pnientiedt.owncircle.ui.parts.MainButton
-import de.pnientiedt.owncircle.ui.parts.DialogButton
-import de.pnientiedt.owncircle.ui.parts.DialogCancel
-import de.pnientiedt.owncircle.ui.parts.Notice
-import de.pnientiedt.owncircle.ui.parts.OwnDialog
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.unit.Dp
-import androidx.compose.runtime.staticCompositionLocalOf
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -17,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,9 +16,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,10 +26,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -46,6 +40,12 @@ import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.account.SignInFlow
 import de.pnientiedt.owncircle.account.SignInMethod
 import de.pnientiedt.owncircle.account.SignInResult
+import de.pnientiedt.owncircle.ui.parts.DialogButton
+import de.pnientiedt.owncircle.ui.parts.DialogCancel
+import de.pnientiedt.owncircle.ui.parts.MainButton
+import de.pnientiedt.owncircle.ui.parts.Notice
+import de.pnientiedt.owncircle.ui.parts.OwnDialog
+import de.pnientiedt.owncircle.ui.parts.SideButton
 import kotlinx.coroutines.delay
 
 /** Counts the seconds while the screen is visible, to look again at what changes elsewhere. */

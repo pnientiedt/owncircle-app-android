@@ -1,8 +1,5 @@
 package de.pnientiedt.owncircle.ui
 
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.CompletableDeferred
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.domain.PlaceIcon
@@ -10,6 +7,9 @@ import de.pnientiedt.owncircle.tracking.Fix
 import de.pnientiedt.owncircle.tracking.PlaceWifi
 import de.pnientiedt.owncircle.tracking.Places
 import de.pnientiedt.owncircle.tracking.WifiId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -170,6 +170,22 @@ class PlacesViewModelTest {
         val starting = launch(start = CoroutineStart.UNDISPATCHED) { model.startNewPlace() }
         model.edit(model.places.single())
         model.close()
+        position.complete(Places.fix(0.0, accuracy = 20f))
+        starting.join()
+
+        assertNull(model.draft)
+    }
+
+    @Test
+    fun `a new place does not appear after the circle was switched while the position was awaited`() = runBlocking {
+        val position = CompletableDeferred<Fix?>()
+        backend.circle(places = emptyList())
+        backend.circle("c2", owner = "me")
+        val model = PlacesViewModel(backend, { position.await() }, { wifi }, {})
+        model.load()
+
+        val starting = launch(start = CoroutineStart.UNDISPATCHED) { model.startNewPlace() }
+        model.select("c2")
         position.complete(Places.fix(0.0, accuracy = 20f))
         starting.join()
 

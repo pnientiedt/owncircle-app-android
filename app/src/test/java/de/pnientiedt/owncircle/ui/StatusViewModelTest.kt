@@ -44,7 +44,7 @@ class StatusViewModelTest {
 
         val status = viewModel().status
 
-        assertEquals(Status(true, 42_000, listOf("Home"), 3, emptyList()), status)
+        assertEquals(Status(true, 42_000, listOf("Home"), 3, emptyList(), Places.home()), status)
     }
 
     @Test

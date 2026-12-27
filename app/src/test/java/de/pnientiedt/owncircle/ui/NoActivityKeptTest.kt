@@ -2,7 +2,10 @@ package de.pnientiedt.owncircle.ui
 
 import android.app.Activity
 import android.app.Application
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModel
@@ -10,11 +13,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.FakeBackend
-import de.pnientiedt.owncircle.tracking.Places
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import de.pnientiedt.owncircle.account.AppPrefs
+import de.pnientiedt.owncircle.tracking.Places
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

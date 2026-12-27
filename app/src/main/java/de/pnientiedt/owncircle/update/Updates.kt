@@ -2,6 +2,7 @@ package de.pnientiedt.owncircle.update
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
@@ -16,6 +17,7 @@ import java.io.File
 
 /** Only so that turning the phone or switching back and forth does not ask again. */
 private const val MIN_GAP = 60_000L
+        const val DAY = 24 * 60 * 60_000L
 
 /** How far a search the person asked for has come. */
 enum class Search { RUNNING, FOUND, CURRENT, FAILED }
@@ -64,6 +66,13 @@ class Updates(
     /** What the last [search] has to say, until the app is opened again. */
     var search by mutableStateOf<Search?>(null)
         private set
+
+    /** When GitHub last answered; also in the preferences, for the next start. */
+    private var answered by mutableLongStateOf(preferences.getLong("answered", 0))
+
+    /** GitHub has said within the last day that there is nothing newer. */
+    val upToDate: Boolean
+        get() = offer == null && now() - answered in 0 until DAY
 
     /** On opening the app. Asks GitHub, unless it has just answered; failures are silent. */
     suspend fun check() {
@@ -166,8 +175,10 @@ class Updates(
         try {
             val answer = withContext(io) { runCatching { updater.latest(installed) }.getOrNull() }
             if (answer?.known == true) {
+                val answeredNow = now()
+                answered = answeredNow
                 preferences.edit {
-                    putLong("answered", now())
+                    putLong("answered", answeredNow)
                     putString("release", answer.release?.let { Json.encodeToString(it) })
                 }
                 offer = stored()

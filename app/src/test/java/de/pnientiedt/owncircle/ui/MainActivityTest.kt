@@ -1,30 +1,18 @@
 package de.pnientiedt.owncircle.ui
 
-import de.pnientiedt.owncircle.FakePasswordAuth
-import androidx.compose.ui.test.hasClickAction
 import android.app.Application
-import androidx.compose.ui.test.hasScrollToIndexAction
-import java.util.Base64
-import java.io.IOException
-import kotlinx.coroutines.runBlocking
-import androidx.compose.ui.test.performScrollTo
-import de.pnientiedt.owncircle.account.Tokens
-import de.pnientiedt.owncircle.api.Member
-import de.pnientiedt.owncircle.api.MemberState
-import androidx.compose.ui.test.assertIsSelected
-import de.pnientiedt.owncircle.api.Day
-import de.pnientiedt.owncircle.api.Segment
-import java.time.LocalDate
-import java.time.ZoneId
 import android.content.Intent
-import de.pnientiedt.owncircle.push.EXTRA_CIRCLE
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
@@ -33,15 +21,23 @@ import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.FakeConnector
+import de.pnientiedt.owncircle.FakePasswordAuth
+import de.pnientiedt.owncircle.account.AppPrefs
+import de.pnientiedt.owncircle.account.Tokens
+import de.pnientiedt.owncircle.api.Day
+import de.pnientiedt.owncircle.api.Invitation
+import de.pnientiedt.owncircle.api.Member
+import de.pnientiedt.owncircle.api.MemberState
+import de.pnientiedt.owncircle.api.Segment
+import de.pnientiedt.owncircle.push.EXTRA_CIRCLE
 import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.tracking.Places
 import de.pnientiedt.owncircle.tracking.TrackingState
-import de.pnientiedt.owncircle.account.AppPrefs
-import de.pnientiedt.owncircle.api.Invitation
 import de.pnientiedt.owncircle.update.FakeGitHub
 import de.pnientiedt.owncircle.update.Updater
 import de.pnientiedt.owncircle.update.Updates
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -51,6 +47,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.IOException
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Base64
 
 /** The real wiring of the screens, without a server. */
 @RunWith(RobolectricTestRunner::class)
@@ -140,6 +140,7 @@ class MainActivityTest {
     private fun openSettings() {
         compose.onNodeWithText("Me").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Version", substring = true))
+        compose.onNode(hasText("Version", substring = true)).performClick()
     }
 
     /** Taps the button and waits for what it says. */
@@ -188,6 +189,8 @@ class MainActivityTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText("Ich").performClick()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Version", substring = true))
+            compose.onNode(hasText("Version", substring = true)).performClick()
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("Nach Updates suchen"))
             compose.onNodeWithText("Nach Updates suchen").performClick()
             compose.waitForIdle()
