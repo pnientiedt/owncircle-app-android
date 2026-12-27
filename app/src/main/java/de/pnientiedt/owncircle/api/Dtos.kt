@@ -70,6 +70,9 @@ data class Me(
     val invitations: List<Invitation> = emptyList(),
     /** false: [name] is only a suggestion. null: the backend does not say. */
     val nameChosen: Boolean? = null,
+    /** Whether others may see the history; null as long as the person was not asked. */
+    val consent: Boolean? = null,
+    val admin: Boolean = false,
 )
 
 @Serializable data class Person(val personId: String, val name: String, val nameChosen: Boolean, val email: String)
@@ -104,11 +107,33 @@ data class Segment(
     val placeId: String? = null,
     val name: String? = null,
     val meters: Int? = null,
+    /** Only of a stay outside of the places, and only in a [Day]. */
+    val address: String? = null,
+    val lat: Double? = null,
+    val lon: Double? = null,
 )
 
 @Serializable data class MemberDay(val personId: String, val segments: List<Segment>)
 
 @Serializable data class Today(val from: Long, val to: Long, val members: List<MemberDay>)
+
+/** One day of a person; [track] holds [timestamp, latitude, longitude]. */
+@Serializable
+data class Day(
+    val personId: String,
+    val date: String,
+    val from: Long,
+    val to: Long,
+    val segments: List<Segment> = emptyList(),
+    val track: List<List<Double>> = emptyList(),
+    val addressesPending: Boolean = false,
+)
+
+@Serializable data class FoundAddress(val from: Long, val address: String? = null)
+
+@Serializable data class Addresses(val addresses: List<FoundAddress>, val pending: Boolean)
+
+@Serializable data class ConsentBody(val granted: Boolean)
 
 /** A device or adapter key as listed; the secret itself is only in [NewKey]. */
 @Serializable data class KeyInfo(val keyId: String, val label: String, val createdAt: Long)

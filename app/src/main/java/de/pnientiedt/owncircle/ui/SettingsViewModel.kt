@@ -29,10 +29,23 @@ class SettingsViewModel(
     var nameChosen by mutableStateOf<Boolean?>(null)
         private set
 
+    /** Whether others may see the history, and whether the statistics are for this person. */
+    var consent by mutableStateOf<Boolean?>(null)
+        private set
+    var admin by mutableStateOf(false)
+        private set
+
+    suspend fun setConsent(granted: Boolean) = attempt {
+        backend.consent(granted)
+        consent = granted
+    }
+
     suspend fun load() = attempt {
         devices = backend.devices()
         val me = backend.me()
         name = me.name
+        consent = me.consent
+        admin = me.admin
         nameChosen = me.nameChosen
         me.nameChosen?.let(noteName)
     }

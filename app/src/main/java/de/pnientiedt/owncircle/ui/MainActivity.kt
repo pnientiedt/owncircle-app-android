@@ -1,6 +1,12 @@
 package de.pnientiedt.owncircle.ui
 
 import de.pnientiedt.owncircle.ui.map.MapViewModel
+import de.pnientiedt.owncircle.ui.history.DayViewModel
+import de.pnientiedt.owncircle.ui.history.DayScreen
+import de.pnientiedt.owncircle.ui.history.DayPerson
+import de.pnientiedt.owncircle.ui.parts.SwitchRow
+import de.pnientiedt.owncircle.domain.personState
+import androidx.compose.runtime.collectAsState
 import de.pnientiedt.owncircle.ui.map.MapScreen
 import de.pnientiedt.owncircle.status.problems
 import de.pnientiedt.owncircle.ui.theme.OwnTheme
@@ -156,6 +162,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val history by viewModels<DayViewModel> {
+        viewModelFactory {
+            initializer { DayViewModel(graph.backend, System::currentTimeMillis) }
+        }
+    }
+
+    private val consent by viewModels<ConsentViewModel> {
+        viewModelFactory {
+            initializer { ConsentViewModel(graph.backend) }
+        }
+    }
+
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language(newBase).wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -241,6 +259,16 @@ class MainActivity : ComponentActivity() {
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         LaunchedEffect(names) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { names.check() } }
         NameQuestion(names, rememberSignIn(graph.session, names, ::startOver) { names.check() })
+        LaunchedEffect(consent) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { consent.check() } }
+        if (consent.asking) {
+            Box(Modifier.weight(1f)) {
+                ConsentScreen(consent, rememberSignIn(graph.session, consent, ::startOver) { consent.agree() })
+            }
+            return
+        }
+        val circleId by map.selected.collectAsState()
+        // A day belongs to the circle it was opened from.
+        LaunchedEffect(circleId) { if (history.open?.circleId != circleId) history.close() }
         // The other tabs load when they are opened.
         LaunchedEffect(names.renamed) {
             if (names.renamed == 0) return@LaunchedEffect
@@ -249,12 +277,20 @@ class MainActivity : ComponentActivity() {
         }
         Box(Modifier.weight(1f)) {
             when (tab) {
-                TAB_MAP -> MapScreen(
+                TAB_MAP -> if (history.open != null) {
+                    DayScreen(
+                        history,
+                        map.styles,
+                        back = history::close,
+                        signIn = rememberSignIn(graph.session, history, ::startOver) { history.retry() },
+                    )
+                } else MapScreen(
                     map,
                     { problems(deviceState(applicationContext), graph.deviceStore.blocked) },
                     openStatus = { select(TAB_ME) },
                     openCircle = { select(TAB_CIRCLE) },
                     signIn = rememberSignIn(graph.session, map, ::startOver) {},
+                    openDay = ::openDay,
                 )
                 TAB_CIRCLE -> if (places) {
                     BackHandler { places = false }
@@ -272,6 +308,8 @@ class MainActivity : ComponentActivity() {
                 else -> Me()
             }
         }
+        // The large map takes the whole screen.
+        if (tab == TAB_MAP && history.open != null && history.full) return
         NavigationBar(containerColor = LocalOwnColors.current.flaeche, windowInsets = WindowInsets(0)) {
             listOf(
                 Triple(TAB_MAP, R.string.tab_map, R.drawable.ic_map),
@@ -282,6 +320,7 @@ class MainActivity : ComponentActivity() {
                     selected = tab == index,
                     onClick = {
                         places = false
+                        history.close()
                         select(index)
                     },
                     icon = { Icon(painterResource(icon), null) },
@@ -289,6 +328,22 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    private fun openDay(personId: String) {
+        val circleId = map.selected.value ?: return
+        val circle = map.circle?.takeIf { it.id == circleId }
+        val colors = circle?.members.orEmpty().associate { it.personId to it.color }
+        val now = System.currentTimeMillis()
+        history.show(
+            circleId,
+            personId,
+            map.live.members.value.map {
+                DayPerson(it.personId, it.name, colors[it.personId] ?: 0, personState(it, now))
+            },
+            circle?.places.orEmpty().associate { it.id to it.color },
+            map.self,
+        )
     }
 
     @Composable
@@ -311,6 +366,16 @@ class MainActivity : ComponentActivity() {
         ScreenList {
             item { Text(settings.name ?: stringResource(R.string.tab_me), style = MaterialTheme.typography.titleLarge) }
             statusItems(status, now, statusSignIn)
+            settings.consent?.let { granted ->
+                item("consent") {
+                    SwitchRow(
+                        stringResource(R.string.consent_switch),
+                        stringResource(R.string.consent_switch_hint),
+                        granted,
+                        enabled = !settings.busy,
+                    ) { settings.act { settings.setConsent(it) } }
+                }
+            }
             item("language") {
                 ListRow(
                     stringResource(R.string.language),

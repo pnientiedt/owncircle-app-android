@@ -55,6 +55,7 @@ class MapScreenTest {
     private var mapFails = false
     private var problems = emptyList<StatusProblem>()
     private var openedMe = 0
+    private val openedDays = mutableListOf<String>()
 
     private fun model(cache: LiveCache = MemoryCache()) = MapViewModel(
         app,
@@ -94,6 +95,7 @@ class MapScreenTest {
                     { problems },
                     openStatus = { openedMe++ },
                     openCircle = {},
+                    openDay = { openedDays += it },
                     map = { content, _, failed, _ ->
                         shown = content
                         if (mapFails) failed() else Text("the map")
@@ -319,5 +321,16 @@ class MapScreenTest {
         show(model(cache))
 
         assertEquals(setOf("c1"), cache.kept.keys)
+    }
+
+    @Test
+    fun `tapping a person shows their day, and oneself is known`() {
+        val model = model()
+        show(model)
+
+        compose.onNodeWithText("Ben").performClick()
+
+        assertEquals(listOf("b"), openedDays)
+        assertEquals("me", model.self)
     }
 }

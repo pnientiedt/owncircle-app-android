@@ -5,6 +5,8 @@ import de.pnientiedt.owncircle.account.AuthResult
 import de.pnientiedt.owncircle.account.PasswordAuth
 import de.pnientiedt.owncircle.account.SignInRequired
 import de.pnientiedt.owncircle.api.Backend
+import de.pnientiedt.owncircle.api.Addresses
+import de.pnientiedt.owncircle.api.Day
 import de.pnientiedt.owncircle.api.Circle
 import de.pnientiedt.owncircle.api.CircleRef
 import de.pnientiedt.owncircle.api.DeleteReply
@@ -112,6 +114,21 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     /** null: a backend that does not say. */
     var nameChosen: Boolean? = true
 
+    var consent: Boolean? = false
+    var admin = false
+
+    /** Days by "personId/date"; a day without entry is a day without data. */
+    val days = mutableMapOf<String, Day>()
+    val dayCalls = mutableListOf<String>()
+    var dayFailure: Exception? = null
+
+    /** While set for a "personId/date", that day waits for it. */
+    val dayGates = mutableMapOf<String, CompletableDeferred<Unit>>()
+    val addressCalls = mutableListOf<String>()
+    var addressReply = Addresses(emptyList(), false)
+    var addressFailure: Exception? = null
+    var addressGate: CompletableDeferred<Unit>? = null
+
     /** How often the person was asked for. */
     var meCalls = 0
 
@@ -139,7 +156,27 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
         meCalls++
         call()
         val refs = circles.map { CircleRef(it.id, it.name, it.ownerId == "me") }
-        return Me("me", name, "alex@example.org", refs, invitations.toList(), nameChosen)
+        return Me("me", name, "alex@example.org", refs, invitations.toList(), nameChosen, consent, admin)
+    }
+
+    override suspend fun consent(granted: Boolean) {
+        call("consent $granted")
+        consent = granted
+    }
+
+    override suspend fun day(circleId: String, personId: String, date: String, zone: String): Day {
+        val key = "$personId/$date"
+        dayCalls += key
+        dayGates[key]?.await()
+        dayFailure?.let { throw it }
+        return days[key] ?: Day(personId, date, 0, 0)
+    }
+
+    override suspend fun addresses(circleId: String, personId: String, date: String, zone: String): Addresses {
+        addressCalls += "$personId/$date"
+        addressGate?.await()
+        addressFailure?.let { throw it }
+        return addressReply
     }
 
     override suspend fun rename(name: String): Person {

@@ -12,6 +12,9 @@ interface Backend {
     suspend fun state(circleId: String): List<MemberState>
     suspend fun live(circleId: String): Stream
     suspend fun today(circleId: String, zone: String): Today
+    suspend fun consent(granted: Boolean)
+    suspend fun day(circleId: String, personId: String, date: String, zone: String): Day
+    suspend fun addresses(circleId: String, personId: String, date: String, zone: String): Addresses
     suspend fun invite(circleId: String, email: String)
     suspend fun revokeInvitation(circleId: String, email: String)
     suspend fun acceptInvitation(circleId: String)
@@ -35,6 +38,11 @@ class SignedInBackend(private val api: ApiClient, private val auth: Auth) : Back
     override suspend fun state(circleId: String) = api.state(auth.idToken(), circleId).members
     override suspend fun live(circleId: String) = api.live(auth.idToken(), circleId)
     override suspend fun today(circleId: String, zone: String) = api.today(auth.idToken(), circleId, zone)
+    override suspend fun consent(granted: Boolean) = api.consent(auth.idToken(), granted)
+    override suspend fun day(circleId: String, personId: String, date: String, zone: String) =
+        api.day(auth.idToken(), circleId, personId, date, zone)
+    override suspend fun addresses(circleId: String, personId: String, date: String, zone: String) =
+        api.addresses(auth.idToken(), circleId, personId, date, zone)
     override suspend fun invite(circleId: String, email: String) = api.invite(auth.idToken(), circleId, email)
     override suspend fun revokeInvitation(circleId: String, email: String) =
         api.revokeInvitation(auth.idToken(), circleId, email)

@@ -2,6 +2,8 @@ package de.pnientiedt.owncircle.ui.parts
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,6 +83,24 @@ fun ListRow(
         }
         trailing?.invoke()
     }
+}
+
+/** A list row with a switch; the whole row toggles. */
+@Composable
+fun SwitchRow(
+    title: String,
+    detail: String?,
+    checked: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    change: (Boolean) -> Unit,
+) {
+    ListRow(
+        title,
+        modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = change),
+        detail = detail,
+        trailing = { Switch(checked, null, enabled = enabled) },
+    )
 }
 
 /** Each language in its own spelling, the chosen one filled. No flags. */

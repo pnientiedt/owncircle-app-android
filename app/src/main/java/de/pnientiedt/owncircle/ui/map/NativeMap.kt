@@ -39,6 +39,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import kotlin.math.hypot
@@ -53,39 +54,91 @@ private const val CLOSE_ZOOM = 15.0
  */
 @Composable
 fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifier: Modifier = Modifier) {
+    val native = rememberNativeMap(texture = false, onFailed) ?: return
+    val view = native.view
+    val map = native.map
+    var styled by remember { mutableStateOf(false) }
+    LaunchedEffect(map, content.style) {
+        styled = false
+        map?.setStyle(Style.Builder().fromUri(content.style)) {
+            styled = true
+            native.frame++
+        }
+    }
+
+    // All persons fit in when the map is opened; after that the view belongs to the person.
+    var fitted by remember { mutableStateOf(false) }
+    // More room at the top, where the circle and the notices lie over the map.
+    val padding = with(LocalDensity.current) { MapPadding(48.dp.roundToPx(), 144.dp.roundToPx()) }
+    LaunchedEffect(map, styled, content.persons.isEmpty()) {
+        val ready = map ?: return@LaunchedEffect
+        if (styled && !fitted && content.persons.isNotEmpty()) {
+            ready.showAll(content, padding)
+            fitted = true
+        }
+    }
+    LaunchedEffect(camera.request) {
+        val ready = map ?: return@LaunchedEffect
+        if (camera.request == 0) return@LaunchedEffect
+        ready.showAll(content, padding)
+    }
+
+    Box(modifier.clipToBounds()) {
+        AndroidView({ view }, Modifier.fillMaxSize())
+        map?.takeIf { styled }?.let { Overlay(it, content, native.frame) }
+        Text(
+            "© OpenStreetMap, OpenFreeMap",
+            Modifier.align(Alignment.BottomStart).padding(8.dp),
+            style = OwnType.menue,
+            color = LocalOwnColors.current.leise,
+        )
+    }
+}
+
+/** The native map view and what is known about it. */
+internal class NativeMapState(val view: MapView) {
+    var map by mutableStateOf<MapLibreMap?>(null)
+
+    /** Counts the camera moves, so that the drawing over the map follows. */
+    var frame by mutableIntStateOf(0)
+}
+
+/**
+ * A map view whose lifecycle follows the screen, so that nothing is loaded while it is not visible.
+ * null if there is none to be had; [onFailed] has been told then. Only with [texture] it can be cut
+ * to a round shape.
+ */
+@Composable
+internal fun rememberNativeMap(texture: Boolean, onFailed: () -> Unit): NativeMapState? {
     val context = LocalContext.current
     val failed by rememberUpdatedState(onFailed)
-    val view = remember {
+    val state = remember {
         // The native library may be missing or refuse to start.
         try {
             MapLibre.getInstance(context)
-            MapView(context).apply { onCreate(Bundle()) }
+            val options = MapLibreMapOptions.createFromAttributes(context).textureMode(texture)
+            NativeMapState(MapView(context, options).apply { onCreate(Bundle()) })
         } catch (e: Throwable) {
             null
         }
     }
-    if (view == null) {
+    if (state == null) {
         LaunchedEffect(Unit) { failed() }
-        return
+        return null
     }
-
-    var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var styled by remember { mutableStateOf(false) }
-    /** Counts the camera moves, so that the drawing over the map follows. */
-    var frame by remember { mutableIntStateOf(0) }
-
+    val view = state.view
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(view, lifecycle) {
         view.addOnDidFailLoadingMapListener { failed() }
-        view.addOnDidFinishLoadingMapListener { frame++ }
+        view.addOnDidFinishLoadingMapListener { state.frame++ }
         view.getMapAsync { ready ->
             ready.uiSettings.isRotateGesturesEnabled = false
             ready.uiSettings.isTiltGesturesEnabled = false
             ready.uiSettings.isLogoEnabled = false
             ready.uiSettings.isAttributionEnabled = false
-            ready.addOnCameraMoveListener { frame++ }
-            ready.addOnCameraIdleListener { frame++ }
-            map = ready
+            ready.addOnCameraMoveListener { state.frame++ }
+            ready.addOnCameraIdleListener { state.frame++ }
+            state.map = ready
         }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -105,47 +158,7 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
             view.onDestroy()
         }
     }
-
-    LaunchedEffect(map, content.style) {
-        styled = false
-        map?.setStyle(Style.Builder().fromUri(content.style)) {
-            styled = true
-            frame++
-        }
-    }
-
-    // All persons fit in when the map is opened; after that the view belongs to the person.
-    var fitted by remember { mutableStateOf(false) }
-    // More room at the top, where the circle and the notices lie over the map.
-    val padding = with(LocalDensity.current) { MapPadding(48.dp.roundToPx(), 144.dp.roundToPx()) }
-    LaunchedEffect(map, styled, content.persons.isEmpty()) {
-        val ready = map ?: return@LaunchedEffect
-        if (styled && !fitted && content.persons.isNotEmpty()) {
-            ready.showAll(content, padding)
-            fitted = true
-        }
-    }
-    LaunchedEffect(camera.request) {
-        val ready = map ?: return@LaunchedEffect
-        if (camera.request == 0) return@LaunchedEffect
-        val person = content.persons.find { it.id == camera.focus }
-        if (person != null) {
-            ready.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(person.lat, person.lon), CLOSE_ZOOM), 200)
-        } else if (camera.focus == null) {
-            ready.showAll(content, padding)
-        }
-    }
-
-    Box(modifier.clipToBounds()) {
-        AndroidView({ view }, Modifier.fillMaxSize())
-        map?.takeIf { styled }?.let { Overlay(it, content, frame) }
-        Text(
-            "© OpenStreetMap, OpenFreeMap",
-            Modifier.align(Alignment.BottomStart).padding(8.dp),
-            style = OwnType.menue,
-            color = LocalOwnColors.current.leise,
-        )
-    }
+    return state
 }
 
 private data class MapPadding(val side: Int, val top: Int)

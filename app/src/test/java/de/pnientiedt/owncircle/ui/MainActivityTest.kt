@@ -264,8 +264,8 @@ class MainActivityTest {
         AppGraph.get(app).connector = connector
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            compose.waitForIdle()
-            assertEquals(1, connector.open)
+            // The settings of the server come from another thread, which waitForIdle does not see.
+            compose.waitUntil(5_000) { connector.open == 1 }
 
             scenario.moveToState(Lifecycle.State.CREATED)
             compose.waitForIdle()

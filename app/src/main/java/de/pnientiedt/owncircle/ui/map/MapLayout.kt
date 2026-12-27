@@ -6,12 +6,12 @@ import java.time.ZoneId
 import kotlin.math.hypot
 
 /** A part of the day strip, from [start] to [end] as fractions of 24 hours. */
-data class DayPart(val kind: String, val start: Float, val end: Float, val placeId: String?)
+data class DayPart(val kind: String, val start: Float, val end: Float, val placeId: String?, val from: Long = 0)
 
 /** Times without data are left out. */
 fun dayParts(segments: List<Segment>, zone: ZoneId): List<DayPart> = segments.filter { it.kind != "gap" }.map {
     val (start, end) = arc(it.from, it.to, zone)
-    DayPart(it.kind, start / 360, end / 360, it.placeId)
+    DayPart(it.kind, start / 360, end / 360, it.placeId, it.from)
 }
 
 /** Screen points closer than half a marker are put side by side around their middle. */

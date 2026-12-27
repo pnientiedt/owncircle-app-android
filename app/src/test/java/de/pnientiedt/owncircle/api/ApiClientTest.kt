@@ -64,6 +64,30 @@ class ApiClientTest {
     }
 
     @Test
+    fun `history and consent have the path and body of the interface`() {
+        expect("PUT /v1/me/consent", """{"granted":false}""") { consent("t", false) }
+        val day = """{"personId":"p","date":"2026-12-15","from":0,"to":9,"addressesPending":true,
+            "segments":[{"kind":"stay","from":0,"to":9,"placeId":null,"name":null,"address":"Street 1","lat":1.5,"lon":2.5}],
+            "track":[[0,1.5,2.5]]}"""
+        expect("GET /v1/circles/c/members/p/days/2026-12-15?tz=Europe%2FBerlin", reply = day) {
+            val read = day("t", "c", "p", "2026-12-15", "Europe/Berlin")
+            assertEquals("Street 1", read.segments.single().address)
+            assertEquals(2.5, read.segments.single().lon!!, 0.0)
+            assertEquals(listOf(listOf(0.0, 1.5, 2.5)), read.track)
+            assertEquals(true, read.addressesPending)
+        }
+        expect(
+            "POST /v1/circles/c/members/p/days/2026-12-15/addresses?tz=Europe%2FBerlin",
+            reply = """{"addresses":[{"from":0,"address":null}],"pending":false}""",
+        ) { assertEquals(listOf(null), addresses("t", "c", "p", "2026-12-15", "Europe/Berlin").addresses.map { it.address }) }
+        expect("GET /v1/me", reply = """{"personId":"p","name":"n","email":"e","consent":null,"admin":true}""") {
+            val me = me("t")
+            assertEquals(null, me.consent)
+            assertEquals(true, me.admin)
+        }
+    }
+
+    @Test
     fun `whether the name was chosen is read, and unknown if the backend does not say`() {
         val person = """"personId":"p","name":"n","email":"e""""
         server.enqueue(MockResponse().setBody("{$person,\"nameChosen\":false}"))

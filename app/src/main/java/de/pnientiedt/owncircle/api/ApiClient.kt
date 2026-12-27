@@ -57,6 +57,22 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
     suspend fun today(token: String, circleId: String, zone: String): Today =
         read(call("GET", bearer(token), "circles", circleId, "today", query = "tz" to zone))
 
+    suspend fun consent(token: String, granted: Boolean) {
+        call("PUT", bearer(token), "me", "consent", body = write(ConsentBody(granted)))
+    }
+
+    suspend fun day(token: String, circleId: String, personId: String, date: String, zone: String): Day = read(
+        call("GET", bearer(token), "circles", circleId, "members", personId, "days", date, query = "tz" to zone),
+    )
+
+    suspend fun addresses(token: String, circleId: String, personId: String, date: String, zone: String): Addresses =
+        read(
+            call(
+                "POST", bearer(token), "circles", circleId, "members", personId, "days", date, "addresses",
+                query = "tz" to zone,
+            ),
+        )
+
     suspend fun invite(token: String, circleId: String, email: String) {
         call("POST", bearer(token), "circles", circleId, "invitations", body = write(EmailBody(email)))
     }

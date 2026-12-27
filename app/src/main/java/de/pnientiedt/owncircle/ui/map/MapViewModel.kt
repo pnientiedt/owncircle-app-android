@@ -60,6 +60,10 @@ class MapViewModel(
     private var todayAt = 0L
     private val askedFor = mutableSetOf<String>()
 
+    /** The person signed in, as far as the backend has said. */
+    var self by mutableStateOf(preferences.getString("self", null))
+        private set
+
     fun select(id: String) {
         preferences.edit { putString("circle", id) }
         _selected.value = id
@@ -131,7 +135,10 @@ class MapViewModel(
             stylesAsked = true
         }
         attempt {
-            val mine = backend.me().circles
+            val me = backend.me()
+            val mine = me.circles
+            self = me.personId
+            preferences.edit { putString("self", me.personId) }
             // Also circles looked at before a restart, of which only the kept state knows.
             val known = circles.orEmpty().map { it.id } + listOfNotNull(_selected.value) + live.kept()
             circles = mine
