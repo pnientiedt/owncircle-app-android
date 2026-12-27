@@ -321,4 +321,18 @@
         <item quantity="other">%d Geräte</item>
     </plurals>
     <string name="tab_version">Version</string>
+    <string name="recording">Diagnose aufzeichnen</string>
+    <string name="recording_hint">Genaue Wege, um Fehler beim Orten zu finden</string>
+    <string name="recording_ask">Dann werden deine genauen Wege aufgezeichnet und an deinen OwnCircle-Server hochgeladen, um Fehler beim Orten zu finden. Aufgezeichnet wird, solange du deinen Standort teilst. Du siehst die Aufzeichnungen in der Webapp; der Betreiber kann sie zur Fehlersuche abrufen. Dort werden sie nach 14 Tagen gelöscht. Nach 3 Tagen schaltet sich die Aufzeichnung selbst aus.</string>
+    <string name="recording_start">Aufzeichnen</string>
+    <string name="recording_until">Läuft bis %1$s</string>
+    <string name="recording_ended">Am %1$s nach 3 Tagen selbst ausgeschaltet.</string>
+    <string name="recording_waiting">%1$d kB warten. Von selbst gehen sie nur im WLAN raus.</string>
+    <string name="recording_send">Jetzt senden</string>
+    <string name="recording_sent">Gesendet.</string>
+    <string name="recording_nothing">Nichts zu senden.</string>
+    <string name="recording_offline">Kein Netz. Es bleibt auf dem Handy.</string>
+    <string name="recording_limit">Die Tagesgrenze ist erreicht. Versuch es morgen wieder.</string>
+    <string name="recording_failed">Senden nicht möglich. Versuch es später.</string>
+    <string name="recording_not_registered">Dieses Handy ist noch nicht angemeldet.</string>
 </resources>

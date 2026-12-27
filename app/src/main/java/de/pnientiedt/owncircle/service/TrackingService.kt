@@ -77,7 +77,9 @@ open class TrackingService : Service() {
     override fun onCreate() {
         super.onCreate()
         store = StateStore(this)
-        runtime = TrackingRuntime(store, TrackingEngine(config), AppGraph.get(this).queue, ::execute)
+        runtime = TrackingRuntime(
+            store, TrackingEngine(config), AppGraph.get(this).queue, ::execute, AppGraph.get(this).diagnosis::observe,
+        )
         wifi = WifiMonitor(this) { id ->
             val now = System.currentTimeMillis()
             send(if (id == null) Event.WifiLost(now) else Event.WifiConnected(id, now))
@@ -150,6 +152,7 @@ open class TrackingService : Service() {
         registerReceiver(locationMode, IntentFilter(LocationManager.MODE_CHANGED_ACTION), RECEIVER_NOT_EXPORTED)
         motion.start()
         wifi.start()
+        AppGraph.get(this).diagnosis.serviceStarted()
         // What could not be sent before goes out now.
         AppGraph.get(this).send()
     }

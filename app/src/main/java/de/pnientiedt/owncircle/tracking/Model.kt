@@ -26,7 +26,16 @@ data class Place(
 data class Position(val lat: Double, val lon: Double, val accuracy: Float)
 
 @Serializable
-data class Fix(val lat: Double, val lon: Double, val accuracy: Float, val speed: Float?, val at: Long) {
+data class Fix(
+    val lat: Double,
+    val lon: Double,
+    val accuracy: Float,
+    val speed: Float?,
+    val at: Long,
+    /** Where Android says the position comes from, and only if it is made up; for the diagnosis. */
+    val provider: String? = null,
+    val mock: Boolean? = null,
+) {
     val position get() = Position(lat, lon, accuracy)
 }
 

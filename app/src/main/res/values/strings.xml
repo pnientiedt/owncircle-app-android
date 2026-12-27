@@ -321,4 +321,18 @@
         <item quantity="other">%d devices</item>
     </plurals>
     <string name="tab_version">Version</string>
+    <string name="recording">Record diagnostics</string>
+    <string name="recording_hint">Exact routes, to find faults in locating</string>
+    <string name="recording_ask">Then your exact routes are recorded and uploaded to your OwnCircle server, to find faults in locating. It records while you share your location. You see the recordings in the web app; the operator can fetch them for troubleshooting. They are deleted there after 14 days. Recording switches itself off after 3 days.</string>
+    <string name="recording_start">Start recording</string>
+    <string name="recording_until">Recording until %1$s</string>
+    <string name="recording_ended">Switched off by itself on %1$s, after 3 days.</string>
+    <string name="recording_waiting">%1$d kB waiting. They go out by themselves in Wi-Fi only.</string>
+    <string name="recording_send">Send now</string>
+    <string name="recording_sent">Sent.</string>
+    <string name="recording_nothing">Nothing to send.</string>
+    <string name="recording_offline">No connection. It stays on the phone.</string>
+    <string name="recording_limit">The daily limit is reached. Try again tomorrow.</string>
+    <string name="recording_failed">Could not send. Try again later.</string>
+    <string name="recording_not_registered">This phone is not registered yet.</string>
 </resources>

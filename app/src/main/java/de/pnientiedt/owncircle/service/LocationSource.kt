@@ -14,7 +14,10 @@ import de.pnientiedt.owncircle.tracking.Fix
 import de.pnientiedt.owncircle.tracking.Gps
 import de.pnientiedt.owncircle.tracking.TrackingConfig
 
-private fun Location.toFix() = Fix(latitude, longitude, accuracy, if (hasSpeed()) speed else null, time)
+internal fun Location.toFix() = Fix(
+    latitude, longitude, accuracy, if (hasSpeed()) speed else null, time,
+    provider = provider, mock = true.takeIf { isMock },
+)
 
 /** Positions from the fused location provider, as often as the current mode asks for. */
 @SuppressLint("MissingPermission") // The service only runs with the location permission.

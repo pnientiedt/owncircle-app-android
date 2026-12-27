@@ -442,7 +442,7 @@ class MainActivity : ComponentActivity() {
                 { graph.main.launch { updates.search() }; Unit }.takeIf { updates.enabled },
                 home,
             )
-            MePage.DIAGNOSTICS -> DiagnosticsScreen(home)
+            MePage.DIAGNOSTICS -> DiagnosticsScreen(back = home)
             MePage.STATISTICS -> UsageScreen(
                 usage,
                 back = home,
