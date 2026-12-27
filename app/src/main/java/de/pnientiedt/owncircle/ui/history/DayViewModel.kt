@@ -18,7 +18,14 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-data class DayPerson(val id: String, val name: String, val color: Int, val state: PersonState)
+data class DayPerson(
+    val id: String,
+    val name: String,
+    val color: Int,
+    val state: PersonState,
+    /** Where the person is on the way to, for the arrow of the ring. */
+    val heading: Float? = null,
+)
 
 data class DayTarget(val circleId: String, val personId: String, val date: LocalDate)
 
@@ -60,6 +67,8 @@ class DayViewModel(
 
     /** The large map without the ring. */
     var full by mutableStateOf(false)
+    /** The large map is what is shown; without a day there is nothing to draw on it. */
+    val large: Boolean get() = full && day != null
 
     private data class Request(val target: DayTarget, val retry: Int)
 

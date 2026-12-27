@@ -128,11 +128,10 @@ fun RoundButton(
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            Modifier.size(size).then(if (floating && !colors.dark) Modifier.shadow(4.dp, CircleShape) else Modifier),
+            Modifier.size(size).then(if (floating) Modifier.shadow(4.dp, CircleShape) else Modifier),
             shape = CircleShape,
             color = ground,
             contentColor = if (enabled) colors.text else colors.rand,
-            border = if (floating && colors.dark) BorderStroke(1.dp, colors.linie) else null,
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(painterResource(icon), null, Modifier.size(if (size >= 52.dp) 24.dp else if (size >= 48.dp) 22.dp else 20.dp))

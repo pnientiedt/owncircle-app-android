@@ -46,6 +46,19 @@ class DayViewModelTest {
     private fun TestScope.watch(): Job = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.watch() }
 
     @Test
+    fun `the map is large only once there is a day to draw on it`() = runTest {
+        day("b", today)
+        show()
+        model.full = true
+        assertEquals(false, model.large)
+
+        watch()
+        model.full = true
+
+        assertEquals(true, model.large)
+    }
+
+    @Test
     fun `it opens with today and loads it`() = runTest {
         day("b", today)
         show()

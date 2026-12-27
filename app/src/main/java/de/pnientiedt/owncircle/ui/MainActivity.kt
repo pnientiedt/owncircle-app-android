@@ -236,7 +236,7 @@ class MainActivity : ComponentActivity() {
                     ) {
                         // The maps reach behind the bars of the system; they keep their buttons clear themselves.
                         val fullMap = account.step == AccountStep.NONE && step == Step.DONE && !consent.asking &&
-                            graph.updates.offer == null && tab == TAB_MAP && (history.open == null || history.full)
+                            graph.updates.offer == null && tab == TAB_MAP && (history.open == null || history.large)
                         Column(if (fullMap) Modifier else Modifier.safeDrawingPadding()) {
                             Update()
                             if (account.step != AccountStep.NONE) {
@@ -409,7 +409,7 @@ class MainActivity : ComponentActivity() {
             circleId,
             personId,
             map.live.members.value.map {
-                DayPerson(it.personId, it.name, colors[it.personId] ?: 0, personState(it, now))
+                DayPerson(it.personId, it.name, colors[it.personId] ?: 0, personState(it, now), it.heading?.toFloat())
             },
             circle?.places.orEmpty().associate { it.id to it.color },
             map.self,

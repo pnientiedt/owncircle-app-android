@@ -2,6 +2,8 @@ package de.pnientiedt.owncircle.ui.history
 
 import android.app.Application
 import androidx.compose.material3.Text
+import de.pnientiedt.owncircle.ui.theme.LightColors
+import org.robolectric.annotation.GraphicsMode
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import de.pnientiedt.owncircle.FakeBackend
+import de.pnientiedt.owncircle.pixel
 import de.pnientiedt.owncircle.api.ApiException
 import de.pnientiedt.owncircle.api.Day
 import de.pnientiedt.owncircle.api.MapStyles
@@ -78,13 +81,14 @@ class DayScreenTest {
         back: Boolean = true,
         fontScale: Float = 1f,
         others: List<DayPerson> = emptyList(),
+        heading: Float? = null,
     ) {
-        val people = listOf(DayPerson("me", "Alex", 0, PersonState.PLACE), DayPerson("b", "Ben", 1, PersonState.MOVING)) + others
+        val people = listOf(DayPerson("me", "Alex", 0, PersonState.PLACE), DayPerson("b", "Ben", 1, PersonState.MOVING, heading)) + others
         model.show("c1", person, people, mapOf("home" to 0), "me")
         if (back) model.date(date)
         compose.setContent {
             val density = Density(LocalDensity.current.density, fontScale)
-            OwnTheme {
+            OwnTheme(dark = false) {
               CompositionLocalProvider(LocalDensity provides density) {
                 DayScreen(
                     model,
@@ -104,6 +108,31 @@ class DayScreenTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    /** Whether the ring of a person has the arrow of the way, here turned to the right. */
+    private fun assertArrowToTheRight(description: String) {
+        // Just inside the right edge, where only the arrow reaches.
+        assertEquals(LightColors.person(1), compose.onNodeWithContentDescription(description).pixel(0.981f, 0.5f))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xxhdpi")
+    fun `on the large map the ring of a person on the way has its arrow`() {
+        show(heading = 90f)
+        model.full = true
+
+        assertArrowToTheRight("Ben")
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w390dp-h844dp-xxhdpi")
+    fun `the ring of another person on the way has its arrow`() {
+        show(person = "me", heading = 90f)
+
+        assertArrowToTheRight("Switch to Ben")
     }
 
     private fun entry(text: String) = compose.onNode(hasText(text))

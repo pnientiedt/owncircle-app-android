@@ -147,9 +147,9 @@ fun DayScreen(
         null
     }
 
-    if (model.full && day != null) {
+    if (model.large && day != null) {
         BackHandler { model.full = false }
-        FullMap(model, day, name, color, person?.state ?: PersonState.PLACE, content, { failed = true }, map, ::title)
+        FullMap(model, day, name, color, person, content, { failed = true }, map, ::title)
         return
     }
     BackHandler(onBack = back)
@@ -244,6 +244,7 @@ private fun Head(model: DayViewModel, target: DayTarget, name: String, back: () 
                         Modifier.padding(start = 4.dp).clickable(role = Role.Button) { model.person(other.id) }
                             .semantics { contentDescription = switch },
                         size = 44.dp,
+                        heading = other.heading,
                     )
                 }
             }
@@ -440,7 +441,7 @@ private fun FullMap(
     day: Day,
     name: String,
     person: Int,
-    state: PersonState,
+    who: DayPerson?,
     content: DayMapContent?,
     failed: () -> Unit,
     map: DayMapSlot,
@@ -557,7 +558,10 @@ private fun FullMap(
                         Arrangement.spacedBy(10.dp),
                         Alignment.CenterVertically,
                     ) {
-                        PersonRing(name, person, state, name, size = 40.dp)
+                        PersonRing(
+                            name, person, who?.state ?: PersonState.PLACE, name,
+                            size = 40.dp, heading = who?.heading,
+                        )
                         Text(dateText(LocalDate.parse(day.date), "EEEdMMMM"), style = OwnType.knopf)
                     }
                 }

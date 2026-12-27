@@ -120,7 +120,9 @@ fun MapScreen(
     val style = model.styles?.let { if (LocalOwnColors.current.dark) it.dark else it.light }
     val density = LocalDensity.current
     var sheetHeight by remember { mutableStateOf(0.dp) }
-    val top = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() } + HEAD_HEIGHT
+    var headHeight by remember { mutableStateOf(0.dp) }
+    // The head with a notice or message below it covers the map further down.
+    val top = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() } + maxOf(HEAD_HEIGHT, headHeight + HEAD_SPACE)
     val content = style?.let { chosen ->
         val persons = members.mapNotNull { marker(it, colorOf[it.personId] ?: 0, now, context) }
         val occupied = members.filter { personState(it, now) == PersonState.PLACE }.mapNotNull { it.place }.toSet()
@@ -155,7 +157,8 @@ fun MapScreen(
             Modifier
                 .align(Alignment.TopStart)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(horizontal = 16.dp, vertical = 20.dp),
+                .padding(horizontal = 16.dp, vertical = 20.dp)
+                .onSizeChanged { headHeight = with(density) { it.height.toDp() } },
             Arrangement.spacedBy(8.dp),
         ) {
             Head(model, selected, mode, asOf)
@@ -255,6 +258,9 @@ fun MapScreen(
 /** What the head takes of the map, with the space around it. */
 private val HEAD_HEIGHT = 72.dp
 
+/** The space above and below what stands at the top. */
+private val HEAD_SPACE = 24.dp
+
 private fun marker(member: MemberState, color: Int, now: Long, context: android.content.Context): MapPerson? {
     val state = personState(member, now)
     val lat = member.latitude
@@ -298,6 +304,8 @@ private fun Head(model: MapViewModel, selected: String?, mode: LiveMode, asOf: L
         Box(Modifier.weight(1f)) {
             Surface(
                 onClick = { open = true },
+                // With a single circle there is nothing to choose.
+                enabled = circles.size > 1,
                 modifier = Modifier.testTag("circleField"),
                 shape = CircleShape,
                 color = colors.flaeche,

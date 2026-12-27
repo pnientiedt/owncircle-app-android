@@ -1,6 +1,10 @@
 package de.pnientiedt.owncircle.ui.parts
 
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -23,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import de.pnientiedt.owncircle.R
+import de.pnientiedt.owncircle.pixel
 import de.pnientiedt.owncircle.ui.theme.DarkColors
 import de.pnientiedt.owncircle.ui.theme.LightColors
 import de.pnientiedt.owncircle.ui.theme.OwnTheme
@@ -55,9 +60,22 @@ class PartsTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "xxhdpi")
     fun `a switch that is on is green`() {
-        assertEquals(Color(0xFF0B7466), LightColors.an)
-        assertEquals(Color(0xFF4FC3B0), DarkColors.an)
+        show { OwnSwitch(true, modifier = Modifier.testTag("switch")) }
+
+        assertEquals(Color(0xFF0B7466), compose.onNodeWithTag("switch").pixel(0.2f, 0.5f))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "xxhdpi")
+    fun `a floating round button has no border in the dark view`() {
+        compose.setContent { OwnTheme(dark = true) { RoundButton(R.drawable.ic_back, "Back", floating = true) {} } }
+
+        // Just inside the left edge, where a border would be.
+        assertEquals(DarkColors.flaeche, compose.onNodeWithContentDescription("Back").pixel(0.01f, 0.5f))
     }
 
     @Test

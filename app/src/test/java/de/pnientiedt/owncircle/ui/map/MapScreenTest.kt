@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
@@ -173,6 +174,28 @@ class MapScreenTest {
         compose.onNodeWithText("Location is switched off").performClick()
 
         assertEquals(1, openedMe)
+    }
+
+    @Test
+    fun `the camera leaves out what a notice covers too`() {
+        show()
+        val without = shown!!.covered.top
+
+        problems = listOf(StatusProblem.LOCATION_OFF)
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.waitForIdle()
+
+        val notice = compose.onNodeWithText("Location is switched off").getUnclippedBoundsInRoot()
+        assertTrue("$without less than ${shown!!.covered.top}", shown!!.covered.top > without)
+        assertTrue("${shown!!.covered.top} dp covers $notice", shown!!.covered.top >= notice.bottom.value)
+    }
+
+    @Test
+    fun `with a single circle its field opens nothing`() {
+        backend.circles.subList(1, backend.circles.size).clear()
+        show()
+
+        compose.onNodeWithTag("circleField").assertIsNotEnabled()
     }
 
     @Test
