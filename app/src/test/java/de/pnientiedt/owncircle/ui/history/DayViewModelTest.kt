@@ -157,6 +157,20 @@ class DayViewModelTest {
     }
 
     @Test
+    fun `a day that stops being shared closes the large map`() = runTest {
+        model.show("c1", "b", people, emptyMap(), "me")
+        val first = watch()
+        model.full = true
+        first.cancel()
+        clock += 61_000
+        backend.dayFailure = ApiException(403, "forbidden")
+        watch()
+
+        assertEquals(DayStatus.NOT_SHARED, model.status)
+        assertEquals(false, model.full)
+    }
+
+    @Test
     fun `without a screen nothing is loaded`() = runTest {
         show()
         testScheduler.advanceTimeBy(3_600_000)

@@ -172,6 +172,7 @@ class DayViewModel(
             if (request.value?.target != target) return
             if (e is ApiException && e.status == 403) {
                 day = null
+                full = false
                 status = DayStatus.NOT_SHARED
             } else {
                 // What was there stays; nothing is tried again by itself.

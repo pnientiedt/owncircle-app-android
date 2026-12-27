@@ -37,6 +37,9 @@ import de.pnientiedt.owncircle.tracking.TrackingConfig
 import de.pnientiedt.owncircle.tracking.TrackingState
 import de.pnientiedt.owncircle.update.Updater
 import de.pnientiedt.owncircle.update.Updates
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import de.pnientiedt.owncircle.push.ArrivalNotifier
@@ -145,9 +148,14 @@ class AppGraph private constructor(private val context: Context) {
     private val short by lazy { OkHttpClient.Builder().callTimeout(LOCALE_MILLIS, TimeUnit.MILLISECONDS).build() }
 
     /** Forgets the account and everything recorded on this device. */
+    /** How often the phone has been emptied; what a screen still holds then is of nobody. */
+    var wipes by mutableIntStateOf(0)
+        private set
+
     fun wipe() {
         session.signOut()
         forgetPerson()
+        wipes++
         syncPush()
     }
 

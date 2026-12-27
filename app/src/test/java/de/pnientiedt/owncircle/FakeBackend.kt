@@ -209,7 +209,10 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
         return personDays
     }
 
+    var notificationsFailure: Exception? = null
+
     override suspend fun notifications(): NotificationSettings {
+        notificationsFailure?.let { throw it }
         call()
         return notificationSettings
     }

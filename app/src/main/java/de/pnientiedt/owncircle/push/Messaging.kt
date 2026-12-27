@@ -8,7 +8,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.serialization.Serializable
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** What Firebase needs of this app; it comes from the server, nothing of it is built in. */
 @Serializable
@@ -45,14 +45,15 @@ class FirebaseClient(private val context: Context) : Messaging {
         FirebaseMessaging.getInstance().deleteToken().await()
     }
 
-    private suspend fun <T> Task<T>.await(): T = suspendCoroutine { continuation ->
-        addOnCompleteListener {
-            val error = it.exception
-            if (it.isSuccessful) {
-                continuation.resume(it.result)
-            } else {
-                continuation.resumeWithException(error ?: IllegalStateException("cancelled"))
-            }
+}
+
+internal suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->
+    addOnCompleteListener {
+        val error = it.exception
+        if (it.isSuccessful) {
+            continuation.resume(it.result)
+        } else {
+            continuation.resumeWithException(error ?: IllegalStateException("cancelled"))
         }
     }
 }

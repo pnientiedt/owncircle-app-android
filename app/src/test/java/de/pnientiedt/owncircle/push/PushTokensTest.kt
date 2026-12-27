@@ -112,6 +112,35 @@ class PushTokensTest {
     }
 
     @Test
+    fun `a token is deleted also when the server has dropped firebase since`() = runBlocking {
+        tokens().sync()
+        firebase = null
+        messaging.deleteFailure = IOException("offline")
+        tokens().sync()
+        assertFalse(tokens().accepts(clock + 1))
+
+        messaging.deleteFailure = null
+        tokens().sync()
+        tokens().sync()
+
+        assertEquals(listOf("delete token-1"), messaging.calls.filter { it.startsWith("delete") })
+        assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun `firebase set up again later reports a new token`() = runBlocking {
+        tokens().sync()
+        val set = firebase
+        firebase = null
+        tokens().sync()
+        firebase = set
+        tokens().sync()
+
+        assertEquals("key1" to "token-1+", sent.last())
+        assertTrue(tokens().accepts(clock + 1))
+    }
+
+    @Test
     fun `without sign in or device key nothing is asked for`() = runBlocking {
         signedIn = false
         tokens().sync()

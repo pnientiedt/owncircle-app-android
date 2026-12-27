@@ -36,6 +36,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.ViewModel
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
@@ -71,8 +72,17 @@ private const val TAB_MAP = 0
 private const val TAB_CIRCLE = 1
 private const val TAB_ME = 2
 
+/** [AppGraph.wipes] as it was when the view models of the activity were made. */
+class WipesSeen(val wipes: Int) : ViewModel()
+
 class MainActivity : ComponentActivity() {
     private val graph by lazy { AppGraph.get(this) }
+
+    private val wipesSeen by viewModels<WipesSeen> {
+        viewModelFactory {
+            initializer { WipesSeen(graph.wipes) }
+        }
+    }
 
     private val onboarding by viewModels<OnboardingViewModel> {
         viewModelFactory {
@@ -219,6 +229,8 @@ class MainActivity : ComponentActivity() {
                     val tick = rememberTick()
                     val step = remember(tick, onboarding.busy, onboarding.step) { onboarding.step }
                     var tab by rememberSaveable { mutableIntStateOf(TAB_MAP) }
+                    // Also if the activity was drawn anew while the data was deleted.
+                    LaunchedEffect(graph.wipes) { if (wipesSeen.wipes != graph.wipes) startOver() }
                     account.onSignedIn = ::signedIn
                     CompositionLocalProvider(
                         LocalLanguage provides LanguageChoice(graph.language.current, ::chooseLanguage),
@@ -461,7 +473,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Somebody else signed in: nothing the screens hold may be shown to them. */
+    /** Somebody else signed in, or the data was deleted: nothing the screens hold may be shown to them. */
     private fun startOver() {
         viewModelStore.clear()
         recreate()

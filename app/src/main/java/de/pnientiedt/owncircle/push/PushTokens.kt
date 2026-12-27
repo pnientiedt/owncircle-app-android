@@ -41,6 +41,11 @@ class PushStore(context: Context) {
         get() = preferences.getBoolean("deletionPending", false)
         set(value) = preferences.edit { putBoolean("deletionPending", value) }
 
+    /** The server has no Firebase any more; [options] are only kept to delete the token. */
+    var dropped: Boolean
+        get() = preferences.getBoolean("dropped", false)
+        set(value) = preferences.edit { putBoolean("dropped", value) }
+
     /** When the person before was forgotten; what happened earlier is not shown. */
     var since: Long
         get() = preferences.getLong("since", 0)
@@ -95,15 +100,25 @@ class PushTokens(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                return store.options
+                return store.options.takeUnless { store.dropped }
             }
             asked = true
-            store.options = answer.firebase?.let { firebase ->
+            val options = answer.firebase?.let { firebase ->
                 firebase.appIds[context.packageName]
                     ?.let { PushOptions(firebase.projectId, firebase.senderId, firebase.apiKey, it) }
             }
+            if (options != null) {
+                store.options = options
+                store.dropped = false
+            } else if (store.options != null) {
+                // The token on this phone has to go, and deleting it takes the settings.
+                store.dropped = true
+                store.told = null
+                store.deletionPending = true
+                delete()
+            }
         }
-        return store.options
+        return store.options.takeUnless { store.dropped }
     }
 
     private suspend fun delete() {
@@ -113,6 +128,10 @@ class PushTokens(
             messaging.deleteToken()
         }
         store.deletionPending = false
+        if (store.dropped) {
+            store.options = null
+            store.dropped = false
+        }
     }
 
     /** Signed out or somebody else: at once nothing is shown; [sync] deletes the token. */

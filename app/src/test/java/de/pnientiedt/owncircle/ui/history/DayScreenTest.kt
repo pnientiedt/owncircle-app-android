@@ -3,6 +3,11 @@ package de.pnientiedt.owncircle.ui.history
 import android.app.Application
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -14,7 +19,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -66,8 +71,15 @@ class DayScreenTest {
     private var shown: DayMapContent? = null
     private var interactive: Boolean? = null
 
-    private fun show(person: String = "b", back: Boolean = true, fontScale: Float = 1f) {
-        val people = listOf(DayPerson("me", "Alex", 0, PersonState.PLACE), DayPerson("b", "Ben", 1, PersonState.MOVING))
+    private var maps = 0
+
+    private fun show(
+        person: String = "b",
+        back: Boolean = true,
+        fontScale: Float = 1f,
+        others: List<DayPerson> = emptyList(),
+    ) {
+        val people = listOf(DayPerson("me", "Alex", 0, PersonState.PLACE), DayPerson("b", "Ben", 1, PersonState.MOVING)) + others
         model.show("c1", person, people, mapOf("home" to 0), "me")
         if (back) model.date(date)
         compose.setContent {
@@ -81,6 +93,10 @@ class DayScreenTest {
                     map = { content, free, _, _, _ ->
                         shown = content
                         interactive = free
+                        DisposableEffect(Unit) {
+                            maps++
+                            onDispose {}
+                        }
                         Text("the map")
                     },
                 )
@@ -92,7 +108,7 @@ class DayScreenTest {
 
     private fun entry(text: String) = compose.onNode(hasText(text))
 
-    private fun scrollTo(text: String) = compose.onNode(hasScrollAction()).performScrollToNode(hasText(text))
+    private fun scrollTo(text: String) = compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
 
     @Test
     fun `with large text the arrows of the date keep their size, and a way is written below its name`() {
@@ -103,6 +119,49 @@ class DayScreenTest {
         val title = compose.onNodeWithText("On the way", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val detail = compose.onNodeWithText("14 km in 25 min", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("$detail below $title", detail.top >= title.bottom)
+    }
+
+    @Test
+    fun `with many people the name stays and every ring can be reached`() {
+        show(others = (1..8).map { DayPerson("p$it", "Person $it", it, PersonState.PLACE) })
+
+        compose.onNodeWithText("Ben").assertIsDisplayed()
+        assertTrue(compose.onNodeWithText("Ben").getUnclippedBoundsInRoot().let { it.right - it.left } > 0.dp)
+        compose.onNodeWithContentDescription("Switch to Person 8").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals("p8", model.open!!.personId)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h200dp")
+    fun `the map of the ring is kept while it is scrolled out of sight`() {
+        show()
+        scrollTo("Show large map")
+        compose.waitForIdle()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        compose.waitForIdle()
+
+        assertEquals(1, maps)
+    }
+
+    @Test
+    @Config(qualifiers = "w844dp-h390dp")
+    fun `in landscape and with large text everything on the large map can be reached`() {
+        show(fontScale = 2f)
+        scrollTo("Show large map")
+        compose.onNodeWithText("Show large map").performClick()
+        compose.waitForIdle()
+
+        val back = compose.onNodeWithContentDescription("Back to the day ring").assertIsDisplayed()
+        for (button in listOf("Zoom in", "Zoom out", "Show the whole day")) {
+            compose.onNodeWithContentDescription(button).assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            val bounds = compose.onNodeWithContentDescription(button).getUnclippedBoundsInRoot()
+            assertTrue("$button at $bounds", bounds.top >= 0.dp && bounds.bottom <= 390.dp)
+        }
+        for (button in listOf("Previous section", "Next section")) {
+            compose.onNodeWithContentDescription(button).performScrollTo().assertIsDisplayed()
+            val bounds = compose.onNodeWithContentDescription(button).getUnclippedBoundsInRoot()
+            assertTrue("$button at $bounds", bounds.top >= back.getUnclippedBoundsInRoot().bottom)
+        }
     }
 
     @Test

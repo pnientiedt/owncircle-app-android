@@ -3,6 +3,13 @@ package de.pnientiedt.owncircle.ui
 import de.pnientiedt.owncircle.FakePasswordAuth
 import androidx.compose.ui.test.hasClickAction
 import android.app.Application
+import androidx.compose.ui.test.hasScrollToIndexAction
+import java.util.Base64
+import java.io.IOException
+import kotlinx.coroutines.runBlocking
+import androidx.compose.ui.test.performScrollTo
+import de.pnientiedt.owncircle.account.Tokens
+import de.pnientiedt.owncircle.api.Member
 import de.pnientiedt.owncircle.api.MemberState
 import androidx.compose.ui.test.assertIsSelected
 import de.pnientiedt.owncircle.api.Day
@@ -274,13 +281,7 @@ class MainActivityTest {
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             // The settings of the server come from another thread, which waitForIdle does not see.
-            runCatching { compose.waitUntil(5_000) { connector.open == 1 } }.onFailure {
-                throw AssertionError(
-                    "DIAG me=${backend.meCalls} state=${backend.stateCalls} conn=${connector.connections}/${connector.closed} " +
-                        Thread.getAllStackTraces().entries.filter { e -> e.value.any { f -> f.className.startsWith("de.pnientiedt") } }
-                            .joinToString { e -> e.key.name + e.value.take(30).joinToString() },
-                )
-            }
+            compose.waitUntil(5_000) { connector.open == 1 }
 
             scenario.moveToState(Lifecycle.State.CREATED)
             compose.waitForIdle()
@@ -364,9 +365,9 @@ class MainActivityTest {
             val person = hasText("Alex", substring = true) and hasClickAction()
             compose.waitUntil(5_000) { compose.onAllNodes(person).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(person).performClick()
-            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Cottage"))
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Cottage"))
             compose.onNode(hasText("Cottage")).performClick()
-            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Show large map"))
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Show large map"))
             compose.onNodeWithText("Show large map").performClick()
 
             scenario.recreate()
@@ -378,8 +379,58 @@ class MainActivityTest {
             compose.waitForIdle()
 
             compose.onNodeWithContentDescription("Back to the day ring").assertDoesNotExist()
-            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Cottage"))
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Cottage"))
             compose.onNode(hasText("Cottage")).assertIsSelected()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp")
+    fun `after deleting one's data the same person starts with nothing from before`() = afterDeleting("me")
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp")
+    fun `after deleting one's data somebody else starts with nothing of the old account`() = afterDeleting("other")
+
+    private fun afterDeleting(next: String) {
+        AppPrefs(app).onboarded = true
+        val backend = FakeBackend().apply {
+            circle()
+            circles.replaceAll { it.copy(members = it.members + Member("a", "Anna", 1)) }
+        }
+        AppGraph.get(app).backend = backend
+        signIn("me")
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithText("Circle").performClick()
+            compose.onNodeWithText("Notifications").performClick()
+            compose.onNodeWithText("When Anna").assertExists()
+            compose.onNodeWithText("Me").performClick()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Delete my data"))
+            compose.onNodeWithText("Delete my data").performClick()
+            compose.onNodeWithText("Confirm").performClick()
+            compose.waitForIdle()
+            assertTrue("deleteMe" in backend.calls)
+
+            // Signing in again, on a new account.
+            backend.consent = null
+            backend.notificationsFailure = IOException("offline")
+            signIn(next)
+            AppPrefs(app).onboarded = true
+            scenario.moveToState(Lifecycle.State.CREATED)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.waitForIdle()
+
+            compose.onNodeWithText("Your circle can now see your day too").assertExists()
+            compose.onNodeWithText("Not now").performScrollTo().performClick()
+            compose.onNodeWithText("Circle").performClick()
+            compose.onNodeWithText("Notifications").performClick()
+            compose.onNodeWithText("When Anna").assertDoesNotExist()
+        }
+    }
+
+    private fun signIn(person: String) {
+        val claims = Base64.getUrlEncoder().encodeToString("""{"sub":"$person"}""".toByteArray())
+        runBlocking { AppGraph.get(app).session.accept(Tokens("x.$claims.y", "r", Long.MAX_VALUE)) }
     }
 }

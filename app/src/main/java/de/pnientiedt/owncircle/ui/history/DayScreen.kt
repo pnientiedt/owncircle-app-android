@@ -28,6 +28,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +86,7 @@ import java.time.format.DateTimeFormatter
 
 private const val ATTRIBUTION = "© OpenStreetMap, OpenFreeMap"
 private const val LARGE_TEXT = 1.3f
+private val LOW_HEIGHT = 560.dp
 
 /** The day of a person: a ring around a fixed map and a list; or the large map with a strip. */
 @Composable
@@ -131,15 +140,23 @@ fun DayScreen(
                 IconButton(back, Modifier.size(48.dp)) {
                     Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
                 }
-                Text(name, Modifier.weight(1f).padding(start = 4.dp), style = OwnType.titel, maxLines = 1)
-                model.people.filter { it.id != target.personId }.forEach { other ->
-                    val switch = stringResource(R.string.day_switch_to, other.name)
-                    PersonRing(
-                        other.name, other.color, other.state, switch,
-                        Modifier.padding(start = 4.dp).clickable(role = Role.Button) { model.person(other.id) }
-                            .semantics { contentDescription = switch },
-                        size = 44.dp,
-                    )
+                Text(
+                    name, Modifier.widthIn(max = 180.dp).padding(horizontal = 4.dp),
+                    style = OwnType.titel, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                // Scrolls, so that many people do not push the name or each other off the screen.
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        model.people.filter { it.id != target.personId }.forEach { other ->
+                            val switch = stringResource(R.string.day_switch_to, other.name)
+                            PersonRing(
+                                other.name, other.color, other.state, switch,
+                                Modifier.padding(start = 4.dp).clickable(role = Role.Button) { model.person(other.id) }
+                                    .semantics { contentDescription = switch },
+                                size = 44.dp,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -250,6 +267,12 @@ private fun Ring(
     failed: () -> Unit,
     map: DayMapSlot,
 ) {
+    // Kept while scrolled out of sight: a new map loads its style again.
+    val pinnable = LocalPinnableContainer.current
+    DisposableEffect(pinnable) {
+        val pin = pinnable?.pin()
+        onDispose { pin?.release() }
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth(0.9f).aspectRatio(1f), contentAlignment = Alignment.Center) {
             Surface(Modifier.fillMaxSize(0.76f).clip(CircleShape), color = LocalOwnColors.current.spur) {
@@ -375,7 +398,11 @@ private fun FullMap(
         if (current.kind == "trip") "$range · ${distance(current.meters ?: 0, context.textLocale())}" else range
     }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Not enough height for the buttons above the panel: in landscape, or with large text.
+        val low = maxHeight < LOW_HEIGHT
+        // Below the back button and the title.
+        val room = maxHeight - 96.dp
         if (content != null) {
             map(content.copy(viewKey = "${content.viewKey}:$whole"), true, zoom, failed, Modifier.fillMaxSize())
         } else {
@@ -392,20 +419,22 @@ private fun FullMap(
                 )
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter).padding(12.dp), horizontalAlignment = Alignment.End) {
+        val buttons = @Composable {
             RoundButton(R.drawable.ic_plus, R.string.day_zoom_in) { zoom = Zoom(zoom.request + 1, 1) }
             RoundButton(R.drawable.ic_minus, R.string.day_zoom_out) { zoom = Zoom(zoom.request + 1, -1) }
             RoundButton(R.drawable.ic_all, R.string.day_show_all) {
                 model.select(null)
                 whole++
             }
+        }
+        val panel = @Composable { modifier: Modifier ->
             Surface(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier,
                 shape = MaterialTheme.shapes.extraLarge,
                 color = colors.flaeche,
                 shadowElevation = 4.dp,
             ) {
-                Column(Modifier.padding(16.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
                     DayBar(
                         dayParts(day.segments, model.zone()), person, model.places,
                         Modifier.clearAndSetSemantics {}, height = 24.dp, selected = model.selected,
@@ -428,6 +457,17 @@ private fun FullMap(
                     }
                     Text(ATTRIBUTION, style = OwnType.menue, color = colors.leise)
                 }
+            }
+        }
+        if (low) {
+            Row(Modifier.align(Alignment.BottomCenter).padding(12.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
+                panel(Modifier.weight(1f).heightIn(max = room))
+                Column { buttons() }
+            }
+        } else {
+            Column(Modifier.align(Alignment.BottomCenter).padding(12.dp), horizontalAlignment = Alignment.End) {
+                buttons()
+                panel(Modifier.fillMaxWidth().padding(top = 8.dp))
             }
         }
     }
