@@ -132,7 +132,8 @@ class MapViewModel(
         }
         attempt {
             val mine = backend.me().circles
-            val known = circles.orEmpty().map { it.id } + listOfNotNull(_selected.value)
+            // Also circles looked at before a restart, of which only the kept state knows.
+            val known = circles.orEmpty().map { it.id } + listOfNotNull(_selected.value) + live.kept()
             circles = mine
             (known - mine.map { it.id }.toSet()).distinct().forEach(::left)
             val id = _selected.value ?: mine.firstOrNull()?.id ?: return@attempt

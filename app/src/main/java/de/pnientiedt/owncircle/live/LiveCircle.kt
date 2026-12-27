@@ -44,12 +44,16 @@ interface LiveCache {
     fun load(circleId: String): Snapshot?
     fun save(circleId: String, snapshot: Snapshot)
     fun remove(circleId: String)
+
+    /** The circles something is kept of. */
+    fun circles(): Set<String>
 }
 
 private object NoCache : LiveCache {
     override fun load(circleId: String): Snapshot? = null
     override fun save(circleId: String, snapshot: Snapshot) = Unit
     override fun remove(circleId: String) = Unit
+    override fun circles() = emptySet<String>()
 }
 
 /** Keeps the last state on the phone, so that it is there at once, with its real times. Never backed up. */
@@ -57,17 +61,20 @@ class PreferencesLiveCache(context: Context) : LiveCache {
     private val preferences = context.getSharedPreferences("live", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
-    override fun load(circleId: String): Snapshot? = preferences.getString("state-$circleId", null)
+    override fun load(circleId: String): Snapshot? = preferences.getString(STATE + circleId, null)
         ?.let { runCatching { json.decodeFromString<Snapshot>(it) }.getOrNull() }
 
     override fun save(circleId: String, snapshot: Snapshot) =
-        preferences.edit { putString("state-$circleId", json.encodeToString(snapshot)) }
+        preferences.edit { putString(STATE + circleId, json.encodeToString(snapshot)) }
 
-    override fun remove(circleId: String) = preferences.edit { remove("state-$circleId") }
+    override fun remove(circleId: String) = preferences.edit { remove(STATE + circleId) }
+
+    override fun circles() = preferences.all.keys.filter { it.startsWith(STATE) }.map { it.removePrefix(STATE) }.toSet()
 
     fun clear() = preferences.edit { clear() }
 }
 
+private const val STATE = "state-"
 private const val POLL_MILLIS = 30_000L
 private const val RENEW_BEFORE_MILLIS = 5 * 60_000L
 
@@ -126,6 +133,9 @@ class LiveCircle(
         job?.cancel()
         job = null
     }
+
+    /** The circles something is kept of on this phone. */
+    fun kept() = cache.circles()
 
     /** The person is not in this circle any more: nothing of it stays on the phone. */
     fun forget(circleId: String) {

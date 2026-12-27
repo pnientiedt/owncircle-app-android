@@ -67,6 +67,8 @@ class MainActivity : ComponentActivity() {
     private val onboarding by viewModels<OnboardingViewModel> {
         viewModelFactory {
             initializer {
+                // In locals: a view model outlives its activity and must not hold on to it.
+                val graph = graph
                 val app = applicationContext
                 OnboardingViewModel(
                     graph.backend, graph.session, graph.registration, graph.prefs,
@@ -79,6 +81,7 @@ class MainActivity : ComponentActivity() {
     private val status by viewModels<StatusViewModel> {
         viewModelFactory {
             initializer {
+                val graph = graph
                 val app = applicationContext
                 StatusViewModel(
                     StateStore(app), graph.deviceStore, graph.queue::count, { deviceState(app) }, graph.registration,
@@ -91,10 +94,11 @@ class MainActivity : ComponentActivity() {
     private val circle by viewModels<CircleViewModel> {
         viewModelFactory {
             initializer {
+                val graph = graph
                 CircleViewModel(
                     graph.backend, graph.api.serverUrl, graph::reloadPlaces,
                     PairingClient(homeWifi(applicationContext))::deliver, graph.prefs, names::ask,
-                    onLeft = { map.left(it) },
+                    onLeft = map::left,
                 )
             }
         }
@@ -103,6 +107,7 @@ class MainActivity : ComponentActivity() {
     private val places by viewModels<PlacesViewModel> {
         viewModelFactory {
             initializer {
+                val graph = graph
                 val app = applicationContext
                 PlacesViewModel(
                     graph.backend,
@@ -118,6 +123,7 @@ class MainActivity : ComponentActivity() {
     private val settings by viewModels<SettingsViewModel> {
         viewModelFactory {
             initializer {
+                val graph = graph
                 val app = applicationContext
                 SettingsViewModel(
                     graph.backend, graph.session, { TrackingService.stop(app) }, graph::wipe,

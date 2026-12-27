@@ -56,6 +56,8 @@ class LiveCircleTest {
             override fun remove(circleId: String) {
                 kept -= circleId
             }
+
+            override fun circles() = kept.keys.toSet()
         },
     )
 

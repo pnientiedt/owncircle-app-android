@@ -73,6 +73,7 @@ class MapScreenTest {
         override fun remove(circleId: String) {
             kept -= circleId
         }
+        override fun circles() = kept.keys.toSet()
     }
 
     /** The screen goes away and comes again. */
@@ -308,5 +309,15 @@ class MapScreenTest {
 
         compose.onNodeWithText("Alex").assertDoesNotExist()
         assertEquals(emptyMap<String, Snapshot>(), cache.kept)
+    }
+
+    @Test
+    fun `the cache of a circle viewed earlier is dropped once one was removed from it elsewhere`() {
+        // After a restart only the chosen circle is known; the other one was looked at before.
+        val cache = MemoryCache()
+        cache.kept["old"] = Snapshot(listOf(member("z", "Zoe")), now)
+        show(model(cache))
+
+        assertEquals(setOf("c1"), cache.kept.keys)
     }
 }
