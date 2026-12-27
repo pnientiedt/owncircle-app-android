@@ -3,6 +3,12 @@ package de.pnientiedt.owncircle.ui
 import de.pnientiedt.owncircle.FakePasswordAuth
 import androidx.compose.ui.test.hasClickAction
 import android.app.Application
+import de.pnientiedt.owncircle.api.MemberState
+import androidx.compose.ui.test.assertIsSelected
+import de.pnientiedt.owncircle.api.Day
+import de.pnientiedt.owncircle.api.Segment
+import java.time.LocalDate
+import java.time.ZoneId
 import android.content.Intent
 import de.pnientiedt.owncircle.push.EXTRA_CIRCLE
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -335,6 +341,45 @@ class MainActivityTest {
             compose.onNodeWithText("Report arrivals and departures").assertExists()
             compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithText("Places").assertExists()
+        }
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w390dp-h844dp")
+    fun `the day, the selection and the large map survive turning the phone, back closes the large map`() {
+        AppPrefs(app).onboarded = true
+        val today = LocalDate.now()
+        val start = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        AppGraph.get(app).backend = FakeBackend().apply {
+            circle()
+            states += MemberState("me", "Alex")
+            days["me/$today"] = Day(
+                "me", "$today", start, start + 86_400_000,
+                listOf(Segment("stay", start, start + 3_600_000, "h", "Cottage", lat = 1.0, lon = 2.0)),
+            )
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            // The settings of the server come from another thread, which waitForIdle does not see.
+            val person = hasText("Alex", substring = true) and hasClickAction()
+            compose.waitUntil(5_000) { compose.onAllNodes(person).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(person).performClick()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Cottage"))
+            compose.onNode(hasText("Cottage")).performClick()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Show large map"))
+            compose.onNodeWithText("Show large map").performClick()
+
+            scenario.recreate()
+            compose.waitForIdle()
+
+            compose.onNodeWithContentDescription("Back to the day ring").assertExists()
+            compose.onNodeWithText("Cottage").assertExists()
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+
+            compose.onNodeWithContentDescription("Back to the day ring").assertDoesNotExist()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Cottage"))
+            compose.onNode(hasText("Cottage")).assertIsSelected()
         }
     }
 }
