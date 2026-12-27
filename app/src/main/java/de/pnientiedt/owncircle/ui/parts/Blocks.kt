@@ -182,7 +182,7 @@ fun Field(
             value,
             change,
             Modifier.fillMaxWidth().testTag("field").semantics { contentDescription = label },
-            textStyle = OwnType.eingabe.copy(color = colors.text),
+            textStyle = OwnType.eingabe.copy(color = colors.text, fontWeight = FontWeight.SemiBold),
             keyboardOptions = keyboard,
             singleLine = true,
             cursorBrush = SolidColor(colors.link),

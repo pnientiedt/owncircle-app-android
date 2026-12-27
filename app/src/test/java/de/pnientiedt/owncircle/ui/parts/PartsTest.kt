@@ -3,6 +3,9 @@ package de.pnientiedt.owncircle.ui.parts
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import androidx.compose.material3.Text
@@ -113,6 +116,16 @@ class PartsTest {
         val label = compose.onNodeWithText("Name", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val text = compose.onNodeWithText("Home", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("$label above $text", label.bottom <= text.top)
+    }
+
+    @Test
+    fun `what a field holds is semi-bold, as in the design`() {
+        compose.setContent { OwnTheme { Field("Name", "Home", {}) } }
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithContentDescription("Name").fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        assertEquals(FontWeight.SemiBold, layouts.single().layoutInput.style.fontWeight)
     }
 
     @Test
