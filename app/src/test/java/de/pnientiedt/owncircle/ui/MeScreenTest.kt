@@ -31,6 +31,7 @@ import de.pnientiedt.owncircle.api.KeyInfo
 import de.pnientiedt.owncircle.api.Member
 import de.pnientiedt.owncircle.api.PersonUsage
 import de.pnientiedt.owncircle.api.UsageReport
+import de.pnientiedt.owncircle.await
 import de.pnientiedt.owncircle.pixel
 import de.pnientiedt.owncircle.shows
 import de.pnientiedt.owncircle.service.EventLog
@@ -238,7 +239,7 @@ class MeScreenTest {
      * server, which come from another thread, which waitForIdle does not see.
      */
     private fun awaitOwnColor() {
-        compose.waitUntil(5_000) { keptColor() == 2 }
+        compose.await { keptColor() == 2 }
         compose.waitForIdle()
     }
 

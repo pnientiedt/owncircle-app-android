@@ -2,7 +2,6 @@ package de.pnientiedt.owncircle.ui
 
 import android.app.Application
 import android.content.Intent
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -26,6 +25,7 @@ import de.pnientiedt.owncircle.FakePasswordAuth
 import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.account.Tokens
 import de.pnientiedt.owncircle.api.Day
+import de.pnientiedt.owncircle.await
 import de.pnientiedt.owncircle.api.Invitation
 import de.pnientiedt.owncircle.api.Member
 import de.pnientiedt.owncircle.api.MemberState
@@ -61,13 +61,6 @@ class MainActivityTest {
 
     private val app = ApplicationProvider.getApplicationContext<Application>()
 
-    /**
-     * For what the map shows once it has loaded: it asks for the settings of the server first, which
-     * come from another thread, which waitForIdle does not see.
-     */
-    private fun await(node: SemanticsMatcher) =
-        compose.waitUntil(5_000) { compose.onAllNodes(node).fetchSemanticsNodes().isNotEmpty() }
-
     @Test
     fun `a new install starts with the sign in`() {
         ActivityScenario.launch(MainActivity::class.java).use {
@@ -82,7 +75,7 @@ class MainActivityTest {
         AppGraph.get(app).backend = FakeBackend()
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            await(hasText("You are not in a circle yet."))
+            compose.await(hasText("You are not in a circle yet."))
             compose.onNodeWithText("Circle").performClick()
             compose.onNodeWithText("Create circle").assertExists()
             compose.onNodeWithText("Me").performClick()
@@ -316,8 +309,8 @@ class MainActivityTest {
         AppGraph.get(app).connector = connector
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            // The settings of the server come from another thread, which waitForIdle does not see.
-            compose.waitUntil(5_000) { connector.open == 1 }
+            // The map asks for the settings of the server first, which come from another thread.
+            compose.await { connector.open == 1 }
 
             scenario.moveToState(Lifecycle.State.CREATED)
             compose.waitForIdle()
@@ -354,7 +347,7 @@ class MainActivityTest {
         val intent = Intent(app, MainActivity::class.java).putExtra(EXTRA_CIRCLE, "c2")
 
         ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-            await(hasText("Friends"))
+            compose.await(hasText("Friends"))
             // Also while the app is open, on whatever page.
             compose.onNodeWithText("Me").performClick()
             scenario.onActivity { activity ->
@@ -398,8 +391,9 @@ class MainActivityTest {
         }
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            // The map asks for the settings of the server first, which come from another thread.
             val person = hasText("Alex", substring = true) and hasClickAction()
-            await(person)
+            compose.await(person)
             compose.onNode(person).performClick()
             compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Cottage"))
             compose.onNode(hasText("Cottage")).performClick()

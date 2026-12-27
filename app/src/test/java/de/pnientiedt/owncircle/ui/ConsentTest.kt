@@ -20,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.account.AppPrefs
+import de.pnientiedt.owncircle.await
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -60,13 +61,12 @@ class ConsentTest {
         compose.onNodeWithText(title).assertDoesNotExist()
         // The map asks for the settings of the server first, which come from another thread, which
         // waitForIdle does not see: only then does it look for the circles.
-        val map = hasText("You are not in a circle yet.")
-        compose.waitUntil(5_000) { compose.onAllNodes(map).fetchSemanticsNodes().isNotEmpty() }
+        compose.await(hasText("You are not in a circle yet."))
         val asked = backend.meCalls
 
         scenario.moveToState(Lifecycle.State.CREATED)
         scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.waitUntil(5_000) { backend.meCalls > asked }
+        compose.await { backend.meCalls > asked }
         compose.waitForIdle()
 
         compose.onNodeWithText(title).assertDoesNotExist()
