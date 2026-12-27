@@ -61,6 +61,7 @@ fun MapScreen(
     openStatus: () -> Unit,
     openCircle: () -> Unit,
     signIn: (SignInMethod) -> Unit = {},
+    openDay: (String) -> Unit = {},
     map: MapSlot = { content, camera, failed, modifier -> NativeMap(content, camera, failed, modifier) },
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -155,7 +156,18 @@ fun MapScreen(
                         }
                     }
                 }
-                if (members.isNotEmpty()) item { Text(stringResource(R.string.today), style = OwnType.abschnitt) }
+                if (members.isNotEmpty()) {
+                    item {
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                            Text(stringResource(R.string.today), style = OwnType.abschnitt)
+                            Text(
+                                stringResource(R.string.tap_for_day),
+                                style = OwnType.klein,
+                                color = LocalOwnColors.current.leise,
+                            )
+                        }
+                    }
+                }
                 members.forEach { member ->
                     item(member.personId) {
                         PersonRow(
@@ -164,7 +176,7 @@ fun MapScreen(
                             now,
                             dayParts(model.today[member.personId].orEmpty(), ZoneId.systemDefault()),
                             placeColors,
-                        ) { camera = Camera(camera.request + 1, member.personId) }
+                        ) { openDay(member.personId) }
                     }
                 }
             }
@@ -236,14 +248,14 @@ private fun PersonRow(
     now: Long,
     day: List<DayPart>,
     places: Map<String, Int>,
-    focus: () -> Unit,
+    open: () -> Unit,
 ) {
     val context = LocalContext.current
     val status = statusText(context, member, now)
     val age = member.lastSeen?.let { ageText(now - it) }
     val battery = member.battery?.let { "$it %" }
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = focus).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = open).padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         PersonRing(

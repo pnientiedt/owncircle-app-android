@@ -3,6 +3,22 @@ package de.pnientiedt.owncircle.ui
 import de.pnientiedt.owncircle.FakePasswordAuth
 import androidx.compose.ui.test.hasClickAction
 import android.app.Application
+import androidx.compose.ui.test.hasScrollToIndexAction
+import java.util.Base64
+import java.io.IOException
+import kotlinx.coroutines.runBlocking
+import androidx.compose.ui.test.performScrollTo
+import de.pnientiedt.owncircle.account.Tokens
+import de.pnientiedt.owncircle.api.Member
+import de.pnientiedt.owncircle.api.MemberState
+import androidx.compose.ui.test.assertIsSelected
+import de.pnientiedt.owncircle.api.Day
+import de.pnientiedt.owncircle.api.Segment
+import java.time.LocalDate
+import java.time.ZoneId
+import android.content.Intent
+import de.pnientiedt.owncircle.push.EXTRA_CIRCLE
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -264,8 +280,8 @@ class MainActivityTest {
         AppGraph.get(app).connector = connector
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            compose.waitForIdle()
-            assertEquals(1, connector.open)
+            // The settings of the server come from another thread, which waitForIdle does not see.
+            compose.waitUntil(5_000) { connector.open == 1 }
 
             scenario.moveToState(Lifecycle.State.CREATED)
             compose.waitForIdle()
@@ -289,5 +305,132 @@ class MainActivityTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { assertNull(it.actionBar) }
         }
+    }
+
+    @Test
+    fun `a tapped notification opens the map of its circle`() {
+        AppPrefs(app).onboarded = true
+        AppGraph.get(app).backend = FakeBackend().apply {
+            circle("c1", "me")
+            circle("c2", "me")
+            circles.replaceAll { if (it.id == "c2") it.copy(name = "Friends") else it }
+        }
+        val intent = Intent(app, MainActivity::class.java).putExtra(EXTRA_CIRCLE, "c2")
+
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+            compose.onNodeWithText("Friends ▾").assertExists()
+            // Also while the app is open, on whatever page.
+            compose.onNodeWithText("Me").performClick()
+            scenario.onActivity { activity ->
+                MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java)
+                    .apply { isAccessible = true }
+                    .invoke(activity, Intent(app, MainActivity::class.java).putExtra(EXTRA_CIRCLE, "c1"))
+            }
+            compose.waitForIdle()
+            compose.onNodeWithText("Family ▾").assertExists()
+        }
+    }
+
+    @Test
+    fun `the notifications are a page of the circle`() {
+        AppPrefs(app).onboarded = true
+        AppGraph.get(app).backend = FakeBackend().apply { circle() }
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.onNodeWithText("Circle").performClick()
+            compose.onNodeWithText("Notifications").performClick()
+            compose.onNodeWithText("Report arrivals and departures").assertExists()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithText("Places").assertExists()
+        }
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(qualifiers = "w390dp-h844dp")
+    fun `the day, the selection and the large map survive turning the phone, back closes the large map`() {
+        AppPrefs(app).onboarded = true
+        val today = LocalDate.now()
+        val start = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        AppGraph.get(app).backend = FakeBackend().apply {
+            circle()
+            states += MemberState("me", "Alex")
+            days["me/$today"] = Day(
+                "me", "$today", start, start + 86_400_000,
+                listOf(Segment("stay", start, start + 3_600_000, "h", "Cottage", lat = 1.0, lon = 2.0)),
+            )
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            // The settings of the server come from another thread, which waitForIdle does not see.
+            val person = hasText("Alex", substring = true) and hasClickAction()
+            compose.waitUntil(5_000) { compose.onAllNodes(person).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(person).performClick()
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Cottage"))
+            compose.onNode(hasText("Cottage")).performClick()
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Show large map"))
+            compose.onNodeWithText("Show large map").performClick()
+
+            scenario.recreate()
+            compose.waitForIdle()
+
+            compose.onNodeWithContentDescription("Back to the day ring").assertExists()
+            compose.onNodeWithText("Cottage").assertExists()
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+
+            compose.onNodeWithContentDescription("Back to the day ring").assertDoesNotExist()
+            compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Cottage"))
+            compose.onNode(hasText("Cottage")).assertIsSelected()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp")
+    fun `after deleting one's data the same person starts with nothing from before`() = afterDeleting("me")
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp")
+    fun `after deleting one's data somebody else starts with nothing of the old account`() = afterDeleting("other")
+
+    private fun afterDeleting(next: String) {
+        AppPrefs(app).onboarded = true
+        val backend = FakeBackend().apply {
+            circle()
+            circles.replaceAll { it.copy(members = it.members + Member("a", "Anna", 1)) }
+        }
+        AppGraph.get(app).backend = backend
+        signIn("me")
+
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            compose.onNodeWithText("Circle").performClick()
+            compose.onNodeWithText("Notifications").performClick()
+            compose.onNodeWithText("When Anna").assertExists()
+            compose.onNodeWithText("Me").performClick()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Delete my data"))
+            compose.onNodeWithText("Delete my data").performClick()
+            compose.onNodeWithText("Confirm").performClick()
+            compose.waitForIdle()
+            assertTrue("deleteMe" in backend.calls)
+
+            // Signing in again, on a new account.
+            backend.consent = null
+            backend.notificationsFailure = IOException("offline")
+            signIn(next)
+            AppPrefs(app).onboarded = true
+            scenario.moveToState(Lifecycle.State.CREATED)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.waitForIdle()
+
+            compose.onNodeWithText("Your circle can now see your day too").assertExists()
+            compose.onNodeWithText("Not now").performScrollTo().performClick()
+            compose.onNodeWithText("Circle").performClick()
+            compose.onNodeWithText("Notifications").performClick()
+            compose.onNodeWithText("When Anna").assertDoesNotExist()
+        }
+    }
+
+    private fun signIn(person: String) {
+        val claims = Base64.getUrlEncoder().encodeToString("""{"sub":"$person"}""".toByteArray())
+        runBlocking { AppGraph.get(app).session.accept(Tokens("x.$claims.y", "r", Long.MAX_VALUE)) }
     }
 }

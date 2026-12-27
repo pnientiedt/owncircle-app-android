@@ -5,6 +5,11 @@ import de.pnientiedt.owncircle.account.AuthResult
 import de.pnientiedt.owncircle.account.PasswordAuth
 import de.pnientiedt.owncircle.account.SignInRequired
 import de.pnientiedt.owncircle.api.Backend
+import de.pnientiedt.owncircle.api.Addresses
+import de.pnientiedt.owncircle.api.UsageReport
+import de.pnientiedt.owncircle.api.PersonUsageReply
+import de.pnientiedt.owncircle.api.NotificationSettings
+import de.pnientiedt.owncircle.api.Day
 import de.pnientiedt.owncircle.api.Circle
 import de.pnientiedt.owncircle.api.CircleRef
 import de.pnientiedt.owncircle.api.DeleteReply
@@ -20,10 +25,35 @@ import de.pnientiedt.owncircle.api.NewKey
 import de.pnientiedt.owncircle.api.Person
 import de.pnientiedt.owncircle.api.PlaceInput
 import de.pnientiedt.owncircle.live.StreamConnector
+import de.pnientiedt.owncircle.push.Messaging
+import de.pnientiedt.owncircle.push.PushOptions
 import de.pnientiedt.owncircle.pairing.Handover
 import de.pnientiedt.owncircle.pairing.PairingCode
 import de.pnientiedt.owncircle.tracking.Place
 import kotlinx.coroutines.CompletableDeferred
+
+/** Firebase in memory. */
+class FakeMessaging : Messaging {
+    var current = "token-1"
+    val calls = mutableListOf<String>()
+    var tokenFailure: Exception? = null
+    var deleteFailure: Exception? = null
+
+    override fun start(options: PushOptions) {
+        calls += "start ${options.appId}"
+    }
+
+    override suspend fun token(): String {
+        tokenFailure?.let { throw it }
+        return current
+    }
+
+    override suspend fun deleteToken() {
+        deleteFailure?.let { throw it }
+        calls += "delete $current"
+        current = "$current+"
+    }
+}
 
 /** For the tests that pair nothing. */
 val noHandOver: suspend (PairingCode, String, String) -> Handover = { _, _, _ -> error("no pairing here") }
@@ -112,6 +142,30 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     /** null: a backend that does not say. */
     var nameChosen: Boolean? = true
 
+    var consent: Boolean? = false
+    var admin = false
+
+    /** Days by "personId/date"; a day without entry is a day without data. */
+    val days = mutableMapOf<String, Day>()
+    val dayCalls = mutableListOf<String>()
+    var dayFailure: Exception? = null
+
+    /** While set for a "personId/date", that day waits for it. */
+    val dayGates = mutableMapOf<String, CompletableDeferred<Unit>>()
+    val addressCalls = mutableListOf<String>()
+    var addressReply = Addresses(emptyList(), false)
+    var addressFailure: Exception? = null
+    var addressGate: CompletableDeferred<Unit>? = null
+
+    var notificationSettings = NotificationSettings(true, emptyList())
+
+    /** Reports by month; a month without one fails like a missing page. */
+    val reports = mutableMapOf<String, UsageReport>()
+    val usageCalls = mutableListOf<String>()
+    var usageFailure: Exception? = null
+    val usageGates = mutableMapOf<String, CompletableDeferred<Unit>>()
+    var personDays = PersonUsageReply(emptyList())
+
     /** How often the person was asked for. */
     var meCalls = 0
 
@@ -139,7 +193,54 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
         meCalls++
         call()
         val refs = circles.map { CircleRef(it.id, it.name, it.ownerId == "me") }
-        return Me("me", name, "alex@example.org", refs, invitations.toList(), nameChosen)
+        return Me("me", name, "alex@example.org", refs, invitations.toList(), nameChosen, consent, admin)
+    }
+
+    override suspend fun usage(month: String): UsageReport {
+        usageCalls += month
+        usageGates[month]?.await()
+        usageFailure?.let { throw it }
+        return reports[month] ?: UsageReport(month)
+    }
+
+    override suspend fun personUsage(personId: String, month: String): PersonUsageReply {
+        usageCalls += "$personId/$month"
+        usageFailure?.let { throw it }
+        return personDays
+    }
+
+    var notificationsFailure: Exception? = null
+
+    override suspend fun notifications(): NotificationSettings {
+        notificationsFailure?.let { throw it }
+        call()
+        return notificationSettings
+    }
+
+    override suspend fun saveNotifications(settings: NotificationSettings): NotificationSettings {
+        call("saveNotifications")
+        notificationSettings = settings
+        return settings
+    }
+
+    override suspend fun consent(granted: Boolean) {
+        call("consent $granted")
+        consent = granted
+    }
+
+    override suspend fun day(circleId: String, personId: String, date: String, zone: String): Day {
+        val key = "$personId/$date"
+        dayCalls += key
+        dayGates[key]?.await()
+        dayFailure?.let { throw it }
+        return days[key] ?: Day(personId, date, 0, 0)
+    }
+
+    override suspend fun addresses(circleId: String, personId: String, date: String, zone: String): Addresses {
+        addressCalls += "$personId/$date"
+        addressGate?.await()
+        addressFailure?.let { throw it }
+        return addressReply
     }
 
     override suspend fun rename(name: String): Person {

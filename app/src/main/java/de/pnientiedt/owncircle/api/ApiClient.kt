@@ -57,6 +57,38 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
     suspend fun today(token: String, circleId: String, zone: String): Today =
         read(call("GET", bearer(token), "circles", circleId, "today", query = "tz" to zone))
 
+    suspend fun usage(token: String, month: String): UsageReport =
+        read(call("GET", bearer(token), "admin", "usage", query = "month" to month))
+
+    suspend fun personUsage(token: String, personId: String, month: String): PersonUsageReply =
+        read(call("GET", bearer(token), "admin", "usage", personId, query = "month" to month))
+
+    suspend fun pushToken(key: String, token: String) {
+        call("PUT", device(key), "device", "push-token", body = write(PushTokenBody(token)))
+    }
+
+    suspend fun notifications(token: String): NotificationSettings =
+        read(call("GET", bearer(token), "me", "notifications"))
+
+    suspend fun saveNotifications(token: String, settings: NotificationSettings): NotificationSettings =
+        read(call("PUT", bearer(token), "me", "notifications", body = write(settings)))
+
+    suspend fun consent(token: String, granted: Boolean) {
+        call("PUT", bearer(token), "me", "consent", body = write(ConsentBody(granted)))
+    }
+
+    suspend fun day(token: String, circleId: String, personId: String, date: String, zone: String): Day = read(
+        call("GET", bearer(token), "circles", circleId, "members", personId, "days", date, query = "tz" to zone),
+    )
+
+    suspend fun addresses(token: String, circleId: String, personId: String, date: String, zone: String): Addresses =
+        read(
+            call(
+                "POST", bearer(token), "circles", circleId, "members", personId, "days", date, "addresses",
+                query = "tz" to zone,
+            ),
+        )
+
     suspend fun invite(token: String, circleId: String, email: String) {
         call("POST", bearer(token), "circles", circleId, "invitations", body = write(EmailBody(email)))
     }

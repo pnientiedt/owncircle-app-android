@@ -1,6 +1,12 @@
 package de.pnientiedt.owncircle.ui
 
 import de.pnientiedt.owncircle.ui.map.MapViewModel
+import de.pnientiedt.owncircle.ui.history.DayViewModel
+import de.pnientiedt.owncircle.ui.history.DayScreen
+import de.pnientiedt.owncircle.ui.history.DayPerson
+import de.pnientiedt.owncircle.ui.parts.SwitchRow
+import de.pnientiedt.owncircle.domain.personState
+import androidx.compose.runtime.collectAsState
 import de.pnientiedt.owncircle.ui.map.MapScreen
 import de.pnientiedt.owncircle.status.problems
 import de.pnientiedt.owncircle.ui.theme.OwnTheme
@@ -21,11 +27,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.activity.compose.BackHandler
 import android.os.Build
 import android.content.Context
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import android.content.Intent
+import de.pnientiedt.owncircle.push.EXTRA_CIRCLE
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.ViewModel
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
@@ -61,12 +72,23 @@ private const val TAB_MAP = 0
 private const val TAB_CIRCLE = 1
 private const val TAB_ME = 2
 
+/** [AppGraph.wipes] as it was when the view models of the activity were made. */
+class WipesSeen(val wipes: Int) : ViewModel()
+
 class MainActivity : ComponentActivity() {
     private val graph by lazy { AppGraph.get(this) }
+
+    private val wipesSeen by viewModels<WipesSeen> {
+        viewModelFactory {
+            initializer { WipesSeen(graph.wipes) }
+        }
+    }
 
     private val onboarding by viewModels<OnboardingViewModel> {
         viewModelFactory {
             initializer {
+                // In locals: a view model outlives its activity and must not hold on to it.
+                val graph = graph
                 val app = applicationContext
                 OnboardingViewModel(
                     graph.backend, graph.session, graph.registration, graph.prefs,
@@ -79,6 +101,7 @@ class MainActivity : ComponentActivity() {
     private val status by viewModels<StatusViewModel> {
         viewModelFactory {
             initializer {
+                val graph = graph
                 val app = applicationContext
                 StatusViewModel(
                     StateStore(app), graph.deviceStore, graph.queue::count, { deviceState(app) }, graph.registration,
@@ -91,10 +114,11 @@ class MainActivity : ComponentActivity() {
     private val circle by viewModels<CircleViewModel> {
         viewModelFactory {
             initializer {
+                val graph = graph
                 CircleViewModel(
                     graph.backend, graph.api.serverUrl, graph::reloadPlaces,
                     PairingClient(homeWifi(applicationContext))::deliver, graph.prefs, names::ask,
-                    onLeft = { map.left(it) },
+                    onLeft = map::left,
                 )
             }
         }
@@ -103,6 +127,7 @@ class MainActivity : ComponentActivity() {
     private val places by viewModels<PlacesViewModel> {
         viewModelFactory {
             initializer {
+                val graph = graph
                 val app = applicationContext
                 PlacesViewModel(
                     graph.backend,
@@ -118,6 +143,7 @@ class MainActivity : ComponentActivity() {
     private val settings by viewModels<SettingsViewModel> {
         viewModelFactory {
             initializer {
+                val graph = graph
                 val app = applicationContext
                 SettingsViewModel(
                     graph.backend, graph.session, { TrackingService.stop(app) }, graph::wipe,
@@ -150,18 +176,61 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val history by viewModels<DayViewModel> {
+        viewModelFactory {
+            initializer { DayViewModel(graph.backend, System::currentTimeMillis) }
+        }
+    }
+
+    private val consent by viewModels<ConsentViewModel> {
+        viewModelFactory {
+            initializer { ConsentViewModel(graph.backend) }
+        }
+    }
+
+    private val usage by viewModels<UsageViewModel> {
+        viewModelFactory {
+            initializer { UsageViewModel(graph.backend, System::currentTimeMillis) }
+        }
+    }
+
+    private val arrivalSettings by viewModels<NotificationsViewModel> {
+        viewModelFactory {
+            initializer { NotificationsViewModel(graph.backend) }
+        }
+    }
+
+    /** Counts the taps on notifications, each of which leads to the map. */
+    private var mapWanted by mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openCircle(intent)
+    }
+
+    private fun openCircle(intent: Intent) {
+        val circle = intent.getStringExtra(EXTRA_CIRCLE) ?: return
+        // Only once, not again when the screen is drawn anew.
+        intent.removeExtra(EXTRA_CIRCLE)
+        map.select(circle)
+        mapWanted++
+    }
+
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language(newBase).wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         preselectLanguage()
+        openCircle(intent)
         setContent {
             OwnTheme {
                 Surface {
                     val tick = rememberTick()
                     val step = remember(tick, onboarding.busy, onboarding.step) { onboarding.step }
                     var tab by rememberSaveable { mutableIntStateOf(TAB_MAP) }
+                    // Also if the activity was drawn anew while the data was deleted.
+                    LaunchedEffect(graph.wipes) { if (wipesSeen.wipes != graph.wipes) startOver() }
                     account.onSignedIn = ::signedIn
                     CompositionLocalProvider(
                         LocalLanguage provides LanguageChoice(graph.language.current, ::chooseLanguage),
@@ -231,10 +300,30 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun ColumnScope.Tabs(tab: Int, select: (Int) -> Unit) {
         var places by rememberSaveable { mutableStateOf(false) }
+        var notifications by rememberSaveable { mutableStateOf(false) }
+        var statistics by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(mapWanted) {
+            if (mapWanted == 0) return@LaunchedEffect
+            places = false
+            notifications = false
+            statistics = false
+            history.close()
+            select(TAB_MAP)
+        }
         LeftoverPairing(circle)
         val lifecycle = LocalLifecycleOwner.current.lifecycle
         LaunchedEffect(names) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { names.check() } }
         NameQuestion(names, rememberSignIn(graph.session, names, ::startOver) { names.check() })
+        LaunchedEffect(consent) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { consent.check() } }
+        if (consent.asking) {
+            Box(Modifier.weight(1f)) {
+                ConsentScreen(consent, rememberSignIn(graph.session, consent, ::startOver) { consent.agree() })
+            }
+            return
+        }
+        val circleId by map.selected.collectAsState()
+        // A day belongs to the circle it was opened from.
+        LaunchedEffect(circleId) { if (history.open?.circleId != circleId) history.close() }
         // The other tabs load when they are opened.
         LaunchedEffect(names.renamed) {
             if (names.renamed == 0) return@LaunchedEffect
@@ -243,14 +332,29 @@ class MainActivity : ComponentActivity() {
         }
         Box(Modifier.weight(1f)) {
             when (tab) {
-                TAB_MAP -> MapScreen(
+                TAB_MAP -> if (history.open != null) {
+                    DayScreen(
+                        history,
+                        map.styles,
+                        back = history::close,
+                        signIn = rememberSignIn(graph.session, history, ::startOver) { history.retry() },
+                    )
+                } else MapScreen(
                     map,
                     { problems(deviceState(applicationContext), graph.deviceStore.blocked) },
                     openStatus = { select(TAB_ME) },
                     openCircle = { select(TAB_CIRCLE) },
                     signIn = rememberSignIn(graph.session, map, ::startOver) {},
+                    openDay = ::openDay,
                 )
-                TAB_CIRCLE -> if (places) {
+                TAB_CIRCLE -> if (notifications) {
+                    BackHandler { notifications = false }
+                    NotificationsScreen(
+                        arrivalSettings,
+                        back = { notifications = false },
+                        signIn = rememberSignIn(graph.session, arrivalSettings, ::startOver) { arrivalSettings.load() },
+                    )
+                } else if (places) {
                     BackHandler { places = false }
                     Column {
                         TextButton({ places = false }) { Text(stringResource(R.string.back)) }
@@ -260,12 +364,27 @@ class MainActivity : ComponentActivity() {
                     CircleScreen(
                         circle,
                         openPlaces = { places = true },
+                        openNotifications = { notifications = true },
                         signIn = rememberSignIn(graph.session, circle, ::startOver) { circle.load() },
                     )
                 }
-                else -> Me()
+                else -> if (statistics) {
+                    BackHandler { statistics = false }
+                    UsageScreen(
+                        usage,
+                        back = { statistics = false },
+                        signIn = rememberSignIn(graph.session, usage, ::startOver) { usage.retry() },
+                    )
+                } else {
+                    Me {
+                        usage.open()
+                        statistics = true
+                    }
+                }
             }
         }
+        // The large map takes the whole screen.
+        if (tab == TAB_MAP && history.open != null && history.full) return
         NavigationBar(containerColor = LocalOwnColors.current.flaeche, windowInsets = WindowInsets(0)) {
             listOf(
                 Triple(TAB_MAP, R.string.tab_map, R.drawable.ic_map),
@@ -276,6 +395,9 @@ class MainActivity : ComponentActivity() {
                     selected = tab == index,
                     onClick = {
                         places = false
+                        notifications = false
+                        statistics = false
+                        history.close()
                         select(index)
                     },
                     icon = { Icon(painterResource(icon), null) },
@@ -285,11 +407,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun openDay(personId: String) {
+        val circleId = map.selected.value ?: return
+        val circle = map.circle?.takeIf { it.id == circleId }
+        val colors = circle?.members.orEmpty().associate { it.personId to it.color }
+        val now = System.currentTimeMillis()
+        history.show(
+            circleId,
+            personId,
+            map.live.members.value.map {
+                DayPerson(it.personId, it.name, colors[it.personId] ?: 0, personState(it, now))
+            },
+            circle?.places.orEmpty().associate { it.id to it.color },
+            map.self,
+        )
+    }
+
     @Composable
     private fun statusSignIn() = rememberSignIn(graph.session, status, ::startOver) { status.registerAgain() }
 
     @Composable
-    private fun Me() {
+    private fun Me(openStatistics: () -> Unit) {
         val updates = graph.updates
         val now = rememberStatus(status)
         val statusSignIn = statusSignIn()
@@ -305,17 +443,37 @@ class MainActivity : ComponentActivity() {
         ScreenList {
             item { Text(settings.name ?: stringResource(R.string.tab_me), style = MaterialTheme.typography.titleLarge) }
             statusItems(status, now, statusSignIn)
+            settings.consent?.let { granted ->
+                item("consent") {
+                    SwitchRow(
+                        stringResource(R.string.consent_switch),
+                        stringResource(R.string.consent_switch_hint),
+                        granted,
+                        enabled = !settings.busy,
+                    ) { settings.act { settings.setConsent(it) } }
+                }
+            }
             item("language") {
                 ListRow(
                     stringResource(R.string.language),
                     trailing = { LanguageSwitch(language.current, language.choose) },
                 )
             }
+            if (settings.admin) {
+                item("statistics") {
+                    ListRow(
+                        stringResource(R.string.usage),
+                        Modifier.clickable(role = Role.Button, onClick = openStatistics),
+                        detail = stringResource(R.string.usage_detail),
+                        trailing = { Icon(painterResource(R.drawable.ic_forward), null) },
+                    )
+                }
+            }
             own()
         }
     }
 
-    /** Somebody else signed in: nothing the screens hold may be shown to them. */
+    /** Somebody else signed in, or the data was deleted: nothing the screens hold may be shown to them. */
     private fun startOver() {
         viewModelStore.clear()
         recreate()
@@ -329,6 +487,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         graph.send()
+        graph.syncPush()
         graph.main.launch { graph.updates.resumed() }
     }
 

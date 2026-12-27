@@ -55,6 +55,7 @@ class MapScreenTest {
     private var mapFails = false
     private var problems = emptyList<StatusProblem>()
     private var openedMe = 0
+    private val openedDays = mutableListOf<String>()
 
     private fun model(cache: LiveCache = MemoryCache()) = MapViewModel(
         app,
@@ -73,6 +74,7 @@ class MapScreenTest {
         override fun remove(circleId: String) {
             kept -= circleId
         }
+        override fun circles() = kept.keys.toSet()
     }
 
     /** The screen goes away and comes again. */
@@ -93,6 +95,7 @@ class MapScreenTest {
                     { problems },
                     openStatus = { openedMe++ },
                     openCircle = {},
+                    openDay = { openedDays += it },
                     map = { content, _, failed, _ ->
                         shown = content
                         if (mapFails) failed() else Text("the map")
@@ -308,5 +311,26 @@ class MapScreenTest {
 
         compose.onNodeWithText("Alex").assertDoesNotExist()
         assertEquals(emptyMap<String, Snapshot>(), cache.kept)
+    }
+
+    @Test
+    fun `the cache of a circle viewed earlier is dropped once one was removed from it elsewhere`() {
+        // After a restart only the chosen circle is known; the other one was looked at before.
+        val cache = MemoryCache()
+        cache.kept["old"] = Snapshot(listOf(member("z", "Zoe")), now)
+        show(model(cache))
+
+        assertEquals(setOf("c1"), cache.kept.keys)
+    }
+
+    @Test
+    fun `tapping a person shows their day, and oneself is known`() {
+        val model = model()
+        show(model)
+
+        compose.onNodeWithText("Ben").performClick()
+
+        assertEquals(listOf("b"), openedDays)
+        assertEquals("me", model.self)
     }
 }

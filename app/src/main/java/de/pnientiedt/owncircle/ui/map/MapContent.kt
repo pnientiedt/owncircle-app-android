@@ -21,8 +21,8 @@ data class MapPlace(val name: String, val color: Int, val lat: Double, val lon: 
 
 data class MapContent(val style: String, val persons: List<MapPerson>, val places: List<MapPlace>)
 
-/** Where to look: a new [request] moves the map, to [focus] or so that all persons fit. */
-data class Camera(val request: Int = 0, val focus: String? = null)
+/** A new [request] moves the map so that all persons fit. */
+data class Camera(val request: Int = 0)
 
 /** The map itself; it calls [onFailed] if it cannot be shown. */
 typealias MapSlot = @Composable (MapContent, Camera, onFailed: () -> Unit, Modifier) -> Unit

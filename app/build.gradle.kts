@@ -6,7 +6,7 @@ plugins {
 }
 
 // The release tag without "v" (CI passes -PappVersion=1.2.3).
-val appVersion = (findProperty("appVersion") as String?) ?: "0.4.0"
+val appVersion = (findProperty("appVersion") as String?) ?: "0.5.0"
 
 // "1.2.3" becomes 10203, so that every newer version installs over the older one.
 fun versionCodeOf(version: String): Int {
@@ -94,6 +94,8 @@ dependencies {
     implementation("net.openid:appauth:0.11.1")
     implementation("org.maplibre.gl:android-sdk:11.13.5")
     implementation("org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5")
+    // Set up from the server's settings: no google-services file and no plugin, and no analytics.
+    implementation("com.google.firebase:firebase-messaging:25.0.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")

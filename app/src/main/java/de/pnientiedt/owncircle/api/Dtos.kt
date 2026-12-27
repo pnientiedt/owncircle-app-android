@@ -35,6 +35,17 @@ data class Config(
     /** Where the web app is; only there the server knows the country of a request. */
     val webUrl: String = "",
     val mapStyles: MapStyles? = null,
+    /** null as long as push is not set up on the server. */
+    val firebase: FirebaseConfig? = null,
+)
+
+/** [appIds] by package name. */
+@Serializable
+data class FirebaseConfig(
+    val projectId: String,
+    val senderId: String,
+    val apiKey: String,
+    val appIds: Map<String, String> = emptyMap(),
 )
 
 @Serializable data class MapStyles(val light: String, val dark: String)
@@ -70,6 +81,9 @@ data class Me(
     val invitations: List<Invitation> = emptyList(),
     /** false: [name] is only a suggestion. null: the backend does not say. */
     val nameChosen: Boolean? = null,
+    /** Whether others may see the history; null as long as the person was not asked. */
+    val consent: Boolean? = null,
+    val admin: Boolean = false,
 )
 
 @Serializable data class Person(val personId: String, val name: String, val nameChosen: Boolean, val email: String)
@@ -104,11 +118,93 @@ data class Segment(
     val placeId: String? = null,
     val name: String? = null,
     val meters: Int? = null,
+    /** Only of a stay outside of the places, and only in a [Day]. */
+    val address: String? = null,
+    val lat: Double? = null,
+    val lon: Double? = null,
 )
 
 @Serializable data class MemberDay(val personId: String, val segments: List<Segment>)
 
 @Serializable data class Today(val from: Long, val to: Long, val members: List<MemberDay>)
+
+/** One day of a person; [track] holds [timestamp, latitude, longitude]. */
+@Serializable
+data class Day(
+    val personId: String,
+    val date: String,
+    val from: Long,
+    val to: Long,
+    val segments: List<Segment> = emptyList(),
+    val track: List<List<Double>> = emptyList(),
+    val addressesPending: Boolean = false,
+)
+
+@Serializable data class FoundAddress(val from: Long, val address: String? = null)
+
+@Serializable data class Addresses(val addresses: List<FoundAddress>, val pending: Boolean)
+
+@Serializable data class ConsentBody(val granted: Boolean)
+
+/** [on]: "arrive" or "leave". */
+@Serializable data class Muted(val personId: String, val placeId: String, val on: String)
+
+/** Everything is on that is not in [muted]. */
+@Serializable data class NotificationSettings(val enabled: Boolean, val muted: List<Muted> = emptyList())
+
+@Serializable data class PushTokenBody(val token: String)
+
+/** Amounts in millionths of a US dollar. */
+@Serializable data class CostService(val name: String, val micros: Long)
+
+@Serializable data class Costs(val asOf: String, val totalMicros: Long, val services: List<CostService> = emptyList())
+
+/** [personId] null: deleted accounts. */
+@Serializable
+data class PersonUsage(
+    val personId: String? = null,
+    val name: String? = null,
+    val circles: List<String> = emptyList(),
+    val calls: Long = 0,
+    val positions: Long = 0,
+    val messages: Long = 0,
+    val pushes: Long = 0,
+    val share: Double = 0.0,
+    val costMicros: Long = 0,
+    val lastActive: String? = null,
+)
+
+@Serializable
+data class CircleUsage(
+    val id: String,
+    val name: String,
+    val owner: String = "",
+    val members: List<String> = emptyList(),
+    val calls: Long = 0,
+    val positions: Long = 0,
+    val messages: Long = 0,
+    val pushes: Long = 0,
+    val costMicros: Long = 0,
+)
+
+@Serializable data class AdapterUsage(val circleId: String, val name: String, val calls: Long)
+
+/** The statistics of a month; only for the admin and without any location. */
+@Serializable
+data class UsageReport(
+    val month: String,
+    /** The last day counted, UTC. */
+    val until: String? = null,
+    val costs: Costs? = null,
+    val people: List<PersonUsage> = emptyList(),
+    val circles: List<CircleUsage> = emptyList(),
+    val adapters: List<AdapterUsage> = emptyList(),
+    val unassigned: Long = 0,
+)
+
+@Serializable data class DayCalls(val date: String, val calls: Long, val byRoute: Map<String, Long> = emptyMap())
+
+@Serializable data class PersonUsageReply(val days: List<DayCalls>)
 
 /** A device or adapter key as listed; the secret itself is only in [NewKey]. */
 @Serializable data class KeyInfo(val keyId: String, val label: String, val createdAt: Long)

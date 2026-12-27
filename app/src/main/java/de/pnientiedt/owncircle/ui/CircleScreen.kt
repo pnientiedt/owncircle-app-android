@@ -53,6 +53,7 @@ fun CircleScreen(
     model: CircleViewModel,
     scanner: CodeScanner = rememberCodeScanner(),
     openPlaces: (() -> Unit)? = null,
+    openNotifications: (() -> Unit)? = null,
     signIn: (SignInMethod) -> Unit = {},
 ) {
     LaunchedEffect(Unit) { model.load() }
@@ -105,6 +106,16 @@ fun CircleScreen(
                     ListRow(
                         stringResource(R.string.tab_places),
                         Modifier.clickable(role = Role.Button, onClick = openPlaces),
+                        trailing = { Icon(painterResource(R.drawable.ic_forward), null) },
+                    )
+                }
+            }
+            if (openNotifications != null) {
+                item("notifications") {
+                    ListRow(
+                        stringResource(R.string.notifications),
+                        Modifier.clickable(role = Role.Button, onClick = openNotifications),
+                        detail = stringResource(R.string.notifications_detail),
                         trailing = { Icon(painterResource(R.drawable.ic_forward), null) },
                     )
                 }
