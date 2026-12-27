@@ -13,11 +13,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.FakeBackend
+import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.domain.PlaceIcon
+import de.pnientiedt.owncircle.noHandOver
 import de.pnientiedt.owncircle.tracking.Fix
-import de.pnientiedt.owncircle.ui.parts.title
 import de.pnientiedt.owncircle.tracking.Places
+import de.pnientiedt.owncircle.ui.parts.title
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,7 +43,16 @@ class PlaceIconScreenTest {
     private fun show(vararg places: de.pnientiedt.owncircle.tracking.Place): PlacesViewModel {
         backend.circle(places = places.toList())
         val model = PlacesViewModel(backend, { Fix(Places.LAT, Places.LON, 10f, null, 0) }, { null }, {})
-        compose.setContent { PlacesScreen(model) }
+        runBlocking { model.load() }
+        compose.setContent {
+            val draft = model.draft
+            if (draft != null) {
+                PlaceScreen(model, style = null)
+            } else {
+                val circle = CircleViewModel(backend, "https://server.example", {}, noHandOver, AppPrefs(ApplicationProvider.getApplicationContext()))
+                CircleScreen(circle, places = model)
+            }
+        }
         compose.waitForIdle()
         return model
     }
@@ -53,7 +65,6 @@ class PlaceIconScreenTest {
     private fun radio(name: String) = compose.onNode(hasText(name) and hasClickAction())
 
     private fun open(model: PlacesViewModel, current: String) {
-        scrollTo("Symbol: $current")
         button("Symbol: $current").performScrollTo().performClick()
         compose.waitForIdle()
     }
@@ -63,9 +74,9 @@ class PlaceIconScreenTest {
         show(Places.home().copy(home = true), work)
 
         scrollTo("Home")
-        compose.onNodeWithContentDescription("Home").assertExists()
+        compose.onNodeWithContentDescription("Home", useUnmergedTree = true).assertExists()
         scrollTo("Work")
-        compose.onNodeWithContentDescription("Work").assertExists()
+        compose.onNodeWithContentDescription("Work", useUnmergedTree = true).assertExists()
     }
 
     @Test

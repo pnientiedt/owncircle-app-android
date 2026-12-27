@@ -4,31 +4,31 @@ import de.pnientiedt.owncircle.account.Auth
 import de.pnientiedt.owncircle.account.AuthResult
 import de.pnientiedt.owncircle.account.PasswordAuth
 import de.pnientiedt.owncircle.account.SignInRequired
-import de.pnientiedt.owncircle.api.Backend
 import de.pnientiedt.owncircle.api.Addresses
-import de.pnientiedt.owncircle.api.UsageReport
-import de.pnientiedt.owncircle.api.PersonUsageReply
-import de.pnientiedt.owncircle.api.NotificationSettings
-import de.pnientiedt.owncircle.api.Day
+import de.pnientiedt.owncircle.api.Backend
 import de.pnientiedt.owncircle.api.Circle
 import de.pnientiedt.owncircle.api.CircleRef
+import de.pnientiedt.owncircle.api.Day
 import de.pnientiedt.owncircle.api.DeleteReply
 import de.pnientiedt.owncircle.api.Invitation
 import de.pnientiedt.owncircle.api.KeyInfo
 import de.pnientiedt.owncircle.api.Me
-import de.pnientiedt.owncircle.api.Today
-import de.pnientiedt.owncircle.api.Stream
-import de.pnientiedt.owncircle.api.MemberState
-import de.pnientiedt.owncircle.api.MemberDay
 import de.pnientiedt.owncircle.api.Member
+import de.pnientiedt.owncircle.api.MemberDay
+import de.pnientiedt.owncircle.api.MemberState
 import de.pnientiedt.owncircle.api.NewKey
+import de.pnientiedt.owncircle.api.NotificationSettings
 import de.pnientiedt.owncircle.api.Person
+import de.pnientiedt.owncircle.api.PersonUsageReply
 import de.pnientiedt.owncircle.api.PlaceInput
+import de.pnientiedt.owncircle.api.Stream
+import de.pnientiedt.owncircle.api.Today
+import de.pnientiedt.owncircle.api.UsageReport
 import de.pnientiedt.owncircle.live.StreamConnector
-import de.pnientiedt.owncircle.push.Messaging
-import de.pnientiedt.owncircle.push.PushOptions
 import de.pnientiedt.owncircle.pairing.Handover
 import de.pnientiedt.owncircle.pairing.PairingCode
+import de.pnientiedt.owncircle.push.Messaging
+import de.pnientiedt.owncircle.push.PushOptions
 import de.pnientiedt.owncircle.tracking.Place
 import kotlinx.coroutines.CompletableDeferred
 
@@ -165,6 +165,7 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     var usageFailure: Exception? = null
     val usageGates = mutableMapOf<String, CompletableDeferred<Unit>>()
     var personDays = PersonUsageReply(emptyList())
+    var personDaysFailure: Exception? = null
 
     /** How often the person was asked for. */
     var meCalls = 0
@@ -206,6 +207,7 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     override suspend fun personUsage(personId: String, month: String): PersonUsageReply {
         usageCalls += "$personId/$month"
         usageFailure?.let { throw it }
+        personDaysFailure?.let { throw it }
         return personDays
     }
 
@@ -259,8 +261,12 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
         return CircleRef("new", name, true)
     }
 
+    /** Thrown by every request for a circle. */
+    var circleFailure: Exception? = null
+
     override suspend fun circle(id: String): Circle {
         call()
+        circleFailure?.let { throw it }
         return circles.single { it.id == id }
     }
 

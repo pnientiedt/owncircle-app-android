@@ -2,39 +2,28 @@ package de.pnientiedt.owncircle.ui.map
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
-import de.pnientiedt.owncircle.ui.parts.CardLine
-import de.pnientiedt.owncircle.ui.parts.RoundButton
-import de.pnientiedt.owncircle.ui.sinceText
-import kotlin.math.ceil
-import kotlin.math.roundToInt
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -51,12 +40,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -69,13 +64,18 @@ import de.pnientiedt.owncircle.live.LiveMode
 import de.pnientiedt.owncircle.status.StatusProblem
 import de.pnientiedt.owncircle.ui.Message
 import de.pnientiedt.owncircle.ui.clockText
+import de.pnientiedt.owncircle.ui.parts.CardLine
 import de.pnientiedt.owncircle.ui.parts.Notice
 import de.pnientiedt.owncircle.ui.parts.PersonRing
+import de.pnientiedt.owncircle.ui.parts.RoundButton
 import de.pnientiedt.owncircle.ui.rememberTick
+import de.pnientiedt.owncircle.ui.sinceText
 import de.pnientiedt.owncircle.ui.statusText
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import de.pnientiedt.owncircle.ui.theme.OwnType
 import java.time.ZoneId
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /** The live map with the persons of the circle below it. */
 @Composable
@@ -402,7 +402,7 @@ private fun PersonRow(
 }
 
 @Composable
-private fun ageText(millis: Long): String {
+internal fun ageText(millis: Long): String {
     val minutes = millis / 60_000
     return when {
         minutes < 1 -> stringResource(R.string.age_now)

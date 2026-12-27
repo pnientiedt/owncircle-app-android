@@ -5,7 +5,14 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.XmlResourceParser
 import android.net.Uri
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -15,16 +22,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
-import android.content.res.XmlResourceParser
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.account.PendingPairing
 import de.pnientiedt.owncircle.noHandOver
-import kotlinx.coroutines.CompletableDeferred
-import org.xmlpull.v1.XmlPullParser
-import java.io.IOException
 import de.pnientiedt.owncircle.pairing.Handover
 import de.pnientiedt.owncircle.service.EventLog
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,6 +37,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.xmlpull.v1.XmlPullParser
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 class PairingScreenTest {
@@ -63,6 +69,12 @@ class PairingScreenTest {
         )
         compose.setContent { CircleScreen(model, scanner = scanner) }
         compose.waitForIdle()
+        // Pairing is on the page of ioBroker.
+        if (model.circle != null) {
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("ioBroker"))
+            compose.onNode(hasText("ioBroker") and hasClickAction()).performClick()
+            compose.waitForIdle()
+        }
         return model
     }
 
@@ -101,6 +113,8 @@ class PairingScreenTest {
         scan()
 
         compose.onNodeWithTag("pair-circle-c2").performClick()
+        compose.onNodeWithTag("pair-circle-c2").assertIsSelected()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
         compose.onNodeWithText("ioBroker can then read all locations of the circle \"Friends\".").assertExists()
         compose.onNodeWithTag("pair-confirm").performClick()
         compose.waitForIdle()
@@ -205,4 +219,5 @@ class PairingScreenTest {
         assertTrue("android.permission.CAMERA" !in info.requestedPermissions.orEmpty())
         assertEquals(0, info.applicationInfo!!.flags and ApplicationInfo.FLAG_USES_CLEARTEXT_TRAFFIC)
     }
+
 }

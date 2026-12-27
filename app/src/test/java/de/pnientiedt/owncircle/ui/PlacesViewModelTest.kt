@@ -7,6 +7,9 @@ import de.pnientiedt.owncircle.tracking.Fix
 import de.pnientiedt.owncircle.tracking.PlaceWifi
 import de.pnientiedt.owncircle.tracking.Places
 import de.pnientiedt.owncircle.tracking.WifiId
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -82,7 +85,9 @@ class PlacesViewModelTest {
     fun `marking a home takes the mark from the previous one`() = runBlocking {
         val model = model(Places.home("a").copy(home = true), Places.home("b").copy(name = "Cabin"))
 
-        model.makeHome(model.places.single { it.id == "b" })
+        model.edit(model.places.single { it.id == "b" })
+        model.draft = model.draft!!.copy(home = true)
+        model.save()
 
         assertEquals(listOf("b"), model.places.filter { it.home }.map { it.id })
         assertEquals(2, model.places.size)
@@ -127,7 +132,9 @@ class PlacesViewModelTest {
         assertEquals(PlaceIcon.CAR, model.draft!!.symbol)
         model.save()
         assertNull(backend.lastPlace!!.icon)
-        model.makeHome(model.places.single())
+        model.edit(model.places.single())
+        model.draft = model.draft!!.copy(home = true)
+        model.save()
         assertNull(backend.lastPlace!!.icon)
         assertEquals("car", stored().single().icon)
 
@@ -135,5 +142,53 @@ class PlacesViewModelTest {
         model.draft = model.draft!!.copy(picked = PlaceIcon.CAFE)
         model.save()
         assertEquals("cafe", backend.lastPlace!!.icon)
+    }
+
+    @Test
+    fun `a place opened while the position is awaited stays open`() = runBlocking {
+        val position = CompletableDeferred<Fix?>()
+        backend.circle(places = listOf(Places.home("a")))
+        val model = PlacesViewModel(backend, { position.await() }, { wifi }, {})
+        model.load()
+
+        val starting = launch(start = CoroutineStart.UNDISPATCHED) { model.startNewPlace() }
+        model.edit(model.places.single())
+        model.draft = model.draft!!.copy(name = "Renamed")
+        position.complete(Places.fix(0.0, accuracy = 20f))
+        starting.join()
+
+        assertEquals("Renamed", model.draft?.name)
+    }
+
+    @Test
+    fun `a place opened and closed meanwhile is not followed by a new one`() = runBlocking {
+        val position = CompletableDeferred<Fix?>()
+        backend.circle(places = listOf(Places.home("a")))
+        val model = PlacesViewModel(backend, { position.await() }, { wifi }, {})
+        model.load()
+
+        val starting = launch(start = CoroutineStart.UNDISPATCHED) { model.startNewPlace() }
+        model.edit(model.places.single())
+        model.close()
+        position.complete(Places.fix(0.0, accuracy = 20f))
+        starting.join()
+
+        assertNull(model.draft)
+    }
+
+    @Test
+    fun `a new place does not appear after the circle was switched while the position was awaited`() = runBlocking {
+        val position = CompletableDeferred<Fix?>()
+        backend.circle(places = emptyList())
+        backend.circle("c2", owner = "me")
+        val model = PlacesViewModel(backend, { position.await() }, { wifi }, {})
+        model.load()
+
+        val starting = launch(start = CoroutineStart.UNDISPATCHED) { model.startNewPlace() }
+        model.select("c2")
+        position.complete(Places.fix(0.0, accuracy = 20f))
+        starting.join()
+
+        assertNull(model.draft)
     }
 }

@@ -2,10 +2,7 @@ package de.pnientiedt.owncircle.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -19,6 +16,10 @@ import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.account.AppPrefs
 import de.pnientiedt.owncircle.account.SignInMethod
 import de.pnientiedt.owncircle.api.Backend
+import de.pnientiedt.owncircle.ui.parts.DialogButton
+import de.pnientiedt.owncircle.ui.parts.DialogCancel
+import de.pnientiedt.owncircle.ui.parts.Field
+import de.pnientiedt.owncircle.ui.parts.OwnDialog
 import kotlinx.coroutines.CancellationException
 
 const val NAME_LENGTH = 50
@@ -27,12 +28,8 @@ const val NAME_LENGTH = 50
 fun cleanName(input: String): String? = input.trim().takeIf { it.length in 1..NAME_LENGTH }
 
 @Composable
-fun NameField(value: String, onChange: (String) -> Unit) = OutlinedTextField(
-    value,
-    { onChange(it.take(NAME_LENGTH)) },
-    label = { Text(stringResource(R.string.name_label)) },
-    singleLine = true,
-)
+fun NameField(value: String, onChange: (String) -> Unit) =
+    Field(stringResource(R.string.name_label), value, { onChange(it.take(NAME_LENGTH)) })
 
 /**
  * The question for an account that was set up without choosing a name: once, until it is answered or
@@ -92,23 +89,22 @@ fun NameQuestion(model: NameViewModel, signIn: (SignInMethod) -> Unit) {
     val suggestion = model.suggestion ?: return
     var typed by rememberSaveable { mutableStateOf<String?>(null) }
     val name = typed ?: suggestion
-    AlertDialog(
-        onDismissRequest = model::later,
+    OwnDialog(
+        dismiss = model::later,
         // A tap next to the dialog must not use up the one time it is asked.
         properties = DialogProperties(dismissOnClickOutside = false),
-        title = { Text(stringResource(R.string.name_question)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.name_visible))
-                NameField(name) { typed = it }
-                Message(model, signIn)
+        title = stringResource(R.string.name_question),
+        confirm = {
+            DialogButton(stringResource(R.string.save), enabled = cleanName(name) != null && !model.busy) {
+                model.act { model.save(name) }
             }
         },
-        confirmButton = {
-            TextButton({ model.act { model.save(name) } }, enabled = cleanName(name) != null && !model.busy) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = { TextButton(model::later) { Text(stringResource(R.string.later)) } },
-    )
+        cancel = { DialogCancel(stringResource(R.string.later), model::later) },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.name_visible))
+            NameField(name) { typed = it }
+            Message(model, signIn)
+        }
+    }
 }

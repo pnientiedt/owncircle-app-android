@@ -1,8 +1,5 @@
 package de.pnientiedt.owncircle.ui
 
-import de.pnientiedt.owncircle.ui.parts.SideButton
-import de.pnientiedt.owncircle.ui.parts.MainButton
-import androidx.compose.runtime.staticCompositionLocalOf
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -11,18 +8,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,10 +26,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -42,7 +40,12 @@ import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.account.SignInFlow
 import de.pnientiedt.owncircle.account.SignInMethod
 import de.pnientiedt.owncircle.account.SignInResult
-import de.pnientiedt.owncircle.api.CircleRef
+import de.pnientiedt.owncircle.ui.parts.DialogButton
+import de.pnientiedt.owncircle.ui.parts.DialogCancel
+import de.pnientiedt.owncircle.ui.parts.MainButton
+import de.pnientiedt.owncircle.ui.parts.Notice
+import de.pnientiedt.owncircle.ui.parts.OwnDialog
+import de.pnientiedt.owncircle.ui.parts.SideButton
 import kotlinx.coroutines.delay
 
 /** Counts the seconds while the screen is visible, to look again at what changes elsewhere. */
@@ -113,26 +116,36 @@ fun Message(model: ScreenModel, signIn: ((SignInMethod) -> Unit)? = {}) {
 @Composable
 fun ConfirmDialog(model: ScreenModel) {
     val asked = model.confirmation ?: return
-    AlertDialog(
-        onDismissRequest = model::cancel,
-        text = { Text(stringResource(asked.text, asked.name)) },
-        confirmButton = {
-            TextButton({ model.act { model.confirm() } }, Modifier.testTag("confirm")) {
-                Text(stringResource(R.string.confirm))
+    // Whatever is asked here cannot be taken back.
+    OwnDialog(
+        dismiss = model::cancel,
+        confirm = {
+            DialogButton(stringResource(R.string.confirm), Modifier.testTag("confirm"), danger = true) {
+                model.act { model.confirm() }
             }
         },
-        dismissButton = { TextButton(model::cancel) { Text(stringResource(R.string.cancel)) } },
-    )
+        cancel = { DialogCancel(stringResource(R.string.cancel), model::cancel) },
+    ) { Text(stringResource(asked.text, asked.name)) }
 }
 
-/** A choice between circles; nothing to choose with only one. */
+/** Like [Message], as the block for hints. */
 @Composable
-fun CircleChips(circles: List<CircleRef>, selected: String?, select: (String) -> Unit) {
-    if (circles.size < 2) return
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        circles.forEach { FilterChip(it.id == selected, { select(it.id) }, { Text(it.name) }) }
+fun NoticeMessage(model: ScreenModel, signIn: (SignInMethod) -> Unit, modifier: Modifier = Modifier) {
+    val message = model.message ?: return
+    Column(modifier, Arrangement.spacedBy(8.dp)) {
+        Notice(stringResource(message))
+        if (message in SIGN_IN_MESSAGES || model.signInPending) SignInButtons(signIn, enabled = !model.busy)
     }
 }
+
+/** A page of blocks, with the space around it as designed. */
+@Composable
+fun PageList(spacing: Dp = 0.dp, content: LazyListScope.() -> Unit) = LazyColumn(
+    Modifier.fillMaxSize(),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 20.dp),
+    verticalArrangement = Arrangement.spacedBy(spacing),
+    content = content,
+)
 
 fun Context.openSettings(action: String) {
     val intent = Intent(action)

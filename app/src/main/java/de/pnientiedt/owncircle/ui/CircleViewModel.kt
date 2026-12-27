@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +13,7 @@ import de.pnientiedt.owncircle.api.Circle
 import de.pnientiedt.owncircle.api.CircleRef
 import de.pnientiedt.owncircle.api.Invitation
 import de.pnientiedt.owncircle.api.KeyInfo
+import de.pnientiedt.owncircle.api.MemberState
 import de.pnientiedt.owncircle.pairing.Handover
 import de.pnientiedt.owncircle.pairing.PairingClient
 import de.pnientiedt.owncircle.pairing.PairingCode
@@ -29,6 +31,8 @@ class CircleViewModel(
     private val handOver: suspend (PairingCode, String, String) -> Handover,
     private val prefs: AppPrefs,
     private val askName: (String) -> Unit = {},
+    /** Milliseconds that only go forward, also while the phone sleeps. */
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
     /** The circle that was just left. */
     private val onLeft: (String) -> Unit = {},
 ) : ScreenModel() {
@@ -48,6 +52,16 @@ class CircleViewModel(
         private set
     var isOwner by mutableStateOf(false)
         private set
+
+    /** The person signed in. */
+    var self by mutableStateOf<String?>(null)
+        private set
+
+    /** Where the members are, by person; asked for when the screen is shown. */
+    var states by mutableStateOf(emptyMap<String, MemberState>())
+        private set
+    private var statesOf: String? = null
+    private var statesAt = 0L
 
     /** A new adapter key: the only time it can be seen, and nowhere stored. */
     var newKey by mutableStateOf<String?>(null)
@@ -169,6 +183,24 @@ class CircleViewModel(
         selected = selected.takeIf { id -> circles.any { it.id == id } } ?: circles.firstOrNull()?.id
         circle = selected?.let { backend.circle(it) }
         isOwner = circle?.ownerId == me.personId
+        self = me.personId
+        // A change of page within a minute costs no request.
+        if (statesOf != selected || clock() - statesAt >= STATES_MILLIS) loadStates()
+    }
+
+    /** Only for the rings: without it the page still shows everything else. */
+    private suspend fun loadStates() {
+        val id = selected
+        try {
+            states = id?.let { backend.state(it) }.orEmpty().associateBy { it.personId }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // What is known of this circle stays; of another one nothing is.
+            if (statesOf != id) states = emptyMap()
+        }
+        statesOf = id
+        statesAt = clock()
     }
 
     /** Changes something about the current circle and shows the result. */
@@ -332,6 +364,7 @@ class CircleViewModel(
 }
 
 private const val DOWNLOAD_MILLIS = 120_000L
+private const val STATES_MILLIS = 60_000L
 
 /** The keys this process is handing over right now; they are no leftovers, whatever is stored. */
 private val underWay = mutableSetOf<String>()

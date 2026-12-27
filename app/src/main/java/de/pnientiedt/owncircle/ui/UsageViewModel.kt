@@ -14,8 +14,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 /** So long the values of the days are kept on the server. */
 private const val MONTHS = 13L
@@ -49,16 +51,17 @@ class UsageViewModel(private val backend: Backend, private val now: () -> Long) 
     var daysFailed by mutableStateOf(false)
         private set
 
-    val earliest: Boolean get() = month <= thisMonth().minusMonths(MONTHS - 1)
-    val latest: Boolean get() = month >= thisMonth()
+    /** The months there are figures for, this one first. */
+    val months: List<YearMonth> get() = (0 until MONTHS).map { thisMonth().minusMonths(it) }
+
+    /** The day whose figures are the newest there can be; the server counts in UTC. */
+    val yesterday: LocalDate get() = Instant.ofEpochMilli(now()).atZone(ZoneOffset.UTC).toLocalDate().minusDays(1)
 
     /** The page is opened: the figures of this month, loaded anew. */
     fun open() = show(thisMonth())
 
-    fun step(by: Long) {
-        val next = month.plusMonths(by)
-        if (next > thisMonth() || next < thisMonth().minusMonths(MONTHS - 1)) return
-        show(next)
+    fun choose(next: YearMonth) {
+        if (next != month && next in months) show(next)
     }
 
     private fun show(next: YearMonth) {
@@ -99,6 +102,8 @@ class UsageViewModel(private val backend: Backend, private val now: () -> Long) 
                 if (wanted.value != asked) return@collectLatest
                 report = loaded
                 failed = loaded == null
+                // The page shows one person in full, the first to begin with.
+                loaded?.people?.firstNotNullOfOrNull { it.personId }?.let(::toggle)
             }
         }
         launch {

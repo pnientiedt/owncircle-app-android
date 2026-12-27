@@ -9,17 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,55 +96,40 @@ fun SymbolButton(icon: PlaceIcon, color: Color, modifier: Modifier = Modifier, o
 }
 
 /** The sheet with all symbols, four in a row, two with large text. A tap chooses and closes. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SymbolSheet(chosen: PlaceIcon, color: Color, choose: (PlaceIcon) -> Unit, close: () -> Unit) {
     val colors = LocalOwnColors.current
     // Four names of double size side by side would break in the middle of the words.
     val columns = if (LocalDensity.current.fontScale > 1.3f) 2 else 4
-    ModalBottomSheet(
-        onDismissRequest = close,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = colors.flaeche,
-        contentColor = colors.text,
-        scrimColor = Color(0x7313202B),
-        dragHandle = {
-            Box(Modifier.padding(top = 12.dp, bottom = 16.dp).size(40.dp, 4.dp).background(colors.griff, CircleShape))
-        },
-    ) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
-        ) {
-            Text(stringResource(R.string.choose_symbol), Modifier.padding(bottom = 18.dp), style = OwnType.titel.copy(fontSize = 24.sp))
-            Column(Modifier.selectableGroup(), Arrangement.spacedBy(18.dp)) {
-                PlaceIcon.entries.chunked(columns).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                        row.forEach { icon ->
-                            val here = icon == chosen
-                            Column(
-                                Modifier.weight(1f).selectable(here, role = Role.RadioButton) {
-                                    choose(icon)
-                                    close()
-                                },
-                                Arrangement.spacedBy(6.dp),
-                                Alignment.CenterHorizontally,
+    OwnSheet(close) {
+        Text(stringResource(R.string.choose_symbol), Modifier.padding(bottom = 20.dp), style = OwnType.titel.copy(fontSize = 24.sp))
+        Column(Modifier.selectableGroup(), Arrangement.spacedBy(18.dp)) {
+            PlaceIcon.entries.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                    row.forEach { icon ->
+                        val here = icon == chosen
+                        Column(
+                            Modifier.weight(1f).selectable(here, role = Role.RadioButton) {
+                                choose(icon)
+                                close()
+                            },
+                            Arrangement.spacedBy(6.dp),
+                            Alignment.CenterHorizontally,
+                        ) {
+                            Box(
+                                Modifier.size(56.dp).background(if (here) color else colors.grund, CircleShape),
+                                contentAlignment = Alignment.Center,
                             ) {
-                                Box(
-                                    Modifier.size(56.dp).background(if (here) color else colors.grund, CircleShape),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        painterResource(icon.drawable), null, Modifier.size(24.dp),
-                                        tint = if (here) colors.aufPerson else colors.text,
-                                    )
-                                }
-                                Text(
-                                    stringResource(icon.title),
-                                    style = OwnType.klein.copy(fontWeight = FontWeight.SemiBold),
-                                    textAlign = TextAlign.Center,
+                                Icon(
+                                    painterResource(icon.drawable), null, Modifier.size(24.dp),
+                                    tint = if (here) colors.aufPerson else colors.text,
                                 )
                             }
+                            Text(
+                                stringResource(icon.title),
+                                style = OwnType.klein.copy(fontWeight = FontWeight.SemiBold),
+                                textAlign = TextAlign.Center,
+                            )
                         }
                     }
                 }

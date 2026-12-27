@@ -1,6 +1,9 @@
 package de.pnientiedt.owncircle.ui
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -27,6 +30,7 @@ import de.pnientiedt.owncircle.account.Registration
 import de.pnientiedt.owncircle.api.Invitation
 import de.pnientiedt.owncircle.noHandOver
 import de.pnientiedt.owncircle.status.DeviceState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -336,7 +340,9 @@ class NameTest {
     @Test
     fun `the settings show the name and change it`() {
         val model = settings()
-        compose.setContent { SettingsScreen(model, null) }
+        runBlocking { model.load() }
+        var left = 0
+        compose.setContent { NameScreen(model, back = { left++ }) }
         compose.waitForIdle()
 
         scrollTo("In ioBroker the folder of the person changes too (adapter 0.3.0 or newer); scripts that use it have to be adjusted.")
@@ -359,13 +365,15 @@ class NameTest {
         assertEquals("Sam", backend.name)
         assertEquals("Sam", model.name)
         assertEquals(true, prefs.nameChosen)
+        assertEquals(1, left)
     }
 
     @Test
     fun `the settings confirm the suggested name as it is`() {
         unnamed()
         val model = settings()
-        compose.setContent { SettingsScreen(model, null) }
+        runBlocking { model.load() }
+        compose.setContent { NameScreen(model, back = {}) }
         compose.waitForIdle()
 
         scrollTo("Save")
@@ -380,9 +388,29 @@ class NameTest {
     @Test
     @Config(qualifiers = "de")
     fun `the settings explain ioBroker in german`() {
-        compose.setContent { SettingsScreen(settings(), null) }
+        compose.setContent { NameScreen(settings(), back = {}) }
 
         scrollTo("In ioBroker ändert sich auch der Ordner der Person (ab Adapter 0.3.0); Skripte, die ihn verwenden, müssen angepasst werden.")
+    }
+
+    @Test
+    fun `a name saved after the page was left closes nothing else`() {
+        var left = 0
+        var shown by mutableStateOf(true)
+        val model = settings()
+        runBlocking { model.load() }
+        compose.setContent { if (shown) NameScreen(model, back = { left++ }) }
+        compose.onNode(hasSetTextAction()).performTextReplacement("Sam")
+        backend.gate = CompletableDeferred()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+
+        shown = false
+        compose.waitForIdle()
+        backend.gate!!.complete(Unit)
+        compose.waitForIdle()
+
+        assertEquals("Sam", model.name)
+        assertEquals(0, left)
     }
 
     @Test

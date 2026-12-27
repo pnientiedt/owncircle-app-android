@@ -1,55 +1,35 @@
 package de.pnientiedt.owncircle.ui
 
-import de.pnientiedt.owncircle.ui.map.MapViewModel
-import de.pnientiedt.owncircle.ui.history.DayViewModel
-import de.pnientiedt.owncircle.ui.history.DayScreen
-import de.pnientiedt.owncircle.ui.history.dayPerson
-import de.pnientiedt.owncircle.ui.parts.SwitchRow
-import androidx.compose.runtime.collectAsState
-import de.pnientiedt.owncircle.ui.map.MapScreen
-import de.pnientiedt.owncircle.status.problems
-import de.pnientiedt.owncircle.ui.theme.OwnTheme
-import de.pnientiedt.owncircle.ui.parts.BottomMenu
-import de.pnientiedt.owncircle.ui.parts.MenuItem
-import de.pnientiedt.owncircle.ui.parts.ListRow
-import de.pnientiedt.owncircle.ui.parts.LanguageSwitch
-import androidx.lifecycle.lifecycleScope
-import androidx.compose.ui.res.painterResource
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Icon
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Box
-import androidx.activity.compose.BackHandler
-import android.os.Build
 import android.content.Context
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
 import android.content.Intent
-import de.pnientiedt.owncircle.push.EXTRA_CIRCLE
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.lifecycle.ViewModel
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -57,10 +37,21 @@ import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.pairing.PairingClient
 import de.pnientiedt.owncircle.pairing.homeWifi
+import de.pnientiedt.owncircle.push.EXTRA_CIRCLE
 import de.pnientiedt.owncircle.service.LocationSource
 import de.pnientiedt.owncircle.service.StateStore
 import de.pnientiedt.owncircle.service.TrackingService
 import de.pnientiedt.owncircle.status.deviceState
+import de.pnientiedt.owncircle.status.problems
+import de.pnientiedt.owncircle.ui.history.DayScreen
+import de.pnientiedt.owncircle.ui.history.DayViewModel
+import de.pnientiedt.owncircle.ui.history.dayPerson
+import de.pnientiedt.owncircle.ui.map.MapScreen
+import de.pnientiedt.owncircle.ui.map.MapViewModel
+import de.pnientiedt.owncircle.ui.parts.BottomMenu
+import de.pnientiedt.owncircle.ui.parts.MenuItem
+import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
+import de.pnientiedt.owncircle.ui.theme.OwnTheme
 import kotlinx.coroutines.launch
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -103,6 +94,7 @@ class MainActivity : ComponentActivity() {
                 StatusViewModel(
                     StateStore(app), graph.deviceStore, graph.queue::count, { deviceState(app) }, graph.registration,
                     { TrackingService.refresh(app) },
+                    graph::send,
                 )
             }
         }
@@ -234,9 +226,12 @@ class MainActivity : ComponentActivity() {
                         LocalEmailSignIn provides ::emailSignIn,
                     ) {
                         // The maps reach behind the bars of the system; they keep their buttons clear themselves.
-                        val fullMap = account.step == AccountStep.NONE && step == Step.DONE && !consent.asking &&
-                            graph.updates.offer == null && tab == TAB_MAP && (history.open == null || history.large)
-                        Column(if (fullMap) Modifier else Modifier.safeDrawingPadding()) {
+                        // So does the notice that asks for the consent, on its white ground.
+                        val toEdges = account.step == AccountStep.NONE && step == Step.DONE &&
+                            graph.updates.offer == null &&
+                            (consent.asking || tab == TAB_MAP && (history.open == null || history.large) ||
+                                tab == TAB_CIRCLE && places.draft != null)
+                        Column(if (toEdges) Modifier else Modifier.safeDrawingPadding()) {
                             Update()
                             if (account.step != AccountStep.NONE) {
                                 AccountScreen(account)
@@ -299,14 +294,14 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun ColumnScope.Tabs(tab: Int, select: (Int) -> Unit) {
-        var places by rememberSaveable { mutableStateOf(false) }
+        var page by rememberSaveable { mutableStateOf(CirclePage.HOME) }
         var notifications by rememberSaveable { mutableStateOf(false) }
-        var statistics by rememberSaveable { mutableStateOf(false) }
+        var me by rememberSaveable { mutableStateOf(MePage.HOME) }
         LaunchedEffect(mapWanted) {
             if (mapWanted == 0) return@LaunchedEffect
-            places = false
+            page = CirclePage.HOME
             notifications = false
-            statistics = false
+            me = MePage.HOME
             history.close()
             select(TAB_MAP)
         }
@@ -347,53 +342,49 @@ class MainActivity : ComponentActivity() {
                     signIn = rememberSignIn(graph.session, map, ::startOver) {},
                     openDay = ::openDay,
                 )
-                TAB_CIRCLE -> if (notifications) {
+                // A place being made or edited covers the circle tab until it is left.
+                TAB_CIRCLE -> if (places.draft != null) {
+                    PlaceScreen(
+                        places,
+                        map.styles?.let { if (LocalOwnColors.current.dark) it.dark else it.light },
+                        rememberSignIn(graph.session, places, ::startOver) { places.load() },
+                    )
+                } else if (notifications) {
                     BackHandler { notifications = false }
                     NotificationsScreen(
                         arrivalSettings,
                         back = { notifications = false },
                         signIn = rememberSignIn(graph.session, arrivalSettings, ::startOver) { arrivalSettings.load() },
                     )
-                } else if (places) {
-                    BackHandler { places = false }
-                    Column {
-                        TextButton({ places = false }) { Text(stringResource(R.string.back)) }
-                        PlacesScreen(this@MainActivity.places, rememberSignIn(graph.session, this@MainActivity.places, ::startOver) { this@MainActivity.places.load() })
-                    }
                 } else {
                     CircleScreen(
                         circle,
-                        openPlaces = { places = true },
+                        places = places,
                         openNotifications = { notifications = true },
+                        page = page,
+                        open = { page = it },
+                        placesSignIn = rememberSignIn(graph.session, places, ::startOver) { places.load() },
                         signIn = rememberSignIn(graph.session, circle, ::startOver) { circle.load() },
                     )
                 }
-                else -> if (statistics) {
-                    BackHandler { statistics = false }
-                    UsageScreen(
-                        usage,
-                        back = { statistics = false },
-                        signIn = rememberSignIn(graph.session, usage, ::startOver) { usage.retry() },
-                    )
-                } else {
-                    Me {
-                        usage.open()
-                        statistics = true
-                    }
-                }
+                else -> Me(me) { me = it }
             }
         }
         // The day of a person takes the whole screen; its arrow leads back to the map.
         if (tab == TAB_MAP && history.open != null) return
+        // Nor have the pages below the circle tab a menu.
+        if (tab == TAB_CIRCLE && (page != CirclePage.HOME || notifications || places.draft != null)) return
+        // As drawn, neither have the pages below "Me".
+        if (tab == TAB_ME && me != MePage.HOME) return
         val items = listOf(
             MenuItem(stringResource(R.string.tab_map), R.drawable.ic_map, R.drawable.ic_map_bold),
             MenuItem(stringResource(R.string.circle), R.drawable.ic_circle, R.drawable.ic_circle_bold),
             MenuItem(stringResource(R.string.tab_me), R.drawable.ic_me, R.drawable.ic_me_bold),
         )
         BottomMenu(items, tab) { index ->
-            places = false
+            page = CirclePage.HOME
             notifications = false
-            statistics = false
+            me = MePage.HOME
             history.close()
             select(index)
         }
@@ -419,49 +410,45 @@ class MainActivity : ComponentActivity() {
     private fun statusSignIn() = rememberSignIn(graph.session, status, ::startOver) { status.registerAgain() }
 
     @Composable
-    private fun Me(openStatistics: () -> Unit) {
+    private fun Me(page: MePage, open: (MePage) -> Unit) {
         val updates = graph.updates
-        val now = rememberStatus(status)
         val statusSignIn = statusSignIn()
-        val language = LocalLanguage.current
-        val own = rememberSettingsItems(
-            settings,
-            graph.deviceStore.keyId,
-            updates.search,
-            // Not tied to the screen: the answer counts also if the tab is left.
-            { graph.main.launch { updates.search() }; Unit }.takeIf { updates.enabled },
-            rememberSignIn(graph.session, settings, ::startOver) { settings.load() },
-        )
-        ScreenList {
-            item { Text(settings.name ?: stringResource(R.string.tab_me), style = MaterialTheme.typography.titleLarge) }
-            statusItems(status, now, statusSignIn)
-            settings.consent?.let { granted ->
-                item("consent") {
-                    SwitchRow(
-                        stringResource(R.string.consent_switch),
-                        stringResource(R.string.consent_switch_hint),
-                        granted,
-                        enabled = !settings.busy,
-                    ) { settings.act { settings.setConsent(it) } }
-                }
-            }
-            item("language") {
-                ListRow(
-                    stringResource(R.string.language),
-                    trailing = { LanguageSwitch(language.current, language.choose) },
-                )
-            }
-            if (settings.admin) {
-                item("statistics") {
-                    ListRow(
-                        stringResource(R.string.usage),
-                        Modifier.clickable(role = Role.Button, onClick = openStatistics),
-                        detail = stringResource(R.string.usage_detail),
-                        trailing = { Icon(painterResource(R.drawable.ic_forward), null) },
-                    )
-                }
-            }
-            own()
+        val signIn = rememberSignIn(graph.session, settings, ::startOver) { settings.load() }
+        // Once per opening of the tab, not again after each of its pages.
+        LaunchedEffect(Unit) { settings.load() }
+        val home = { open(MePage.HOME) }
+        if (page != MePage.HOME) BackHandler(onBack = home)
+        when (page) {
+            MePage.HOME -> MeScreen(
+                status,
+                settings,
+                color = map.ownColor,
+                ownKeyId = graph.deviceStore.keyId,
+                version = updates.search?.text
+                    ?: R.string.search_found.takeIf { updates.offer != null }
+                    ?: R.string.search_current.takeIf { updates.enabled && updates.upToDate },
+                open = {
+                    if (it == MePage.STATISTICS) usage.open()
+                    open(it)
+                },
+                statusSignIn = statusSignIn,
+                signIn = signIn,
+            )
+            MePage.NAME -> NameScreen(settings, home, signIn)
+            MePage.DEVICES -> DevicesScreen(settings, graph.deviceStore.keyId, home, signIn)
+            MePage.VERSION -> VersionScreen(
+                updates.search,
+                // Not tied to the screen: the answer counts also if the page is left.
+                { graph.main.launch { updates.search() }; Unit }.takeIf { updates.enabled },
+                home,
+            )
+            MePage.DIAGNOSTICS -> DiagnosticsScreen(home)
+            MePage.STATISTICS -> UsageScreen(
+                usage,
+                back = home,
+                signIn = rememberSignIn(graph.session, usage, ::startOver) { usage.retry() },
+                colorOf = { id -> map.circle?.members?.firstOrNull { it.personId == id }?.color },
+            )
         }
     }
 

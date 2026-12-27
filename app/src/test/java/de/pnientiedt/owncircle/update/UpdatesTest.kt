@@ -3,6 +3,7 @@ package de.pnientiedt.owncircle.update
 import android.app.Application
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.runtime.derivedStateOf
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
@@ -15,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,6 +87,31 @@ class UpdatesTest {
             it.resumed()
             it.check()
         }
+    }
+
+    @Test
+    fun `what shows that one is up to date hears of the answer`() = runBlocking {
+        github.status = 404
+        val updates = updates()
+        val shown = derivedStateOf { updates.upToDate }
+        assertFalse(shown.value)
+
+        updates.check()
+
+        assertTrue(shown.value)
+    }
+
+    @Test
+    fun `up to date is what GitHub has said within the last day`() = runBlocking {
+        github.status = 404
+        val updates = updates()
+        assertFalse(updates.upToDate)
+
+        updates.check()
+        assertTrue(updates.upToDate)
+
+        now += 24 * HOUR
+        assertFalse(updates.upToDate)
     }
 
     @Test

@@ -30,9 +30,14 @@ data class Draft(
     val icon: String? = null,
     /** A newly chosen one; only that is sent. */
     val picked: PlaceIcon? = null,
+    /** Stored networks to be dropped on saving; until then they can be taken back. */
+    val removed: Set<String> = emptySet(),
 ) {
     val symbol: PlaceIcon get() = picked ?: PlaceIcon.of(icon, home)
 }
+
+/** The order places are listed in: home, then by name. */
+fun List<Place>.homeFirst(): List<Place> = sortedWith(compareBy({ !it.home }, { it.name.lowercase() }))
 
 class PlacesViewModel(
     private val backend: Backend,
@@ -48,24 +53,30 @@ class PlacesViewModel(
         private set
     var draft by mutableStateOf<Draft?>(null)
 
+    /** Counts what the person opened or left, so that a late new place does not take over. */
+    private var turns = 0
+
     suspend fun load() = attempt { reload() }
 
     suspend fun select(circleId: String) = attempt {
         selected = circleId
         draft = null
+        turns++
         reload()
     }
 
     private suspend fun reload() {
         circles = backend.me().circles
         selected = selected.takeIf { id -> circles.any { it.id == id } } ?: circles.firstOrNull()?.id
-        places = selected?.let { backend.circle(it).places.sortedBy { place -> place.name.lowercase() } }.orEmpty()
+        places = selected?.let { backend.circle(it).places.homeFirst() }.orEmpty()
     }
 
     /** A new place is where one stands, so the position has to be fresh and good. */
     suspend fun startNewPlace() = attempt {
         draft = null
+        val turn = ++turns
         val fix = currentFix()
+        if (turn != turns) return@attempt
         if (fix == null || fix.accuracy > MAX_ACCURACY) {
             message = R.string.hint_position
             return@attempt
@@ -84,7 +95,30 @@ class PlacesViewModel(
         )
     }
 
+    /** A new place in the circle another screen shows, with the places it has. */
+    suspend fun startNewPlace(circleId: String, known: List<Place>) {
+        selected = circleId
+        places = known
+        startNewPlace()
+    }
+
+    /** A place of the circle another screen shows. */
+    fun edit(circleId: String, known: List<Place>, place: Place) {
+        selected = circleId
+        places = known
+        message = null
+        edit(place)
+    }
+
+    /** Leaves the place without saving. */
+    fun close() {
+        turns++
+        draft = null
+        message = null
+    }
+
     fun edit(place: Place) {
+        turns++
         val wifi = currentWifi()?.takeIf { connected ->
             place.wifis.none { it.ssid == connected.ssid && connected.bssid in it.bssids }
         }
@@ -97,7 +131,8 @@ class PlacesViewModel(
 
     suspend fun save() = attempt {
         val edited = draft ?: return@attempt
-        val wifis = edited.wifi?.takeIf { edited.useWifi }?.let { edited.wifis.with(it) } ?: edited.wifis
+        val kept = edited.wifis.filter { it.ssid !in edited.removed }
+        val wifis = edited.wifi?.takeIf { edited.useWifi }?.let { kept.with(it) } ?: kept
         val input = PlaceInput(
             edited.name.trim(),
             edited.lat,
@@ -111,10 +146,8 @@ class PlacesViewModel(
         draft = null
     }
 
-    /** A circle has one home; the backend takes the mark from the previous one. */
-    suspend fun makeHome(place: Place) = attempt {
-        put(place.id, PlaceInput(place.name, place.lat, place.lon, place.radius, true, place.wifis))
-    }
+    /** Not stored yet. */
+    fun isNew(draft: Draft): Boolean = places.none { it.id == draft.id }
 
     /** As the server counts: 0 for home, the others from 1 in the order they were made. */
     fun colorOf(draft: Draft): Int = if (draft.home) {
@@ -125,6 +158,7 @@ class PlacesViewModel(
 
     fun askDelete(place: Place) = ask(R.string.confirm_delete_place, place.name) {
         backend.deletePlace(place.circleId, place.id)
+        if (draft?.id == place.id) draft = null
         onChanged()
         reload()
     }
