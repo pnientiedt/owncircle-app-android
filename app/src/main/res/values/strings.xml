@@ -134,7 +134,7 @@
     <string name="state_stale">No report since %1$s</string>
     <string name="state_place">%1$s since %2$s</string>
     <string name="state_moving">On the way</string>
-    <string name="state_moving_home">On the way, %1$s from home</string>
+    <string name="state_moving_home">%1$s to home</string>
     <string name="start_headline">Know where you all are. Just you.</string>
     <string name="invited_only">By invitation only</string>
     <string name="sign_in">Sign in</string>
@@ -259,4 +259,8 @@
     <string name="usage_footnote">Costs by share of the calls.</string>
     <string name="usage_adapters">%1$s calls by ioBroker are split evenly across the circle.</string>
     <string name="usage_unassigned">%1$s calls without a valid sign-in are not assigned.</string>
+    <string name="battery_last">Battery last %1$d %%</string>
+    <string name="marker_moving">on the way</string>
+    <string name="marker_stale">no report since %1$s</string>
+    <string name="day_away">%1$s on the way</string>
 </resources>

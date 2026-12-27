@@ -27,7 +27,7 @@ class StatusTextTest {
         assertEquals("Teilt den Standort nicht", text(member(sharing = false)))
         assertEquals("Noch keine Meldung", text(member(lastSeen = null)))
         assertEquals("Zuhause seit 17:45", text(member(lastSeen = now, place = "Zuhause", placeSince = at("2026-06-10T17:45:00"))))
-        assertEquals("Unterwegs, 3,2 km bis Zuhause", text(member(lastSeen = now, distanceHome = 3_200)))
+        assertEquals("3,2 km bis Zuhause", text(member(lastSeen = now, distanceHome = 3_200)))
         assertEquals("Unterwegs", text(member(lastSeen = now)))
     }
 
@@ -43,6 +43,6 @@ class StatusTextTest {
     @Test
     fun `the states in english`() {
         assertEquals("Not sharing location", text(member(sharing = false)))
-        assertEquals("On the way, 850 m from home", text(member(lastSeen = now, distanceHome = 850)))
+        assertEquals("850 m to home", text(member(lastSeen = now, distanceHome = 850)))
     }
 }

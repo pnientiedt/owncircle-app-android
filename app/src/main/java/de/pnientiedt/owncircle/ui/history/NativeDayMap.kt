@@ -59,7 +59,7 @@ fun NativeDayMap(
     }
     // In the ring the route has to stay within the circle.
     val padding = with(LocalDensity.current) {
-        if (free) intArrayOf(48.dp.roundToPx(), 96.dp.roundToPx(), 48.dp.roundToPx(), 208.dp.roundToPx())
+        if (free) intArrayOf(48.dp.roundToPx(), 120.dp.roundToPx(), 48.dp.roundToPx(), 240.dp.roundToPx())
         else IntArray(4) { 40.dp.roundToPx() }
     }
     LaunchedEffect(map, styled, content.viewKey) {
@@ -72,7 +72,7 @@ fun NativeDayMap(
 
     Box(modifier.clipToBounds()) {
         AndroidView({ native.view }, Modifier.fillMaxSize())
-        if (map != null && styled) Overlay(map, content, native.frame)
+        if (map != null && styled) Overlay(map, content, free, native.frame)
     }
 }
 
@@ -89,7 +89,7 @@ private fun MapLibreMap.fit(view: List<GeoPoint>, padding: IntArray) {
 }
 
 @Composable
-private fun Overlay(map: MapLibreMap, content: DayMapContent, frame: Int) {
+private fun Overlay(map: MapLibreMap, content: DayMapContent, free: Boolean, frame: Int) {
     val colors = LocalOwnColors.current
     val projection = map.projection
     fun point(lat: Double, lon: Double) =
@@ -106,13 +106,18 @@ private fun Overlay(map: MapLibreMap, content: DayMapContent, frame: Int) {
                 }
                 val alpha = if (line.faded) 0.25f else 1f
                 fun stroke(width: Float) = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                drawPath(path, Color.White.copy(alpha = alpha), style = stroke(7.dp.toPx()))
-                drawPath(path, colors.person(content.person).copy(alpha = alpha), style = stroke(4.dp.toPx()))
+                val halo = if (free) 10.dp else 9.dp
+                val width = if (free) 5.5.dp else 5.dp
+                drawPath(path, Color.White.copy(alpha = alpha), style = stroke(halo.toPx()))
+                drawPath(path, colors.person(content.person).copy(alpha = alpha), style = stroke(width.toPx()))
             }
             content.stays.forEach { stay ->
                 val centre = point(stay.lat, stay.lon)
-                val radius = if (stay.selected) 10.dp.toPx() else 6.dp.toPx()
-                drawCircle(Color.White, radius + 2.dp.toPx(), centre)
+                val radius = when {
+                    free -> if (stay.selected) 15.dp else 9.dp
+                    else -> if (stay.selected) 8.5.dp else 5.dp
+                }.toPx()
+                drawCircle(Color.White, radius + (if (free) 3.dp else 2.dp).toPx(), centre)
                 drawCircle(stay.color?.let(colors::place) ?: colors.halt, radius, centre)
             }
         }

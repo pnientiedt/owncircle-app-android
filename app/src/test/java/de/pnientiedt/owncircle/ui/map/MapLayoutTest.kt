@@ -1,6 +1,8 @@
 package de.pnientiedt.owncircle.ui.map
 
 import de.pnientiedt.owncircle.api.Segment
+import de.pnientiedt.owncircle.domain.GeoPoint
+import de.pnientiedt.owncircle.domain.member
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -38,5 +40,34 @@ class MapLayoutTest {
         assertEquals(listOf("stay", "trip", "stay"), parts.map { it.kind })
         assertEquals(listOf(0f to 0.25f, 0.25f to 0.5f, 0.75f to 0.875f), parts.map { it.start to it.end })
         assertEquals("home", parts[0].placeId)
+    }
+
+    private val home = Segment("stay", 100, 200, "home", lat = 1.0, lon = 2.0)
+
+    @Test
+    fun `the way starts at the last stay and leaves out positions from before`() {
+        val trail = listOf(Fix(150, 9.0, 9.0), Fix(250, 1.1, 2.1), Fix(300, 1.2, 2.2))
+
+        assertEquals(
+            listOf(GeoPoint(1.0, 2.0), GeoPoint(1.1, 2.1), GeoPoint(1.2, 2.2)),
+            wayPoints(listOf(Segment("stay", 0, 50, lat = 5.0, lon = 5.0), home), trail),
+        )
+    }
+
+    @Test
+    fun `without a stay the way is what was seen, and one point is no way`() {
+        assertEquals(listOf(GeoPoint(1.1, 2.1), GeoPoint(1.2, 2.2)), wayPoints(emptyList(), listOf(Fix(1, 1.1, 2.1), Fix(2, 1.2, 2.2))))
+        assertEquals(emptyList<GeoPoint>(), wayPoints(emptyList(), listOf(Fix(1, 1.1, 2.1))))
+    }
+
+    @Test
+    fun `a trail ends at a place and starts anew there, and repeats count once`() {
+        var trail = trail(emptyList(), member(lastSeen = 1, latitude = 1.0, longitude = 1.0))
+        trail = trail(trail, member(lastSeen = 2, latitude = 2.0, longitude = 2.0))
+        trail = trail(trail, member(lastSeen = 2, latitude = 2.0, longitude = 2.0))
+        assertEquals(listOf(Fix(1, 1.0, 1.0), Fix(2, 2.0, 2.0)), trail)
+
+        trail = trail(trail, member(lastSeen = 3, place = "Home", latitude = 3.0, longitude = 3.0))
+        assertEquals(listOf(Fix(3, 3.0, 3.0)), trail)
     }
 }

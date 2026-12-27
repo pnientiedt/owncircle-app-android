@@ -1,14 +1,18 @@
 package de.pnientiedt.owncircle.ui.parts
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Switch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -99,25 +103,26 @@ fun SwitchRow(
         title,
         modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = change),
         detail = detail,
-        trailing = { Switch(checked, null, enabled = enabled) },
+        trailing = { OwnSwitch(checked, enabled) },
     )
 }
 
-/** Each language in its own spelling, the chosen one filled. No flags. */
+/** Each language in its own spelling in one pill, the chosen one filled. No flags. */
 @Composable
 fun LanguageSwitch(current: String, choose: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val colors = LocalOwnColors.current
+    Row(modifier.background(colors.grund, CircleShape)) {
         listOf("de" to "Deutsch", "en" to "English").forEach { (tag, name) ->
-            val colors = LocalOwnColors.current
             val chosen = tag == current
             Button(
                 { choose(tag) },
-                Modifier.height(48.dp).semantics { selected = chosen },
+                Modifier.heightIn(min = 44.dp).semantics { selected = chosen },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (chosen) colors.aktion else androidx.compose.ui.graphics.Color.Transparent,
+                    containerColor = if (chosen) colors.aktion else Color.Transparent,
                     contentColor = if (chosen) colors.aufAktion else colors.text,
                 ),
-            ) { Text(name) }
+                contentPadding = PaddingValues(horizontal = 14.dp),
+            ) { Text(name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         }
     }
 }

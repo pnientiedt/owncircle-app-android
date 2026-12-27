@@ -135,7 +135,7 @@ class DayScreenTest {
     @Config(qualifiers = "w390dp-h200dp")
     fun `the map of the ring is kept while it is scrolled out of sight`() {
         show()
-        scrollTo("Show large map")
+        scrollTo("until midnight")
         compose.waitForIdle()
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         compose.waitForIdle()
@@ -147,8 +147,8 @@ class DayScreenTest {
     @Config(qualifiers = "w844dp-h390dp")
     fun `in landscape and with large text everything on the large map can be reached`() {
         show(fontScale = 2f)
-        scrollTo("Show large map")
-        compose.onNodeWithText("Show large map").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasContentDescription("Show large map"))
+        compose.onNodeWithContentDescription("Show large map").performClick()
         compose.waitForIdle()
 
         val back = compose.onNodeWithContentDescription("Back to the day ring").assertIsDisplayed()
@@ -172,7 +172,7 @@ class DayScreenTest {
         compose.onNodeWithContentDescription("The day as a 24 hour ring").assertExists()
         compose.onNodeWithText("the map").assertExists()
         assertEquals(false, interactive)
-        scrollTo("2 places, 14 km on the way")
+        scrollTo("14 km on the way")
         scrollTo("until 8:00 AM")
         scrollTo("overnight")
         scrollTo("14 km in 25 min")
@@ -192,7 +192,56 @@ class DayScreenTest {
 
         entry("Street 12").assertIsSelected()
         assertEquals(true, shown!!.stays.last().selected)
-        assertEquals(true, shown!!.lines.single().faded)
+        assertEquals(false, shown!!.lines.single().faded)
+    }
+
+    @Test
+    fun `a chosen way sets the other ways back`() {
+        val day = backend.days.getValue("b/$date")
+        backend.days["b/$date"] = day.copy(
+            segments = day.segments.dropLast(1) + listOf(
+                Segment("stay", at("2026-12-26T08:25:00"), at("2026-12-26T12:00:00"), address = "Street 12", lat = 1.1, lon = 2.1),
+                Segment("trip", at("2026-12-26T12:00:00"), at("2026-12-26T12:20:00"), meters = 9_000),
+            ),
+        )
+        show()
+
+        model.select(at("2026-12-26T12:00:00"))
+        compose.waitForIdle()
+
+        assertEquals(listOf(true, false), shown!!.lines.map { it.faded })
+    }
+
+    @Test
+    fun `the button for the large map sits at the ring and needs no scrolling`() {
+        show()
+
+        val ring = compose.onNodeWithContentDescription("The day as a 24 hour ring").getUnclippedBoundsInRoot()
+        val button = compose.onNodeWithContentDescription("Show large map").assertIsDisplayed()
+            .assertHeightIsAtLeast(44.dp).getUnclippedBoundsInRoot()
+        assertTrue("$button at the lower right of $ring", button.right >= ring.right - 8.dp && button.bottom <= ring.bottom + 8.dp)
+        assertTrue("$button", button.top > ring.top + (ring.bottom - ring.top) * 0.7f)
+        compose.onNodeWithText("Show large map").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the list scrolls below the ring, which stays`() {
+        show()
+
+        val before = compose.onNodeWithContentDescription("The day as a 24 hour ring").getUnclippedBoundsInRoot()
+        scrollTo("until midnight")
+
+        assertEquals(before, compose.onNodeWithContentDescription("The day as a 24 hour ring").getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun `the large map names the day beside the ring of the person and keeps the attribution`() {
+        show()
+        compose.onNodeWithContentDescription("Show large map").performClick()
+
+        compose.onNodeWithContentDescription("Ben").assertExists()
+        compose.onNode(hasText("Dec", substring = true) and hasText("26", substring = true)).assertExists()
+        compose.onNodeWithText("© OpenStreetMap, OpenFreeMap").assertIsDisplayed()
     }
 
     @Test
@@ -213,8 +262,7 @@ class DayScreenTest {
         scrollTo("Street 12")
         entry("Street 12").performClick()
 
-        scrollTo("Show large map")
-        compose.onNodeWithText("Show large map").performClick()
+        compose.onNodeWithContentDescription("Show large map").performClick()
 
         compose.onNodeWithContentDescription("The day as a 24 hour ring").assertDoesNotExist()
         assertEquals(true, interactive)
@@ -263,7 +311,7 @@ class DayScreenTest {
         show()
 
         compose.onNodeWithText("There is no data for this day.").assertExists()
-        compose.onNodeWithText("Show large map").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Show large map").assertDoesNotExist()
     }
 
     @Test
@@ -271,7 +319,7 @@ class DayScreenTest {
     fun `in german`() {
         show()
 
-        scrollTo("2 Orte, 14 km unterwegs")
+        scrollTo("14 km unterwegs")
         scrollTo("bis 08:00")
         scrollTo("bis Mitternacht")
     }

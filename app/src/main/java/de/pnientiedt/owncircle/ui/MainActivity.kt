@@ -10,7 +10,8 @@ import androidx.compose.runtime.collectAsState
 import de.pnientiedt.owncircle.ui.map.MapScreen
 import de.pnientiedt.owncircle.status.problems
 import de.pnientiedt.owncircle.ui.theme.OwnTheme
-import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
+import de.pnientiedt.owncircle.ui.parts.BottomMenu
+import de.pnientiedt.owncircle.ui.parts.MenuItem
 import de.pnientiedt.owncircle.ui.parts.ListRow
 import de.pnientiedt.owncircle.ui.parts.LanguageSwitch
 import androidx.lifecycle.lifecycleScope
@@ -18,10 +19,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.Icon
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.activity.compose.BackHandler
@@ -236,7 +234,10 @@ class MainActivity : ComponentActivity() {
                         LocalLanguage provides LanguageChoice(graph.language.current, ::chooseLanguage),
                         LocalEmailSignIn provides ::emailSignIn,
                     ) {
-                        Column(Modifier.safeDrawingPadding()) {
+                        // The maps reach behind the bars of the system; they keep their buttons clear themselves.
+                        val fullMap = account.step == AccountStep.NONE && step == Step.DONE && !consent.asking &&
+                            graph.updates.offer == null && tab == TAB_MAP && (history.open == null || history.full)
+                        Column(if (fullMap) Modifier else Modifier.safeDrawingPadding()) {
                             Update()
                             if (account.step != AccountStep.NONE) {
                                 AccountScreen(account)
@@ -383,27 +384,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // The large map takes the whole screen.
-        if (tab == TAB_MAP && history.open != null && history.full) return
-        NavigationBar(containerColor = LocalOwnColors.current.flaeche, windowInsets = WindowInsets(0)) {
-            listOf(
-                Triple(TAB_MAP, R.string.tab_map, R.drawable.ic_map),
-                Triple(TAB_CIRCLE, R.string.circle, R.drawable.ic_circle),
-                Triple(TAB_ME, R.string.tab_me, R.drawable.ic_me),
-            ).forEach { (index, title, icon) ->
-                NavigationBarItem(
-                    selected = tab == index,
-                    onClick = {
-                        places = false
-                        notifications = false
-                        statistics = false
-                        history.close()
-                        select(index)
-                    },
-                    icon = { Icon(painterResource(icon), null) },
-                    label = { Text(stringResource(title), maxLines = 1) },
-                )
-            }
+        // The day of a person takes the whole screen; its arrow leads back to the map.
+        if (tab == TAB_MAP && history.open != null) return
+        val items = listOf(
+            MenuItem(stringResource(R.string.tab_map), R.drawable.ic_map, R.drawable.ic_map_bold),
+            MenuItem(stringResource(R.string.circle), R.drawable.ic_circle, R.drawable.ic_circle_bold),
+            MenuItem(stringResource(R.string.tab_me), R.drawable.ic_me, R.drawable.ic_me_bold),
+        )
+        BottomMenu(items, tab) { index ->
+            places = false
+            notifications = false
+            statistics = false
+            history.close()
+            select(index)
         }
     }
 

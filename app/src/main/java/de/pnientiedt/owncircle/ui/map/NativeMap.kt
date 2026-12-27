@@ -2,10 +2,14 @@ package de.pnientiedt.owncircle.ui.map
 
 import android.os.Bundle
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +25,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -66,20 +76,30 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
         }
     }
 
-    // All persons fit in when the map is opened; after that the view belongs to the person.
-    var fitted by remember { mutableStateOf(false) }
-    // More room at the top, where the circle and the notices lie over the map.
-    val padding = with(LocalDensity.current) { MapPadding(48.dp.roundToPx(), 144.dp.roundToPx()) }
-    LaunchedEffect(map, styled, content.persons.isEmpty()) {
-        val ready = map ?: return@LaunchedEffect
-        if (styled && !fitted && content.persons.isNotEmpty()) {
-            ready.showAll(content, padding)
-            fitted = true
+    // All persons fit in when the map is opened, and again if what lies over it changes, as long as
+    // the person has not moved the map. After that the view belongs to them.
+    var moved by remember { mutableStateOf(false) }
+    val density = LocalDensity.current.density
+    // The words under a marker grow with the text.
+    val below = 80 * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val padding = MapPadding(
+        (56 * density).toInt(),
+        ((content.covered.top + 40) * density).toInt(),
+        ((content.covered.bottom + below) * density).toInt(),
+    )
+    LaunchedEffect(map) {
+        map?.addOnCameraMoveStartedListener { reason ->
+            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) moved = true
         }
+    }
+    LaunchedEffect(map, styled, content.persons.isEmpty(), content.covered) {
+        val ready = map ?: return@LaunchedEffect
+        if (styled && !moved) ready.showAll(content, padding)
     }
     LaunchedEffect(camera.request) {
         val ready = map ?: return@LaunchedEffect
         if (camera.request == 0) return@LaunchedEffect
+        moved = false
         ready.showAll(content, padding)
     }
 
@@ -88,8 +108,9 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
         map?.takeIf { styled }?.let { Overlay(it, content, native.frame) }
         Text(
             "© OpenStreetMap, OpenFreeMap",
-            Modifier.align(Alignment.BottomStart).padding(8.dp),
-            style = OwnType.menue,
+            // Above the sheet, where it stays readable.
+            Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = (content.covered.bottom + 4).dp),
+            style = OwnType.menue.copy(fontSize = 10.sp),
             color = LocalOwnColors.current.leise,
         )
     }
@@ -161,18 +182,30 @@ internal fun rememberNativeMap(texture: Boolean, onFailed: () -> Unit): NativeMa
     return state
 }
 
-private data class MapPadding(val side: Int, val top: Int)
+private data class MapPadding(val side: Int, val top: Int, val bottom: Int)
+
+/** At least this far apart in degrees, so that one spot does not zoom in to the last brick. */
+private const val LEAST_SPAN = 0.004
 
 private fun MapLibreMap.showAll(content: MapContent, padding: MapPadding) {
-    val points = content.persons.map { LatLng(it.lat, it.lon) }.distinct()
-    val update = when (points.size) {
-        0 -> return
-        1 -> CameraUpdateFactory.newLatLngZoom(points.single(), CLOSE_ZOOM - 1)
-        else -> CameraUpdateFactory.newLatLngBounds(
-            LatLngBounds.Builder().includes(points).build(), padding.side, padding.top, padding.side, padding.side,
-        )
-    }
-    moveCamera(update)
+    val persons = content.persons
+    if (persons.isEmpty()) return
+    val south = persons.minOf { it.lat }
+    val north = persons.maxOf { it.lat }
+    val west = persons.minOf { it.lon }
+    val east = persons.maxOf { it.lon }
+    val lat = maxOf(0.0, LEAST_SPAN - (north - south)) / 2
+    val lon = maxOf(0.0, LEAST_SPAN - (east - west)) / 2
+    val bounds = LatLngBounds.from(north + lat, east + lon, south - lat, west - lon)
+    // More than the map is high cannot be left free.
+    val room = (height * 0.8f).toInt()
+    val used = padding.top + padding.bottom
+    val share = if (room > 0 && used > room) room.toFloat() / used else 1f
+    moveCamera(
+        CameraUpdateFactory.newLatLngBounds(
+            bounds, padding.side, (padding.top * share).toInt(), padding.side, (padding.bottom * share).toInt(),
+        ),
+    )
 }
 
 @Composable
@@ -195,7 +228,21 @@ private fun Overlay(map: MapLibreMap, content: MapContent, frame: Int) {
                 val centre = point(place.lat, place.lon).let { Offset(it.x, it.y) }
                 val size = radius(place.lat, place.lon, place.radius)
                 drawCircle(colors.place(place.color).copy(alpha = 0.14f), size, centre)
-                drawCircle(colors.place(place.color), size, centre, style = Stroke(1.5.dp.toPx()))
+                drawCircle(colors.place(place.color), size, centre, style = Stroke(2.dp.toPx()))
+            }
+            content.ways.forEach { way ->
+                val path = Path()
+                way.points.forEachIndexed { index, at ->
+                    val spot = point(at.lat, at.lon)
+                    if (index == 0) path.moveTo(spot.x, spot.y) else path.lineTo(spot.x, spot.y)
+                }
+                // Round dots, 13 apart.
+                val dots = PathEffect.dashPathEffect(floatArrayOf(0.1f, 13.dp.toPx()))
+                drawPath(
+                    path,
+                    colors.person(way.color),
+                    style = Stroke(6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dots),
+                )
             }
             content.persons.forEach { person ->
                 val accuracy = person.accuracy ?: return@forEach
@@ -207,31 +254,44 @@ private fun Overlay(map: MapLibreMap, content: MapContent, frame: Int) {
                 )
             }
         }
-        content.places.forEach { place ->
+        content.places.filter { it.labelled }.forEach { place ->
             val centre = point(place.lat, place.lon)
             val below = radius(place.lat, place.lon, place.radius)
             Label(place.name, Modifier.centredAt(centre.x, centre.y + below))
         }
-        val size = with(LocalDensity.current) { 56.dp.toPx() }
-        val spots = spread(content.persons.map { person -> point(person.lat, person.lon).let { it.x to it.y } }, size)
+        // Far enough apart for the words under two markers.
+        val apart = with(LocalDensity.current) { 80.dp.toPx() }
+        val spots = spread(content.persons.map { person -> point(person.lat, person.lon).let { it.x to it.y } }, apart)
         content.persons.zip(spots).forEach { (person, spot) ->
-            PersonRing(
-                person.name,
-                person.color,
-                person.state,
-                person.label,
-                Modifier.centredAt(spot.first, spot.second),
-                heading = person.heading,
-            )
+            Column(Modifier.markerAt(spot.first, spot.second), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+                PersonRing(person.name, person.color, person.state, person.label, size = MARKER, heading = person.heading)
+                if (person.caption.isNotEmpty()) Label(person.caption)
+            }
         }
     }
 }
 
+private val MARKER = 58.dp
+
 @Composable
-private fun Label(text: String, modifier: Modifier) =
-    Surface(modifier, shape = MaterialTheme.shapes.small, color = LocalOwnColors.current.flaeche) {
-        Text(text, Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = OwnType.menue)
+private fun Label(text: String, modifier: Modifier = Modifier) =
+    // No wider than drawn: with large text the words wrap.
+    Surface(modifier.widthIn(max = 180.dp), shape = CircleShape, color = LocalOwnColors.current.flaeche) {
+        Text(
+            text,
+            Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+            style = OwnType.klein.copy(fontWeight = FontWeight.SemiBold),
+            textAlign = TextAlign.Center,
+        )
     }
+
+/** Puts the middle of the ring, which is on top of what follows, on a point of the map. */
+private fun Modifier.markerAt(x: Float, y: Float) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+    layout(placeable.width, placeable.height) {
+        placeable.place(IntOffset(x.roundToInt() - placeable.width / 2, y.roundToInt() - (MARKER / 2).roundToPx()))
+    }
+}
 
 /** Puts the middle of what follows on a point of the map. */
 private fun Modifier.centredAt(x: Float, y: Float) = layout { measurable, constraints ->

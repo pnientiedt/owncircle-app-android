@@ -29,7 +29,7 @@ fun clockText(context: Context, at: Long, zone: ZoneId = ZoneId.systemDefault())
 }
 
 /** With the date once it is more than a day ago. */
-private fun sinceText(context: Context, at: Long, now: Long, zone: ZoneId): String {
+fun sinceText(context: Context, at: Long, now: Long, zone: ZoneId): String {
     val time = clockText(context, at, zone)
     if (now - at <= DAY_MILLIS) return time
     val locale = context.textLocale()

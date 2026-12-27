@@ -1,6 +1,8 @@
 package de.pnientiedt.owncircle.ui.map
 
+import de.pnientiedt.owncircle.api.MemberState
 import de.pnientiedt.owncircle.api.Segment
+import de.pnientiedt.owncircle.domain.GeoPoint
 import de.pnientiedt.owncircle.domain.arc
 import java.time.ZoneId
 import kotlin.math.hypot
@@ -28,4 +30,33 @@ fun spread(points: List<Pair<Float, Float>>, size: Float): List<Pair<Float, Floa
         group.forEachIndexed { index, point -> result[point] = x + (index - (group.size - 1) / 2f) * size to y }
     }
     return result
+}
+
+/** A position somebody was seen at while the map was visible. */
+data class Fix(val at: Long, val lat: Double, val lon: Double)
+
+private const val TRAIL_LENGTH = 2000
+
+/** The positions since the last place, with [member] as the newest; at a place the trail starts anew. */
+fun trail(known: List<Fix>, member: MemberState): List<Fix> {
+    val at = member.lastSeen
+    val lat = member.latitude
+    val lon = member.longitude
+    if (!member.sharing || at == null || lat == null || lon == null) return emptyList()
+    val fix = Fix(at, lat, lon)
+    if (member.place != null) return listOf(fix)
+    if (known.isNotEmpty() && known.last().at >= at) return known
+    return (known + fix).takeLast(TRAIL_LENGTH)
+}
+
+/**
+ * The way since the last stay: from where that was, as the day loaded anyway says, over what was seen
+ * live since. Nothing is asked for.
+ */
+fun wayPoints(today: List<Segment>, trail: List<Fix>): List<GeoPoint> {
+    val stay = today.lastOrNull { it.kind == "stay" && it.lat != null && it.lon != null }
+    val since = trail.filter { stay == null || it.at > stay.to }.map { GeoPoint(it.lat, it.lon) }
+    val from = stay?.let { GeoPoint(it.lat!!, it.lon!!) }
+    val points = listOfNotNull(from) + since
+    return if (points.size < 2) emptyList() else points
 }

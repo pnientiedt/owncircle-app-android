@@ -1,7 +1,22 @@
 package de.pnientiedt.owncircle.ui.history
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,7 +89,8 @@ import de.pnientiedt.owncircle.ui.Message
 import de.pnientiedt.owncircle.ui.clockText
 import de.pnientiedt.owncircle.ui.map.DayBar
 import de.pnientiedt.owncircle.ui.map.dayParts
-import de.pnientiedt.owncircle.ui.parts.MainButton
+import de.pnientiedt.owncircle.ui.parts.RoundButton
+import de.pnientiedt.owncircle.domain.PersonState
 import de.pnientiedt.owncircle.ui.parts.PersonRing
 import de.pnientiedt.owncircle.ui.parts.SideButton
 import de.pnientiedt.owncircle.ui.textLocale
@@ -87,8 +103,13 @@ import java.time.format.DateTimeFormatter
 private const val ATTRIBUTION = "© OpenStreetMap, OpenFreeMap"
 private const val LARGE_TEXT = 1.3f
 private val LOW_HEIGHT = 560.dp
+private val FIXED_HEIGHT = 640.dp
+private val RING = 330.dp
+private val SMALL = OwnType.klein.copy(fontWeight = FontWeight.Normal)
+private val TINY = OwnType.menue.copy(fontSize = 10.sp, lineHeight = 14.sp)
 
 /** The day of a person: a ring around a fixed map and a list; or the large map with a strip. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DayScreen(
     model: DayViewModel,
@@ -128,99 +149,134 @@ fun DayScreen(
 
     if (model.full && day != null) {
         BackHandler { model.full = false }
-        FullMap(model, day, name, color, content, { failed = true }, map, ::title)
+        FullMap(model, day, name, color, person?.state ?: PersonState.PLACE, content, { failed = true }, map, ::title)
         return
     }
     BackHandler(onBack = back)
     var picking by rememberSaveable { mutableStateOf(false) }
     if (picking) PickDate(model, target.date) { picking = false }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        item("head") {
-            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(back, Modifier.size(48.dp)) {
-                    Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
-                }
-                Text(
-                    name, Modifier.widthIn(max = 180.dp).padding(horizontal = 4.dp),
-                    style = OwnType.titel, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                // Scrolls, so that many people do not push the name or each other off the screen.
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        model.people.filter { it.id != target.personId }.forEach { other ->
-                            val switch = stringResource(R.string.day_switch_to, other.name)
-                            PersonRing(
-                                other.name, other.color, other.state, switch,
-                                Modifier.padding(start = 4.dp).clickable(role = Role.Button) { model.person(other.id) }
-                                    .semantics { contentDescription = switch },
-                                size = 44.dp,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        item("date") {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                IconButton(
-                    { model.step(-1) },
-                    Modifier.size(48.dp),
-                    enabled = model.oldest?.let { target.date > it } != false,
-                ) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.day_previous)) }
-                // Takes what the arrows leave, so that a long date wraps and does not push them away.
-                TextButton({ picking = true }, Modifier.weight(1f)) {
-                    Text(
-                        dateText(target.date, "EEEEdMMMM"),
-                        color = LocalOwnColors.current.text,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                IconButton({ model.step(1) }, Modifier.size(48.dp), enabled = target.date < model.today()) {
-                    Icon(painterResource(R.drawable.ic_forward), stringResource(R.string.day_next))
-                }
-            }
-        }
+    val empty = day != null && day.segments.all { it.kind == "gap" }
+    val head = @Composable {
+        Head(model, target, name, back)
+        DateRow(model, target) { picking = true }
+    }
+    val away = day?.takeIf { !empty }?.let {
+        stringResource(R.string.day_away, distance(dayTotals(it.segments).second, LocalContext.current.textLocale()))
+    }
+    val course: LazyListScope.() -> Unit = {
         if (model.message != null) item("message") { Message(model, signIn) }
         when {
             model.status == DayStatus.NOT_SHARED -> item("shared") {
-                Text(stringResource(R.string.day_not_shared, name), Modifier.padding(vertical = 16.dp))
+                Text(stringResource(R.string.day_not_shared, name), Modifier.padding(10.dp, 16.dp))
             }
             day == null && model.status == DayStatus.FAILED -> item("failed") {
                 SideButton(stringResource(R.string.retry), Modifier.padding(vertical = 8.dp)) { model.retry() }
             }
-            day == null -> item("loading") { Text(stringResource(R.string.loading), Modifier.padding(vertical = 16.dp)) }
+            day == null -> item("loading") { Text(stringResource(R.string.loading), Modifier.padding(10.dp, 16.dp)) }
             else -> {
-                val empty = day.segments.all { it.kind == "gap" }
-                if (!empty) {
-                    item("ring") { Ring(model, day, color, content, { failed = true }, map) }
-                }
                 item("sum") {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceBetween) {
-                        Text(stringResource(R.string.day_course), style = OwnType.abschnitt)
-                        if (!empty) {
-                            Text(
-                                summary(day.segments), Modifier.padding(start = 8.dp),
-                                style = OwnType.klein, color = LocalOwnColors.current.leise,
-                            )
-                        }
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp),
+                        Arrangement.SpaceBetween,
+                    ) {
+                        Text(stringResource(R.string.day_course), style = SMALL.copy(fontWeight = FontWeight.Bold))
+                        if (away != null) Text(away, style = SMALL, color = LocalOwnColors.current.leise)
                     }
                 }
                 if (empty) {
-                    item("empty") { Text(stringResource(R.string.day_no_data)) }
+                    item("empty") { Text(stringResource(R.string.day_no_data), Modifier.padding(horizontal = 10.dp)) }
                 } else {
                     day.segments.forEach { segment ->
                         item("segment-${segment.from}-${segment.kind}") {
                             Entry(model, day, segment, color, title(segment))
                         }
                     }
-                    item("large") {
-                        MainButton(stringResource(R.string.day_large_map), Modifier.padding(vertical = 12.dp)) {
-                            model.full = true
-                        }
-                    }
                 }
             }
         }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The ring stays and only the list scrolls, as long as there is room for both.
+        val fixed = maxHeight >= FIXED_HEIGHT && LocalDensity.current.fontScale < LARGE_TEXT
+        val size = minOf(RING, maxWidth - 60.dp)
+        val ring: (@Composable () -> Unit)? = day?.takeIf { !empty && model.status != DayStatus.NOT_SHARED }?.let {
+            { Ring(model, it, color, content, size, { failed = true }, map) }
+        }
+        val edges = PaddingValues(start = 12.dp, end = 12.dp, bottom = 20.dp)
+        if (fixed) {
+            Column(Modifier.fillMaxSize()) {
+                head()
+                ring?.invoke()
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = edges, content = course)
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxSize()) {
+                item("head") { head() }
+                if (ring != null) item("ring") { ring() }
+                item("course") { Spacer(Modifier.height(4.dp)) }
+                course()
+            }
+        }
+    }
+}
+
+/** The name with the way back, and the rings of the others to change over to them. */
+@Composable
+private fun Head(model: DayViewModel, target: DayTarget, name: String, back: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 6.dp, end = 20.dp, top = 14.dp).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(back, Modifier.size(48.dp)) {
+            Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+        }
+        Text(
+            name, Modifier.widthIn(max = 180.dp).padding(start = 2.dp, end = 4.dp),
+            style = OwnType.titel, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        // Scrolls, so that many people do not push the name or each other off the screen.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                model.people.filter { it.id != target.personId }.forEach { other ->
+                    val switch = stringResource(R.string.day_switch_to, other.name)
+                    PersonRing(
+                        other.name, other.color, other.state, switch,
+                        Modifier.padding(start = 4.dp).clickable(role = Role.Button) { model.person(other.id) }
+                            .semantics { contentDescription = switch },
+                        size = 44.dp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The date between the two round buttons; a tap on it opens the calendar. */
+@Composable
+private fun DateRow(model: DayViewModel, target: DayTarget, pick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RoundButton(
+            R.drawable.ic_back, stringResource(R.string.day_previous), size = 44.dp,
+            enabled = model.oldest?.let { target.date > it } != false,
+        ) { model.step(-1) }
+        // Takes what the arrows leave, so that a long date wraps and does not push them away.
+        TextButton(pick, Modifier.weight(1f)) {
+            val text = LocalOwnColors.current.text
+            Icon(painterResource(R.drawable.ic_calendar), null, Modifier.size(18.dp), tint = text)
+            Text(
+                dateText(target.date, "EEEEdMMMM"),
+                Modifier.weight(1f, fill = false).padding(start = 8.dp),
+                color = text,
+                textAlign = TextAlign.Center,
+            )
+        }
+        RoundButton(
+            R.drawable.ic_forward, stringResource(R.string.day_next), size = 44.dp,
+            enabled = target.date < model.today(),
+        ) { model.step(1) }
     }
 }
 
@@ -234,8 +290,9 @@ private fun mapContent(
     title: (Segment) -> String,
 ): DayMapContent {
     val current = day.segments.find { it.from == selected && it.kind != "gap" }
+    // Only a chosen way sets the others back.
     val lines = day.segments.filter { it.kind == "trip" }.map {
-        DayLine(route(day.track, it.from, it.to), faded = current != null && current.from != it.from)
+        DayLine(route(day.track, it.from, it.to), faded = current?.kind == "trip" && current.from != it.from)
     }
     val stays = LinkedHashMap<String, DayStay>()
     day.segments.filter { it.kind == "stay" }.forEach {
@@ -264,6 +321,7 @@ private fun Ring(
     day: Day,
     color: Int,
     content: DayMapContent?,
+    size: Dp,
     failed: () -> Unit,
     map: DayMapSlot,
 ) {
@@ -273,8 +331,8 @@ private fun Ring(
         val pin = pinnable?.pin()
         onDispose { pin?.release() }
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth(0.9f).aspectRatio(1f), contentAlignment = Alignment.Center) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Surface(Modifier.fillMaxSize(0.76f).clip(CircleShape), color = LocalOwnColors.current.spur) {
                 if (content != null) {
                     map(content, false, Zoom(), failed, Modifier.fillMaxSize().clip(CircleShape))
@@ -293,8 +351,12 @@ private fun Ring(
                 day.segments, model.zone(), color, model.places, model.selected,
                 stringResource(R.string.day_ring), model::select, Modifier.fillMaxSize(),
             )
+            RoundButton(
+                R.drawable.ic_expand, stringResource(R.string.day_large_map),
+                Modifier.align(Alignment.BottomEnd).offset(10.dp, 2.dp), size = 44.dp,
+            ) { model.full = true }
         }
-        Text(ATTRIBUTION, style = OwnType.menue, color = LocalOwnColors.current.leise)
+        Text(ATTRIBUTION, style = TINY, color = LocalOwnColors.current.leise)
     }
 }
 
@@ -333,36 +395,40 @@ private fun Entry(model: DayViewModel, day: Day, segment: Segment, person: Int, 
         "trip" -> colors.person(person)
         else -> model.places[segment.placeId]?.let(colors::place) ?: colors.halt
     }
+    // "until 8:00 AM" is wider than "bis 08:00".
+    val clockFull = context.textLocale().language == "de" || android.text.format.DateFormat.is24HourFormat(context)
+    val large = LocalDensity.current.fontScale >= LARGE_TEXT
+    val timeWidth = (if (clockFull) 66.dp else 88.dp) * LocalDensity.current.fontScale.coerceAtLeast(1f)
     Surface(
         Modifier.fillMaxWidth().then(
             if (gap) Modifier else Modifier.semantics(mergeDescendants = true) { selected = chosen }
                 .clickable(role = Role.Button) { model.select(segment.from) },
         ),
         shape = MaterialTheme.shapes.medium,
-        color = if (chosen) colors.flaeche else colors.grund,
+        color = if (chosen) colors.flaeche else Color.Transparent,
+        contentColor = colors.text,
     ) {
         Row(
-            Modifier.heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(time, Modifier.width(72.dp), style = OwnType.klein, color = colors.leise)
+            Text(time, Modifier.width(timeWidth), style = SMALL, color = colors.leise)
             Box(Modifier.width(14.dp), contentAlignment = Alignment.Center) {
-                Surface(
-                    Modifier.size(if (segment.kind == "trip") 4.dp else 14.dp, 14.dp),
-                    shape = CircleShape,
-                    color = dot,
-                ) {}
+                Box(
+                    Modifier.size(if (segment.kind == "trip") 4.dp else 14.dp, 14.dp).background(dot, CircleShape),
+                )
             }
+            val bold = OwnType.text.copy(fontWeight = FontWeight.SemiBold)
             // With large text there is no room for both side by side.
-            if (LocalDensity.current.fontScale >= LARGE_TEXT) {
+            if (large) {
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = OwnType.zeile)
-                    Text(detail, style = OwnType.klein, color = colors.leise)
+                    Text(title, style = bold)
+                    Text(detail, style = SMALL, color = colors.leise)
                 }
             } else {
-                Text(title, Modifier.weight(1f), style = OwnType.zeile)
-                Text(detail, style = OwnType.klein, color = colors.leise)
+                Text(title, Modifier.weight(1f), style = bold)
+                Text(detail, style = SMALL, color = colors.leise)
             }
         }
     }
@@ -374,6 +440,7 @@ private fun FullMap(
     day: Day,
     name: String,
     person: Int,
+    state: PersonState,
     content: DayMapContent?,
     failed: () -> Unit,
     map: DayMapSlot,
@@ -402,81 +469,114 @@ private fun FullMap(
         // Not enough height for the buttons above the panel: in landscape, or with large text.
         val low = maxHeight < LOW_HEIGHT
         // Below the back button and the title.
-        val room = maxHeight - 96.dp
+        val room = maxHeight - 120.dp
         if (content != null) {
             map(content.copy(viewKey = "${content.viewKey}:$whole"), true, zoom, failed, Modifier.fillMaxSize())
         } else {
             Text(stringResource(R.string.map_unavailable), Modifier.align(Alignment.Center), color = colors.leise)
         }
-        Row(Modifier.align(Alignment.TopStart).padding(12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            RoundButton(R.drawable.ic_back, R.string.day_back_to_ring) { model.full = false }
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = colors.flaeche, shadowElevation = 2.dp) {
-                Text(
-                    listOf(name, dateText(LocalDate.parse(day.date), "EEEdMMM")).filter { it.isNotEmpty() }
-                        .joinToString(" · "),
-                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    style = OwnType.knopf,
-                )
+        val buttons = @Composable {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoundButton(R.drawable.ic_plus, stringResource(R.string.day_zoom_in), floating = true) {
+                    zoom = Zoom(zoom.request + 1, 1)
+                }
+                RoundButton(R.drawable.ic_minus, stringResource(R.string.day_zoom_out), floating = true) {
+                    zoom = Zoom(zoom.request + 1, -1)
+                }
+                RoundButton(R.drawable.ic_all, stringResource(R.string.day_show_all), floating = true) {
+                    model.select(null)
+                    whole++
+                }
             }
         }
-        val buttons = @Composable {
-            RoundButton(R.drawable.ic_plus, R.string.day_zoom_in) { zoom = Zoom(zoom.request + 1, 1) }
-            RoundButton(R.drawable.ic_minus, R.string.day_zoom_out) { zoom = Zoom(zoom.request + 1, -1) }
-            RoundButton(R.drawable.ic_all, R.string.day_show_all) {
-                model.select(null)
-                whole++
-            }
+        val attribution = @Composable {
+            Text(
+                ATTRIBUTION,
+                Modifier.background(colors.flaeche.copy(alpha = 0.8f), CircleShape).padding(horizontal = 6.dp),
+                style = TINY,
+                color = colors.leise,
+            )
         }
         val panel = @Composable { modifier: Modifier ->
             Surface(
                 modifier,
                 shape = MaterialTheme.shapes.extraLarge,
                 color = colors.flaeche,
-                shadowElevation = 4.dp,
+                shadowElevation = 6.dp,
             ) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                Column(
+                    Modifier.verticalScroll(rememberScrollState())
+                        .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 14.dp),
+                ) {
                     DayBar(
                         dayParts(day.segments, model.zone()), person, model.places,
-                        Modifier.clearAndSetSemantics {}, height = 24.dp, selected = model.selected,
+                        Modifier.clearAndSetSemantics {}, height = 22.dp, large = true, selected = model.selected,
                     )
-                    Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp).clearAndSetSemantics {}, Arrangement.SpaceBetween) {
                         listOf("0", "6", "12", "18", "24").forEach {
                             Text(it, style = OwnType.menue, color = colors.leise)
                         }
                     }
-                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RoundButton(R.drawable.ic_back, R.string.day_previous_section) { model.next(-1) }
+                    Row(
+                        Modifier.padding(top = 10.dp),
+                        Arrangement.spacedBy(8.dp),
+                        Alignment.CenterVertically,
+                    ) {
+                        RoundButton(R.drawable.ic_back, stringResource(R.string.day_previous_section), ground = colors.grund) {
+                            model.next(-1)
+                        }
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 current?.let(title) ?: stringResource(R.string.day_whole),
                                 style = OwnType.abschnitt,
+                                textAlign = TextAlign.Center,
                             )
-                            Text(sub, style = OwnType.klein, color = colors.leise)
+                            Text(sub, style = OwnType.text.copy(fontSize = 14.sp), color = colors.leise, textAlign = TextAlign.Center)
                         }
-                        RoundButton(R.drawable.ic_forward, R.string.day_next_section) { model.next(1) }
+                        RoundButton(R.drawable.ic_forward, stringResource(R.string.day_next_section), ground = colors.grund) {
+                            model.next(1)
+                        }
                     }
-                    Text(ATTRIBUTION, style = OwnType.menue, color = colors.leise)
+                    if (low) attribution()
                 }
             }
         }
-        if (low) {
-            Row(Modifier.align(Alignment.BottomCenter).padding(12.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
-                panel(Modifier.weight(1f).heightIn(max = room))
-                Column { buttons() }
+        // The map reaches behind the bars of the system, the controls stay clear of them.
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            Row(
+                Modifier.align(Alignment.TopStart).padding(start = 16.dp, end = 16.dp, top = 20.dp),
+                Arrangement.spacedBy(10.dp),
+                Alignment.CenterVertically,
+            ) {
+                RoundButton(R.drawable.ic_back, stringResource(R.string.day_back_to_ring), floating = true) {
+                    model.full = false
+                }
+                Surface(shape = CircleShape, color = colors.flaeche, shadowElevation = 4.dp) {
+                    Row(
+                        Modifier.padding(start = 4.dp, end = 18.dp, top = 4.dp, bottom = 4.dp),
+                        Arrangement.spacedBy(10.dp),
+                        Alignment.CenterVertically,
+                    ) {
+                        PersonRing(name, person, state, name, size = 40.dp)
+                        Text(dateText(LocalDate.parse(day.date), "EEEdMMMM"), style = OwnType.knopf)
+                    }
+                }
             }
-        } else {
-            Column(Modifier.align(Alignment.BottomCenter).padding(12.dp), horizontalAlignment = Alignment.End) {
-                buttons()
-                panel(Modifier.fillMaxWidth().padding(top = 8.dp))
+            if (low) {
+                Row(Modifier.align(Alignment.BottomCenter).padding(12.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
+                    panel(Modifier.weight(1f).heightIn(max = room))
+                    buttons()
+                }
+            } else {
+                Column(Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
+                        Box(Modifier.padding(bottom = 6.dp)) { attribution() }
+                        Box(Modifier.padding(bottom = 56.dp)) { buttons() }
+                    }
+                    panel(Modifier.fillMaxWidth())
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun RoundButton(icon: Int, label: Int, onClick: () -> Unit) {
-    Surface(Modifier.padding(2.dp), shape = CircleShape, color = LocalOwnColors.current.flaeche, shadowElevation = 2.dp) {
-        IconButton(onClick, Modifier.size(48.dp)) { Icon(painterResource(icon), stringResource(label)) }
     }
 }
 

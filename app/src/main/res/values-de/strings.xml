@@ -134,7 +134,7 @@
     <string name="state_stale">Keine Meldung seit %1$s</string>
     <string name="state_place">%1$s seit %2$s</string>
     <string name="state_moving">Unterwegs</string>
-    <string name="state_moving_home">Unterwegs, %1$s bis Zuhause</string>
+    <string name="state_moving_home">%1$s bis Zuhause</string>
     <string name="start_headline">Wissen, wo ihr seid. Nur ihr.</string>
     <string name="invited_only">Zugang nur mit Einladung</string>
     <string name="sign_in">Anmelden</string>
@@ -259,4 +259,8 @@
     <string name="usage_footnote">Kosten nach Anteil an den Aufrufen.</string>
     <string name="usage_adapters">%1$s Aufrufe von ioBroker sind gleichmäßig auf den Circle verteilt.</string>
     <string name="usage_unassigned">%1$s Aufrufe ohne gültige Anmeldung sind nicht zugeordnet.</string>
+    <string name="battery_last">Akku zuletzt %1$d %%</string>
+    <string name="marker_moving">unterwegs</string>
+    <string name="marker_stale">seit %1$s keine Meldung</string>
+    <string name="day_away">%1$s unterwegs</string>
 </resources>

@@ -21,6 +21,10 @@ data class OwnColors(
     val gefahr: Color,
     val meldungGrund: Color,
     val meldungText: Color,
+    /** A switch that is on. */
+    val an: Color,
+    /** The border of an input field. */
+    val feldRand: Color,
     /** Text on a person colour. */
     val aufPerson: Color,
     private val persons: List<Color>,
@@ -46,11 +50,13 @@ val LightColors = OwnColors(
     linie = Color(0xFFDBE2E5),
     rand = Color(0xFF7A8B96),
     veraltet = Color(0xFF6B7A85),
-    halt = Color(0xFF6F828F),
+    halt = Color(0xFF7D8F9B),
     spur = Color(0xFFDDE4E7),
     gefahr = Color(0xFFA8261B),
     meldungGrund = Color(0xFFFBE9E4),
     meldungText = Color(0xFF7A1D10),
+    an = Color(0xFF0B7466),
+    feldRand = Color(0xFF8A9AA4),
     aufPerson = Color(0xFFFFFFFF),
     persons = colors(
         0x1F4FD8, 0xC2410C, 0xA21A6B, 0x5B6B00, 0x7A4B1E, 0x0A6A8A,
@@ -79,6 +85,8 @@ val DarkColors = OwnColors(
     gefahr = Color(0xFFFF9C8F),
     meldungGrund = Color(0xFF4A1C14),
     meldungText = Color(0xFFFFD0C7),
+    an = Color(0xFF4FC3B0),
+    feldRand = Color(0xFF647784),
     aufPerson = Color(0xFF0F1922),
     persons = colors(
         0x8FB0FF, 0xFF9A62, 0xF49AC9, 0xC3D25A, 0xD9B08C, 0x6CC9EA,

@@ -34,7 +34,8 @@ fun OwnTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> U
         tertiary = c.link,
         background = c.grund, onBackground = c.text,
         surface = c.grund, onSurface = c.text,
-        surfaceVariant = c.flaeche, onSurfaceVariant = c.leise,
+        // Not the colour of the areas: Material writes on a "variant" in grey.
+        surfaceVariant = c.spur, onSurfaceVariant = c.leise,
         surfaceContainerLowest = c.flaeche, surfaceContainerLow = c.flaeche, surfaceContainer = c.flaeche,
         surfaceContainerHigh = c.flaeche, surfaceContainerHighest = c.flaeche,
         outline = c.rand, outlineVariant = c.linie,
