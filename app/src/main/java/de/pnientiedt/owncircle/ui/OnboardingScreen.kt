@@ -129,7 +129,7 @@ private fun StepHead(icon: Int, title: String, text: String) {
 @Composable
 private fun Heading(title: String, text: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = EntryTitle)
+        Text(title, style = EntryTitle.copy(lineHeight = 1.15.em))
         Text(text, style = EntryText, color = LocalOwnColors.current.leise)
     }
 }

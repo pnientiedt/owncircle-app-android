@@ -106,14 +106,21 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
     Box(modifier.clipToBounds()) {
         AndroidView({ view }, Modifier.fillMaxSize())
         map?.takeIf { styled }?.let { Overlay(it, content, native.frame) }
-        Text(
-            MAP_SOURCE,
-            // Above the sheet, where it stays readable.
-            Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = (content.covered.bottom + 4).dp),
-            style = OwnType.menue.copy(fontSize = 10.sp),
-            color = LocalOwnColors.current.leise,
-        )
+        // Above the sheet, where it stays readable.
+        MapCredit(Modifier.align(Alignment.BottomStart).padding(bottom = (content.covered.bottom + 4).dp))
     }
+}
+
+/** Whose map this is. */
+@Composable
+internal fun MapCredit(modifier: Modifier = Modifier) {
+    Text(
+        MAP_SOURCE,
+        // The end belongs to the button, which the second line would run under.
+        modifier.padding(start = 8.dp, end = 76.dp),
+        style = OwnType.menue.copy(fontSize = 10.sp),
+        color = LocalOwnColors.current.leise,
+    )
 }
 
 /** The native map view and what is known about it. */
