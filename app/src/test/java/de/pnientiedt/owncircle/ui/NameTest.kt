@@ -569,7 +569,7 @@ class NameTest {
     }
 
     /** As after the process was ended: the page is restored, the model is new and cannot load. */
-    private fun endedAndOffline(open: () -> Unit) {
+    private fun endedAndOffline(loading: CompletableDeferred<Unit>? = null, open: () -> Unit) {
         prefs.consent = true
         var model by mutableStateOf(onboarding())
         val restoration = StateRestorationTester(compose)
@@ -578,6 +578,7 @@ class NameTest {
         open()
 
         backend.failure = IOException("offline")
+        backend.meGate = loading
         model = onboarding()
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForIdle()
@@ -595,14 +596,44 @@ class NameTest {
     }
 
     @Test
-    fun `without a name to send the page of the own circle gives way to the one that asks for it`() {
+    fun `without a name to send the page of the own circle gives way to the one that asks for it, to the end`() {
         endedAndOffline {
             tap("Create a circle of your own")
             prefs.nameChosen = false
         }
-
-        nameField().assertExists()
         compose.onNodeWithText("Reload").assertExists()
+        backend.failure = null
+        backend.nameChosen = false
+        backend.calls.clear()
+
+        // Letter by letter, as typed.
+        for (letter in listOf("S", "a", "m")) {
+            nameField().performTextInput(letter)
+            compose.waitForIdle()
+        }
+        nameField().assert(hasText("Sam"))
+        tap("Create a circle of your own")
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).performTextInput("Home")
+        tap("Create circle")
+
+        assertEquals(listOf("rename Sam", "createCircle Home"), backend.calls)
+    }
+
+    @Test
+    fun `while it is being looked up whether there is a name, the page of the own circle stays`() {
+        val gate = CompletableDeferred<Unit>()
+        endedAndOffline(gate) {
+            tap("Create a circle of your own")
+            prefs.nameChosen = null
+        }
+
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).assertExists()
+        compose.onNodeWithText("What is your name?").assertDoesNotExist()
+
+        gate.complete(Unit)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("What is your name?").assertExists()
     }
 
     @Test

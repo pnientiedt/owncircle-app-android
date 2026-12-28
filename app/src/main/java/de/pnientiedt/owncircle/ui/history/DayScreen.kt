@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui.history
 
+import de.pnientiedt.owncircle.ui.map.CreditText
 import de.pnientiedt.owncircle.ui.map.MAP_SOURCE
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -357,7 +358,13 @@ private fun Ring(
                 Modifier.align(Alignment.BottomEnd).offset(10.dp, 2.dp), size = 44.dp,
             ) { model.full = true }
         }
-        Text(MAP_SOURCE, style = TINY, color = LocalOwnColors.current.leise)
+        Text(
+            MAP_SOURCE,
+            Modifier.padding(horizontal = 16.dp),
+            style = TINY,
+            color = LocalOwnColors.current.leise,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -490,14 +497,7 @@ private fun FullMap(
                 }
             }
         }
-        val attribution = @Composable {
-            Text(
-                MAP_SOURCE,
-                Modifier.background(colors.flaeche.copy(alpha = 0.8f), CircleShape).padding(horizontal = 6.dp),
-                style = TINY,
-                color = colors.leise,
-            )
-        }
+        val attribution = @Composable { CreditText() }
         val panel = @Composable { modifier: Modifier ->
             Surface(
                 modifier,

@@ -2,20 +2,22 @@ package de.pnientiedt.owncircle.ui.map
 
 import android.os.Bundle
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,14 +31,17 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -80,44 +85,59 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
     // the person has not moved the map. After that the view belongs to them.
     var moved by remember { mutableStateOf(false) }
     val density = LocalDensity.current.density
-    // The words under a marker grow with the text.
-    val below = 80 * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val padding = MapPadding(
-        (56 * density).toInt(),
-        ((content.covered.top + 40) * density).toInt(),
-        ((content.covered.bottom + below) * density).toInt(),
-    )
+    val fontScale = LocalDensity.current.fontScale
+    var creditHeight by remember { mutableFloatStateOf(0f) }
+    fun MapLibreMap.fit() {
+        val kept = fitPadding(
+            height / density, content.covered.top.toFloat(), content.covered.bottom.toFloat(), creditHeight, fontScale,
+        )
+        showAll(content, MapPadding((56 * density).toInt(), (kept.top * density).toInt(), (kept.bottom * density).toInt()))
+    }
     LaunchedEffect(map) {
         map?.addOnCameraMoveStartedListener { reason ->
             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) moved = true
         }
     }
-    LaunchedEffect(map, styled, content.persons.isEmpty(), content.covered) {
+    LaunchedEffect(map, styled, content.persons.isEmpty(), content.covered, creditHeight) {
         val ready = map ?: return@LaunchedEffect
-        if (styled && !moved) ready.showAll(content, padding)
+        if (styled && !moved) ready.fit()
     }
     LaunchedEffect(camera.request) {
         val ready = map ?: return@LaunchedEffect
         if (camera.request == 0) return@LaunchedEffect
         moved = false
-        ready.showAll(content, padding)
+        ready.fit()
     }
 
     Box(modifier.clipToBounds()) {
         AndroidView({ view }, Modifier.fillMaxSize())
         map?.takeIf { styled }?.let { Overlay(it, content, native.frame) }
         // Above the sheet, where it stays readable.
-        MapCredit(Modifier.align(Alignment.BottomStart).padding(bottom = (content.covered.bottom + 4).dp))
+        MapCredit(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = (content.covered.bottom + 4).dp)
+                .onSizeChanged { creditHeight = it.height / density },
+        )
     }
 }
 
 /** Whose map this is. */
 @Composable
 internal fun MapCredit(modifier: Modifier = Modifier) {
+    // The end belongs to the button, which the second line would run under.
+    CreditText(modifier.padding(start = 8.dp, end = 76.dp))
+}
+
+/** The words about the source, on a ground of their own: they are read whatever the map shows there. */
+@Composable
+internal fun CreditText(modifier: Modifier = Modifier) {
     Text(
         MAP_SOURCE,
-        // The end belongs to the button, which the second line would run under.
-        modifier.padding(start = 8.dp, end = 76.dp),
+        modifier
+            .testTag("credit")
+            .background(LocalOwnColors.current.flaeche.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 6.dp),
         style = OwnType.menue.copy(fontSize = 10.sp),
         color = LocalOwnColors.current.leise,
     )
@@ -205,7 +225,7 @@ private fun MapLibreMap.showAll(content: MapContent, padding: MapPadding) {
     val lon = maxOf(0.0, LEAST_SPAN - (east - west)) / 2
     val bounds = LatLngBounds.from(north + lat, east + lon, south - lat, west - lon)
     // More than the map is high cannot be left free.
-    val room = (height * 0.8f).toInt()
+    val room = (height * 0.95f).toInt()
     val used = padding.top + padding.bottom
     val share = if (room > 0 && used > room) room.toFloat() / used else 1f
     moveCamera(

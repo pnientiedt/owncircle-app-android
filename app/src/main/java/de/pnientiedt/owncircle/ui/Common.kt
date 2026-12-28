@@ -135,9 +135,9 @@ fun ProblemNotice(message: Int) = if (message == R.string.error_not_invited) {
 
 /** A page of blocks, with the space around it as designed. */
 @Composable
-fun PageList(spacing: Dp = 0.dp, content: LazyListScope.() -> Unit) = LazyColumn(
+fun PageList(spacing: Dp = 0.dp, top: Dp = 14.dp, bottom: Dp = 20.dp, content: LazyListScope.() -> Unit) = LazyColumn(
     Modifier.fillMaxSize(),
-    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 20.dp),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = bottom),
     verticalArrangement = Arrangement.spacedBy(spacing),
     content = content,
 )

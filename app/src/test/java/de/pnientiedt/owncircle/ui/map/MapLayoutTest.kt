@@ -70,4 +70,22 @@ class MapLayoutTest {
         trail = trail(trail, member(lastSeen = 3, place = "Home", latitude = 3.0, longitude = 3.0))
         assertEquals(listOf(Fix(3, 3.0, 3.0)), trail)
     }
+
+    @Test
+    fun `below the markers there is room for their words and the source of the map`() {
+        // With large text: a sheet of half the map, a source of two lines.
+        val fit = fitPadding(height = 754f, top = 120f, bottom = 380f, credit = 38f, fontScale = 2f)
+
+        assertTrue("$fit", fit.bottom - 380f >= 38f + 90f)
+        assertTrue("$fit", fit.top - 120f >= 30f)
+        assertTrue("$fit", 754f - fit.top - fit.bottom >= 48f)
+    }
+
+    @Test
+    fun `on a low map what lies over it stays clear and only the room around the markers shrinks`() {
+        val fit = fitPadding(height = 600f, top = 120f, bottom = 330f, credit = 38f, fontScale = 2f)
+
+        assertTrue("$fit", fit.top >= 120f && fit.bottom >= 330f)
+        assertTrue("$fit", 600f - fit.top - fit.bottom >= 47.9f)
+    }
 }

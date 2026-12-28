@@ -60,3 +60,23 @@ fun wayPoints(today: List<Segment>, trail: List<Fix>): List<GeoPoint> {
     val points = listOfNotNull(from) + since
     return if (points.size < 2) emptyList() else points
 }
+
+/** How much of the map, in dp, is kept free of persons at its top and bottom. */
+data class FitPadding(val top: Float, val bottom: Float)
+
+/** Left of the map for the persons themselves, however much lies over it. */
+private const val LEAST_FREE = 48f
+
+/**
+ * What keeps every person in sight and clear of what lies over a map of [height]: the [top] and
+ * [bottom] that are covered, above a marker its own half, below it its words, which grow with the
+ * text, and the [credit] for the map. If that is more than there is, the room around the markers
+ * shrinks, never what is covered.
+ */
+fun fitPadding(height: Float, top: Float, bottom: Float, credit: Float, fontScale: Float): FitPadding {
+    val above = 40f
+    val below = credit + 36 + 32 * fontScale.coerceAtLeast(1f)
+    val room = (height - top - bottom - LEAST_FREE).coerceAtLeast(0f)
+    val share = if (above + below > room) room / (above + below) else 1f
+    return FitPadding(top + above * share, bottom + below * share)
+}

@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +33,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -132,9 +135,22 @@ private fun StepHead(icon: Int, title: String, text: String) {
 }
 
 @Composable
-private fun Heading(title: String, text: String) {
+internal fun Heading(title: String, text: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = EntryTitle.copy(lineHeight = 1.15.em, hyphens = Hyphens.Auto))
+        BoxWithConstraints {
+            val style = EntryTitle.copy(lineHeight = 1.15.em)
+            val measurer = rememberTextMeasurer()
+            val width = constraints.maxWidth
+            // Divided at a syllable only where a word alone does not fit on a line.
+            val divided = title.split(' ').any {
+                measurer.measure(it, style, softWrap = false, maxLines = 1).size.width > width
+            }
+            Text(
+                title,
+                Modifier.testTag("heading"),
+                style = style.copy(hyphens = if (divided) Hyphens.Auto else Hyphens.None),
+            )
+        }
         Text(text, style = EntryText, color = LocalOwnColors.current.leise)
     }
 }
@@ -152,10 +168,15 @@ private fun Welcome(model: OnboardingViewModel, step: Step, signIn: (SignInMetho
     LaunchedEffect(Unit) { model.load() }
     // Only the name is missing.
     val alone = step == Step.NAME && model.inCircle
-    // Without a name to send, this page is the way on: it asks for one.
-    if (creating && !alone && (cleanName(name) != null || model.nameChosen)) {
-        OwnCircle(model, name, signIn) { creating = false }
-        return
+    if (creating && !alone) {
+        // While it is still being looked up whether there is a name, the page stays.
+        if (cleanName(name) != null || model.nameChosen || !model.lookedUp) {
+            OwnCircle(model, name, signIn) { creating = false }
+            return
+        }
+        // Without a name to send, the welcome page is the way on: it asks for one, and it stays
+        // while the name is typed.
+        SideEffect { creating = false }
     }
     val colors = LocalOwnColors.current
     val ready = cleanName(name) != null && !model.busy

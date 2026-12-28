@@ -191,8 +191,12 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
         circles.replaceAll { if (it.id == id) change(it) else it }
     }
 
+    /** Holds the answer about oneself back until completed. */
+    var meGate: CompletableDeferred<Unit>? = null
+
     override suspend fun me(): Me {
         meCalls++
+        meGate?.await()
         call()
         val refs = circles.map { CircleRef(it.id, it.name, it.ownerId == "me") }
         return Me("me", name, "alex@example.org", refs, invitations.toList(), nameChosen, consent, admin)

@@ -30,6 +30,10 @@ class OnboardingViewModel(
     var suggestion by mutableStateOf("")
         private set
 
+    /** Whether the backend has been asked about the person, with or without an answer. */
+    var lookedUp by mutableStateOf(false)
+        private set
+
     /** Somebody in a circle without a chosen name is asked for the name alone. */
     val inCircle: Boolean
         get() {
@@ -65,12 +69,15 @@ class OnboardingViewModel(
         }
 
     /** After the sign in, and again whenever the circle step is shown. */
-    suspend fun signedIn() = attempt {
-        val me = backend.me()
-        noteName(me)
-        invitations = me.invitations
-        prefs.inCircle = me.circles.isNotEmpty()
-        registration.ensure()
+    suspend fun signedIn() {
+        attempt {
+            val me = backend.me()
+            noteName(me)
+            invitations = me.invitations
+            prefs.inCircle = me.circles.isNotEmpty()
+            registration.ensure()
+        }
+        lookedUp = true
     }
 
     suspend fun load() = signedIn()
