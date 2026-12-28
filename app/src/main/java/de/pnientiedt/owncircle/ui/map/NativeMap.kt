@@ -88,7 +88,7 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
     val density = LocalDensity.current.density
     val fontScale = LocalDensity.current.fontScale
     var creditHeight by remember { mutableFloatStateOf(0f) }
-    val words = wordsHeight()
+    val words = measureWords()
     fun MapLibreMap.fit() {
         val kept = roomFor(
             content.persons, content.covered.top.toFloat(), content.covered.bottom.toFloat(), height / density,
@@ -231,9 +231,11 @@ private fun MapLibreMap.showAll(content: MapContent, padding: MapPadding) {
     val room = (height * 0.95f).toInt()
     val used = padding.top + padding.bottom
     val share = if (room > 0 && used > room) room.toFloat() / used else 1f
+    // Nor much more than a third of its width at each side, however wide the words are.
+    val side = if (width > 0) minOf(padding.side, (width * 0.35f).toInt()) else padding.side
     moveCamera(
         CameraUpdateFactory.newLatLngBounds(
-            bounds, padding.side, (padding.top * share).toInt(), padding.side, (padding.bottom * share).toInt(),
+            bounds, side, (padding.top * share).toInt(), side, (padding.bottom * share).toInt(),
         ),
     )
 }
@@ -298,21 +300,29 @@ private val LABEL_END = 3.dp
 
 private val labelStyle @Composable get() = OwnType.klein.copy(fontWeight = FontWeight.SemiBold)
 
-/** How high words below a bubble are in dp, wrapped as their label will wrap them. */
+/**
+ * How big words over the map are, wrapped as their label will wrap them. Each text is measured once
+ * for a size of text, not again while the map moves.
+ */
 @Composable
-internal fun wordsHeight(): (String) -> Float {
+internal fun measureWords(): Measure {
     val measurer = rememberTextMeasurer()
     val style = labelStyle
     val density = LocalDensity.current
-    return { text ->
-        val wide = with(density) { (WORDS_MOST - LABEL_SIDE * 2).roundToPx() }
-        val lines = measurer.measure(text, style, constraints = Constraints(maxWidth = wide))
-        with(density) { lines.size.height.toDp() + LABEL_END * 2 }.value
+    val known = remember(measurer, style, density) { HashMap<Pair<String, Float>, Pair<Float, Float>>() }
+    return { text, most ->
+        known.getOrPut(text to most) {
+            val wide = with(density) { (most.dp - LABEL_SIDE * 2).roundToPx() }
+            val size = measurer.measure(text, style, constraints = Constraints(maxWidth = wide)).size
+            with(density) {
+                (size.width.toDp() + LABEL_SIDE * 2).value to (size.height.toDp() + LABEL_END * 2).value
+            }
+        }
     }
 }
 
 @Composable
-internal fun Label(text: String, modifier: Modifier = Modifier, most: Dp = 180.dp, border: BorderStroke? = null) =
+internal fun Label(text: String, modifier: Modifier = Modifier, most: Dp = LABEL_MOST.dp, border: BorderStroke? = null) =
     // No wider than drawn: with large text the words wrap.
     Surface(modifier.widthIn(max = most), shape = CircleShape, color = LocalOwnColors.current.flaeche, border = border) {
         Text(

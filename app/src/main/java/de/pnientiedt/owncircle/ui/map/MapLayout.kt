@@ -90,9 +90,24 @@ fun fitPadding(
 /** How much room the persons need: at the [side]s, and what [fitPadding] says for top and bottom. */
 data class RoomForPersons(val side: Float, val top: Float, val bottom: Float)
 
+/** The width and height in dp of a line of words that is at most [most] wide, wrapped as it will be. */
+typealias Measure = (text: String, most: Float) -> Pair<Float, Float>
+
+/** The words below a ring and below a bubble are no wider, in dp. */
+const val LABEL_MOST = 180f
+const val WORDS_MOST = 280f
+
+/** The sizes of the lines below [persons], alone or sharing a bubble. */
+fun wordSizes(persons: List<MapPerson>, words: Measure): List<Pair<Float, Float>> =
+    if (persons.size == 1) {
+        persons.filter { it.caption.isNotEmpty() }.map { words(it.caption, LABEL_MOST) }
+    } else {
+        captionLines(persons.map { it.words() }).map { words(it.shown, WORDS_MOST) }
+    }
+
 /**
- * The room for [persons] on a map of [height] that is covered by [top] and [bottom]. Should they all
- * share one bubble, [words] tells how high a line of words below it is, wrapped as it will be.
+ * The room for [persons] on a map of [height] that is covered by [top] and [bottom]: for the bubble
+ * they would share and the words below it, and at the sides for the widest words there may be.
  */
 fun roomFor(
     persons: List<MapPerson>,
@@ -101,14 +116,18 @@ fun roomFor(
     height: Float,
     credit: Float,
     fontScale: Float,
-    words: (String) -> Float,
+    words: Measure,
 ): RoomForPersons {
-    val shared = persons.size > 1
-    val lines = if (shared) captionLines(persons.map { it.words() }) else emptyList()
-    val high = lines.map { words(it.shown) }.sum() + WORD_SPACING * (lines.size - 1).coerceAtLeast(0)
+    if (persons.size < 2) {
+        val fit = fitPadding(height, top, bottom, credit, fontScale)
+        return RoomForPersons(56f, fit.top, fit.bottom)
+    }
+    val shared = wordSizes(persons, words)
+    val high = shared.map { it.second }.sum() + WORD_SPACING * (shared.size - 1).coerceAtLeast(0)
     val fit = fitPadding(height, top, bottom, credit, fontScale, persons.size, high)
-    // Half of the widest bubble they could share.
-    val side = if (shared) maxOf(56f, bubbleSize(persons.size).first / 2 + 4) else 56f
+    val widest = (shared + persons.flatMap { wordSizes(listOf(it), words) }).maxOfOrNull { it.first } ?: 0f
+    // Half of the widest there may be: the bubble they could share or words.
+    val side = maxOf(56f, bubbleSize(persons.size).first / 2 + 4, widest / 2 + 4)
     return RoomForPersons(side, fit.top, fit.bottom)
 }
 
@@ -120,9 +139,6 @@ const val BUBBLE_SPACING = 4f
 
 /** Between the lines of words below a bubble. */
 const val WORD_SPACING = 4f
-
-/** One line of words with normal text. */
-private const val WORD_LINE = 24f
 
 /** How far the button that shows all reaches up from the sheet. */
 private const val BUTTON = 76f
@@ -166,19 +182,41 @@ fun spot(points: List<Pair<Float, Float>>, unit: Float = 1f): Spot {
 
 /**
  * Who shares a bubble, as indices into [points], the screen positions in their fixed order. Rings of
- * size [ring] that touch belong together, also in a chain; whoever the bubble would then cover is
- * taken in, and so is another bubble whose persons, dots or words it would cover. The outcome does
- * not depend on the order of the persons. [unit] turns dp into pixels of the screen.
+ * size [ring] that touch belong together, also in a chain. Then whoever's bubble lies over the ring
+ * or the words of a single person, or over another bubble, its persons or its words, and bubbles
+ * whose words lie over each other. [words] gives the width and height in dp of every line below a
+ * group. The outcome does not depend on the order of the persons. [unit] turns dp into pixels.
  */
-fun groups(points: List<Pair<Float, Float>>, ring: Float, unit: Float = 1f): List<List<Int>> {
+fun groups(
+    points: List<Pair<Float, Float>>,
+    ring: Float,
+    unit: Float = 1f,
+    words: (List<Int>) -> List<Pair<Float, Float>> = { emptyList() },
+): List<List<Int>> {
     var groups = points.indices.map { listOf(it) }
 
-    fun rect(group: List<Int>): FloatArray {
+    /** What a group covers on screen: its bubble, unless it is one ring, and each line of its words. */
+    class Drawn(val bubble: FloatArray?, val words: List<FloatArray>)
+
+    fun drawn(group: List<Int>): Drawn {
         val at = spot(group.map { points[it] }, unit)
-        val (width, height) = bubbleSize(group.size)
-        val bottom = at.top - gapAbove(at.same) * unit
-        return floatArrayOf(at.x - width * unit / 2, bottom - height * unit, at.x + width * unit / 2, bottom)
+        val bubble = if (group.size > 1) {
+            val (width, height) = bubbleSize(group.size)
+            val bottom = at.top - gapAbove(at.same) * unit
+            floatArrayOf(at.x - width * unit / 2, bottom - height * unit, at.x + width * unit / 2, bottom)
+        } else {
+            null
+        }
+        // Below the ring of one person, or below the lowest dot.
+        var top = at.bottom + if (group.size > 1) DOT_GAP * unit else (ring / 2 + WORD_SPACING) * unit
+        val lines = words(group).map { (width, height) ->
+            floatArrayOf(at.x - width * unit / 2, top, at.x + width * unit / 2, top + height * unit)
+                .also { top += (height + WORD_SPACING) * unit }
+        }
+        return Drawn(bubble, lines)
     }
+
+    fun overlap(a: FloatArray, b: FloatArray) = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 
     /** The ring of a single person reaches into the rectangle. */
     fun reaches(index: Int, rect: FloatArray): Boolean {
@@ -190,20 +228,20 @@ fun groups(points: List<Pair<Float, Float>>, ring: Float, unit: Float = 1f): Lis
         b.any { j -> hypot(points[i].first - points[j].first, points[i].second - points[j].second) <= ring * unit }
     }
 
-    /** The bubble of [a] lies over the one of [b], over where its persons are or over its words. */
-    fun hides(a: List<Int>, b: List<Int>): Boolean {
-        val bubble = rect(a)
-        val other = rect(b)
-        other[3] = spot(b.map { points[it] }, unit).bottom + (DOT_GAP + WORD_LINE) * unit
-        return bubble[0] < other[2] && other[0] < bubble[2] && bubble[1] < other[3] && other[1] < bubble[3] ||
-            b.any { reaches(it, bubble) }
+    /** The bubble of [a] lies over the bubble of [b], over where its persons are or over its words. */
+    fun hides(a: Drawn, b: Drawn, persons: List<Int>): Boolean {
+        val bubble = a.bubble ?: return false
+        return b.bubble?.let { overlap(bubble, it) } == true ||
+            persons.any { reaches(it, bubble) } ||
+            b.words.any { overlap(bubble, it) }
     }
 
-    fun covers(a: List<Int>, b: List<Int>): Boolean = when {
-        a.size > 1 && b.size > 1 -> hides(a, b) || hides(b, a)
-        a.size > 1 -> reaches(b.single(), rect(a))
-        b.size > 1 -> reaches(a.single(), rect(b))
-        else -> false
+    fun covers(a: List<Int>, b: List<Int>): Boolean {
+        if (a.size < 2 && b.size < 2) return false
+        val one = drawn(a)
+        val other = drawn(b)
+        return hides(one, other, b) || hides(other, one, a) ||
+            a.size > 1 && b.size > 1 && one.words.any { line -> other.words.any { overlap(line, it) } }
     }
 
     /** All that belong to each other at once, so that no order matters; again until nothing changes. */

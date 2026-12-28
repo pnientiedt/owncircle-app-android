@@ -13,7 +13,63 @@ import java.time.ZoneId
 class MapLayoutTest {
     // The web app is tested with the same cases, with the same numbers (web/test/bubble.test.ts).
 
-    private fun sharing(vararg points: Pair<Float, Float>): List<List<Int>> = groups(points.toList(), ring = 58f)
+    /** Every group has [lines] of words below it, each as wide and high as given. */
+    private fun sharing(vararg points: Pair<Float, Float>, lines: List<Pair<Float, Float>> = listOf(80f to 24f)) =
+        groups(points.toList(), ring = 58f) { lines }
+
+    private val two = listOf(listOf(0, 1), listOf(2, 3))
+    private val all = listOf(listOf(0, 1, 2, 3))
+
+    private fun pairs(x: Float, y: Float, lines: List<Pair<Float, Float>>) =
+        sharing(0f to 0f, 0f to 0f, x to y, x to y, lines = lines)
+
+    @Test
+    fun `a bubble never covers a second line of words`() {
+        val lines = listOf(80f to 24f, 80f to 24f)
+
+        assertEquals(all, pairs(0f, 110f, lines))
+        assertEquals(all, pairs(0f, 135f, lines))
+        assertEquals(two, pairs(0f, 136f, lines))
+    }
+
+    @Test
+    fun `a bubble never covers words that are wider than a bubble`() {
+        val lines = listOf(210f to 24f)
+
+        assertEquals(all, pairs(110f, 60f, lines))
+        assertEquals(all, pairs(156f, 60f, lines))
+        assertEquals(two, pairs(157f, 60f, lines))
+        assertEquals(all, pairs(-156f, 60f, lines))
+        assertEquals(two, pairs(-157f, 60f, lines))
+    }
+
+    @Test
+    fun `with large text the higher words are kept clear as well`() {
+        val lines = listOf(80f to 44f)
+
+        assertEquals(all, pairs(0f, 127f, lines))
+        assertEquals(two, pairs(0f, 128f, lines))
+    }
+
+    @Test
+    fun `the words of two bubbles side by side never lie over each other`() {
+        val lines = listOf(210f to 24f)
+
+        assertEquals(all, pairs(209f, 0f, lines))
+        assertEquals(two, pairs(210f, 0f, lines))
+    }
+
+    @Test
+    fun `a bubble never covers the words under a single ring`() {
+        // Below it: the ring is well clear, its words are not.
+        assertEquals(listOf(listOf(0, 1, 2)), sharing(0f to 0f, 0f to 126f, 0f to 126f))
+        assertEquals(listOf(listOf(0), listOf(1, 2)), sharing(0f to 0f, 0f to 127f, 0f to 127f))
+        // Beside it.
+        assertEquals(listOf(listOf(0, 1, 2)), sharing(91f to -100f, 0f to 0f, 0f to 0f))
+        assertEquals(listOf(listOf(0), listOf(1, 2)), sharing(92f to -100f, 0f to 0f, 0f to 0f))
+        assertEquals(listOf(listOf(0, 1, 2)), sharing(-91f to -100f, 0f to 0f, 0f to 0f))
+        assertEquals(listOf(listOf(0), listOf(1, 2)), sharing(-92f to -100f, 0f to 0f, 0f to 0f))
+    }
 
     @Test
     fun `rings that touch share a bubble, others stay alone`() {
@@ -32,7 +88,7 @@ class MapLayoutTest {
     @Test
     fun `who shares a bubble does not depend on the order of the persons`() {
         val points = listOf(0f to 0f, 0f to 0f, 0f to 65f, 0f to 65f, 120f to 30f, 200f to -40f, 260f to -40f)
-        fun places(order: List<Int>) = groups(order.map { points[it] }, ring = 58f)
+        fun places(order: List<Int>) = groups(order.map { points[it] }, ring = 58f) { listOf(80f to 24f) }
             .map { group -> group.map { order[it] }.toSet() }.toSet()
 
         val expected = places(points.indices.toList())
@@ -216,15 +272,12 @@ class MapLayoutTest {
             person("Anna", "seit 16:20 keine Meldung", stale = true),
             person("S", "Zuhause"),
         )
-        val measured = mutableListOf<String>()
 
         // The second line wraps: twice as high. 4 between the two.
-        val room = roomFor(persons, 120f, 300f, height = 790f, credit = 38f, fontScale = 2f) {
-            measured += it
-            if (it.startsWith("Anna")) 78f else 42f
+        val room = roomFor(persons, 120f, 300f, height = 790f, credit = 38f, fontScale = 2f) { text, _ ->
+            80f to if (text.startsWith("Anna")) 78f else 42f
         }
 
-        assertEquals(listOf("Zuhause", "Anna: seit 16:20 keine Meldung"), measured)
         assertTrue("$room", room.bottom - 300f >= 76f + 14f + 124f)
         // Room for the bubble of three above, and half of its width at the sides.
         assertTrue("$room", room.top - 120f >= 74f)
@@ -232,9 +285,21 @@ class MapLayoutTest {
     }
 
     @Test
+    fun `at the sides there is room for the widest words, alone or below a bubble`() {
+        val persons = listOf(person("P", "Zuhause"), person("Anna", "seit 16:20 keine Meldung", stale = true))
+        fun side(wide: String) = roomFor(persons, 120f, 300f, height = 790f, credit = 20f, fontScale = 1f) { text, most ->
+            (if (text == wide) minOf(220f, most) else 60f) to 24f
+        }.side
+
+        assertEquals(114f, side("Anna: seit 16:20 keine Meldung"), 0.01f)
+        // A single marker's words are no wider than its label.
+        assertEquals(94f, side("seit 16:20 keine Meldung"), 0.01f)
+    }
+
+    @Test
     fun `a single person needs neither a bubble nor its words`() {
-        val room = roomFor(listOf(person("P", "Zuhause")), 120f, 260f, height = 844f, credit = 20f, fontScale = 1f) {
-            throw AssertionError("measured $it")
+        val room = roomFor(listOf(person("P", "Zuhause")), 120f, 260f, height = 844f, credit = 20f, fontScale = 1f) { text, _ ->
+            throw AssertionError("measured $text")
         }
 
         assertEquals(RoomForPersons(56f, 160f, 260f + 88f), room)

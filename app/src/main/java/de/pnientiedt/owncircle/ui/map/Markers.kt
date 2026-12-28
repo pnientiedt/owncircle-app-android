@@ -37,9 +37,6 @@ import de.pnientiedt.owncircle.ui.parts.PersonRing
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import kotlin.math.roundToInt
 
-/** The words below a bubble are no wider. */
-internal val WORDS_MOST = 280.dp
-
 /**
  * The persons over the map, each at its screen position in [points]. Who would cover another shares
  * a bubble with them, whose tip points to where they are.
@@ -47,7 +44,8 @@ internal val WORDS_MOST = 280.dp
 @Composable
 internal fun PersonMarkers(persons: List<MapPerson>, points: List<Pair<Float, Float>>) {
     val density = LocalDensity.current.density
-    groups(points, RING, density).forEach { group ->
+    val measure = measureWords()
+    groups(points, RING, density) { group -> wordSizes(group.map { persons[it] }, measure) }.forEach { group ->
         val members = group.map { persons[it] }
         key(members.first().id) {
             if (group.size == 1) {
@@ -124,7 +122,7 @@ private fun Shared(persons: List<MapPerson>, points: List<Pair<Float, Float>>, a
         Alignment.CenterHorizontally,
     ) {
         captionLines(persons.map { it.words() }).forEach {
-            Label(it.shown, most = WORDS_MOST, border = line)
+            Label(it.shown, most = WORDS_MOST.dp, border = line)
         }
     }
 }
