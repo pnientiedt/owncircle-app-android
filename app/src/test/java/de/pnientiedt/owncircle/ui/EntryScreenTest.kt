@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -226,6 +227,17 @@ class EntryScreenTest {
         compose.onNodeWithText("Back to sign in").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(AccountStep.LOGIN, model.step)
+    }
+
+    @Test
+    fun `a heading of one long word is divided at a syllable, not anywhere`() {
+        val layouts = mutableListOf<TextLayoutResult>()
+        val model = onboarding()
+        show { OnboardingScreen(model, Step.NOTIFICATIONS) {} }
+
+        compose.onNodeWithText("Notifications").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+
+        assertEquals(Hyphens.Auto, layouts.single().layoutInput.style.hyphens)
     }
 
     @Test

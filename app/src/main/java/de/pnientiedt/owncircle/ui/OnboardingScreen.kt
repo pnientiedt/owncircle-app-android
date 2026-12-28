@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -129,7 +130,7 @@ private fun StepHead(icon: Int, title: String, text: String) {
 @Composable
 private fun Heading(title: String, text: String) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = EntryTitle.copy(lineHeight = 1.15.em))
+        Text(title, style = EntryTitle.copy(lineHeight = 1.15.em, hyphens = Hyphens.Auto))
         Text(text, style = EntryText, color = LocalOwnColors.current.leise)
     }
 }
