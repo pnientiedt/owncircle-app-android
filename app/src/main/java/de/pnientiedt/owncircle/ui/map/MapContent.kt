@@ -5,6 +5,9 @@ import androidx.compose.ui.Modifier
 import de.pnientiedt.owncircle.domain.GeoPoint
 import de.pnientiedt.owncircle.domain.PersonState
 
+/** Who the map comes from; OpenFreeMap asks for all three on every map. */
+internal const val MAP_SOURCE = "© OpenMapTiles, © OpenStreetMap, OpenFreeMap"
+
 data class MapPerson(
     val id: String,
     val name: String,

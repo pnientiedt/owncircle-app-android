@@ -4,46 +4,58 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentType
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.domain.PersonState
+import de.pnientiedt.owncircle.ui.map.LocalStartMap
+import de.pnientiedt.owncircle.ui.map.MAP_SOURCE
+import de.pnientiedt.owncircle.ui.parts.BackArrow
+import de.pnientiedt.owncircle.ui.parts.BottomPage
+import de.pnientiedt.owncircle.ui.parts.Field
 import de.pnientiedt.owncircle.ui.parts.LanguageSwitch
+import de.pnientiedt.owncircle.ui.parts.Link
 import de.pnientiedt.owncircle.ui.parts.MainButton
 import de.pnientiedt.owncircle.ui.parts.Notice
 import de.pnientiedt.owncircle.ui.parts.PersonRing
 import de.pnientiedt.owncircle.ui.parts.SideButton
+import de.pnientiedt.owncircle.ui.parts.WordsButton
+import de.pnientiedt.owncircle.ui.theme.EntryText
+import de.pnientiedt.owncircle.ui.theme.EntryTitle
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import de.pnientiedt.owncircle.ui.theme.OwnType
-
-@Composable
-private fun Page(content: @Composable () -> Unit) = Column(
-    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-) { content() }
+import de.pnientiedt.owncircle.ui.theme.closeLines
 
 /** The first screen: the language, what this is and the two ways in. */
 @Composable
@@ -54,46 +66,120 @@ fun StartScreen(
     email: () -> Unit,
     enabled: Boolean = true,
     message: @Composable () -> Unit = {},
-) = Page {
-    Box(Modifier.fillMaxWidth(), Alignment.CenterEnd) { LanguageSwitch(language, chooseLanguage) }
-    Box(Modifier.fillMaxWidth(), Alignment.Center) { Illustration() }
-    Text(
-        stringResource(R.string.start_headline),
-        Modifier.fillMaxWidth(),
-        style = OwnType.zahl,
-        textAlign = TextAlign.Center,
-    )
-    message()
-    MainButton(stringResource(R.string.sign_in_google), enabled = enabled, onClick = google)
-    SideButton(stringResource(R.string.sign_in_email), enabled = enabled, onClick = email)
-    Text(
-        stringResource(R.string.invited_only),
-        Modifier.fillMaxWidth(),
-        style = OwnType.klein,
-        color = LocalOwnColors.current.leise,
-        textAlign = TextAlign.Center,
-    )
+) {
+    val colors = LocalOwnColors.current
+    BottomPage(
+        colors.flaeche,
+        top = 14.dp,
+        spacing = 18.dp,
+        actionSpacing = 10.dp,
+        actions = {
+            MainButton(
+                stringResource(R.string.sign_in_google), enabled = enabled, height = 54.dp,
+                icon = R.drawable.ic_google, onClick = google,
+            )
+            SideButton(
+                stringResource(R.string.sign_in_email), enabled = enabled, height = 54.dp, filled = true,
+                onClick = email,
+            )
+            Text(
+                stringResource(R.string.invited_only),
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                style = OwnType.text.copy(fontSize = 14.sp, lineHeight = 1.35.em),
+                color = colors.leise,
+                textAlign = TextAlign.Center,
+            )
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Nearer to the edge than the rest of the page.
+            Box(Modifier.fillMaxWidth().offset(x = 8.dp), Alignment.CenterEnd) {
+                LanguageSwitch(language, chooseLanguage)
+            }
+            StartRing()
+        }
+        Text(
+            stringResource(R.string.start_headline),
+            Modifier.fillMaxWidth().closeLines(HEADLINE, HEADLINE_LINE),
+            style = OwnType.zahl.copy(
+                fontSize = HEADLINE.sp,
+                lineHeight = HEADLINE_LINE.em,
+                letterSpacing = (-0.04).em,
+            ),
+        )
+        message()
+    }
 }
 
-/** A day as ring with two people in it; only decoration. */
+private const val HEADLINE = 36f
+private const val HEADLINE_LINE = 1.05f
+
+/** A part of the day: from where to where, in degrees clockwise from the top, and how wide on 200. */
+private class DayPart(val from: Float, val to: Float, val width: Float, val color: Color)
+
+/**
+ * A day as ring around a map with two made-up people; only decoration. Drawn on a square a little
+ * wider than the screen, of which the ring takes [RING] and the source of the map stands below.
+ */
 @Composable
-private fun Illustration() {
+private fun StartRing() {
     val colors = LocalOwnColors.current
-    Box(Modifier.size(200.dp), Alignment.Center) {
-        Canvas(Modifier.size(184.dp)) {
-            val inset = 8.dp.toPx()
-            val arcSize = Size(size.width - 2 * inset, size.height - 2 * inset)
-            fun part(start: Float, sweep: Float, color: androidx.compose.ui.graphics.Color, width: Float) = drawArc(
-                color, start - 90f, sweep, false, Offset(inset, inset), arcSize, style = Stroke(width.dp.toPx()),
-            )
-            part(0f, 130f, colors.place(0), 14f)
-            part(131f, 8f, colors.person(0), 5f)
-            part(140f, 100f, colors.place(1), 14f)
-            part(241f, 18f, colors.person(0), 5f)
-            part(260f, 100f, colors.place(0), 14f)
+    val screen = LocalConfiguration.current.screenHeightDp.dp
+    // With large text the words need the room.
+    val large = LocalDensity.current.fontScale > LARGE_TEXT
+    val parts = listOf(
+        DayPart(1.5f, 121.5f, 14f, colors.place(0)),
+        DayPart(123f, 129f, 5f, colors.person(0)),
+        DayPart(130.5f, 250.5f, 14f, colors.place(1)),
+        DayPart(252f, 264f, 5f, colors.person(0)),
+        DayPart(267f, 358.5f, 14f, colors.place(0)),
+    )
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(Modifier.fillMaxWidth(), Alignment.TopCenter) {
+            // As designed 402 on a screen of 390; lower screens get a smaller one.
+            val side = minOf(maxWidth + 60.dp, maxOf(screen * if (large) 0.3f else 0.5f, 200.dp))
+            Box(Modifier.requiredSize(side, side * RING).testTag("startRing"), Alignment.Center) {
+                Canvas(Modifier.requiredSize(side)) {
+                    val unit = size.width / 200f
+                    parts.forEach {
+                        drawArc(
+                            it.color, it.from - 90f, it.to - it.from, false, Offset(20 * unit, 20 * unit),
+                            Size(160 * unit, 160 * unit), style = Stroke(it.width * unit),
+                        )
+                    }
+                }
+                LocalStartMap.current(Modifier.size(side * MAP).clip(CircleShape))
+                // Where they stand on the square of 402 of the design.
+                val scale = side / 402f
+                StartPerson("A", 1, PersonState.PLACE, scale * -49.4f, scale * 31f, scale * 62f)
+                StartPerson("P", 0, PersonState.MOVING, scale * 51f, scale * -57.4f, scale * 62f, 215f)
+            }
         }
-        PersonRing("A", 1, PersonState.PLACE, "", Modifier.padding(end = 56.dp), 56.dp)
-        PersonRing("P", 0, PersonState.MOVING, "", Modifier.padding(start = 56.dp, top = 32.dp), 56.dp, 215f)
+        Text(
+            MAP_SOURCE,
+            Modifier.heightIn(min = 26.dp).padding(top = 6.dp).testTag("attribution"),
+            style = OwnType.menue.copy(fontSize = 10.sp),
+            color = colors.leise,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+private const val RING = 0.87f
+private const val MAP = 0.72f
+
+@Composable
+private fun StartPerson(
+    name: String,
+    color: Int,
+    state: PersonState,
+    x: Dp,
+    y: Dp,
+    size: Dp,
+    heading: Float? = null,
+) {
+    Box(Modifier.offset(x, y).testTag("startPerson")) {
+        PersonRing(name, color, state, "", size = size, heading = heading)
     }
 }
 
@@ -101,125 +187,156 @@ private fun Illustration() {
 fun AccountScreen(model: AccountViewModel) {
     val step = model.step
     if (step == AccountStep.NONE) return
-    BackHandler {
+    val back = {
         when (step) {
             AccountStep.LOGIN -> model.close()
             else -> model.open(AccountStep.LOGIN)
         }
     }
+    BackHandler(onBack = back)
     val submit = { model.act { model.submit() } }
-    Page {
-        Text(
-            stringResource(
+    val colors = LocalOwnColors.current
+    val complete = when (step) {
+        AccountStep.LOGIN -> model.email.isNotBlank() && model.password.isNotEmpty()
+        AccountStep.REGISTER -> model.email.isNotBlank() && model.password.isNotEmpty()
+        AccountStep.CODE -> model.code.isNotBlank()
+        AccountStep.FORGOT -> model.email.isNotBlank()
+        AccountStep.RESET -> model.code.isNotBlank() && model.password.isNotEmpty()
+        AccountStep.NONE -> false
+    }
+    val main = when (step) {
+        AccountStep.LOGIN -> R.string.sign_in
+        AccountStep.REGISTER -> if (model.problem == R.string.problem_not_invited) {
+            R.string.sign_up_again
+        } else {
+            R.string.sign_up
+        }
+        AccountStep.CODE -> R.string.confirm
+        AccountStep.FORGOT -> R.string.send_code
+        AccountStep.RESET, AccountStep.NONE -> R.string.change_password
+    }
+    // A new page starts at its top.
+    key(step) {
+        BottomPage(
+            colors.flaeche,
+            top = 14.dp,
+            spacing = 18.dp,
+            actions = {
+                MainButton(stringResource(main), enabled = complete && !model.busy, height = ENTRY_BUTTON, onClick = submit)
                 when (step) {
-                    AccountStep.LOGIN -> R.string.sign_in
-                    AccountStep.REGISTER -> R.string.create_account
-                    AccountStep.CODE -> R.string.check_mail
-                    AccountStep.FORGOT, AccountStep.RESET -> R.string.new_password
-                    AccountStep.NONE -> R.string.app_name
-                },
-            ),
-            style = OwnType.titel,
-        )
-        Text(
-            when (step) {
-                AccountStep.LOGIN -> stringResource(R.string.sign_in_with_password)
-                AccountStep.REGISTER -> stringResource(R.string.use_invited_address)
-                AccountStep.CODE -> stringResource(R.string.code_sent, model.email)
-                AccountStep.FORGOT -> stringResource(R.string.reset_intro)
-                AccountStep.RESET -> stringResource(R.string.reset_sent)
-                AccountStep.NONE -> ""
+                    AccountStep.LOGIN ->
+                        Switch(R.string.no_account, R.string.sign_up) { model.open(AccountStep.REGISTER) }
+                    AccountStep.REGISTER ->
+                        Switch(R.string.has_account, R.string.sign_in) { model.open(AccountStep.LOGIN) }
+                    else -> Unit
+                }
             },
-            color = LocalOwnColors.current.leise,
-        )
-        model.problem?.let {
-            if (it == R.string.problem_not_invited) {
-                Notice(stringResource(R.string.problem_not_invited_title), text = stringResource(it))
-            } else {
-                Notice(stringResource(it))
+        ) {
+            Box(Modifier.heightIn(min = 48.dp), Alignment.CenterStart) { BackArrow(back) }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(
+                        when (step) {
+                            AccountStep.LOGIN -> R.string.sign_in
+                            AccountStep.REGISTER -> R.string.create_account
+                            AccountStep.CODE -> R.string.check_mail
+                            AccountStep.FORGOT, AccountStep.RESET -> R.string.new_password
+                            AccountStep.NONE -> R.string.app_name
+                        },
+                    ),
+                    style = EntryTitle,
+                )
+                Text(
+                    when (step) {
+                        AccountStep.LOGIN -> stringResource(R.string.sign_in_with_password)
+                        AccountStep.REGISTER -> stringResource(R.string.use_invited_address)
+                        AccountStep.CODE -> stringResource(R.string.code_sent, model.email)
+                        AccountStep.FORGOT -> stringResource(R.string.reset_intro)
+                        AccountStep.RESET -> stringResource(R.string.reset_sent)
+                        AccountStep.NONE -> ""
+                    },
+                    style = EntryText,
+                    color = colors.leise,
+                )
             }
-        }
-        model.hint?.let { Text(stringResource(it)) }
-        if (step in setOf(AccountStep.LOGIN, AccountStep.REGISTER, AccountStep.FORGOT)) {
-            Field(R.string.email, model.email, ContentType.EmailAddress, KeyboardType.Email) { model.email = it }
-        }
-        if (step == AccountStep.CODE || step == AccountStep.RESET) {
-            Field(R.string.code_from_mail, model.code, ContentType.SmsOtpCode, KeyboardType.Number) { model.code = it }
-        }
-        if (step == AccountStep.LOGIN) {
-            Field(R.string.password, model.password, ContentType.Password, KeyboardType.Password) { model.password = it }
-            TextButton({ model.open(AccountStep.FORGOT) }) { Text(stringResource(R.string.forgot_password)) }
-        }
-        if (step == AccountStep.REGISTER || step == AccountStep.RESET) {
-            val label = if (step == AccountStep.RESET) R.string.new_password else R.string.password
-            Field(label, model.password, ContentType.NewPassword, KeyboardType.Password) { model.password = it }
-            Text(stringResource(R.string.password_hint), style = OwnType.klein, color = LocalOwnColors.current.leise)
-        }
-        if (step == AccountStep.REGISTER) {
-            Field(R.string.repeat_password, model.repeat, ContentType.NewPassword, KeyboardType.Password) {
-                model.repeat = it
+            model.problem?.let {
+                if (it == R.string.problem_not_invited) {
+                    Notice(stringResource(R.string.problem_not_invited_title), text = stringResource(it))
+                } else {
+                    Notice(stringResource(it))
+                }
             }
-        }
-        if (step == AccountStep.CODE || step == AccountStep.RESET) {
-            TextButton({ model.act { model.resend() } }, enabled = !model.busy) {
-                Text(stringResource(R.string.send_new_code))
+            model.hint?.let { Text(stringResource(it), style = EntryText) }
+            if (step in setOf(AccountStep.LOGIN, AccountStep.REGISTER, AccountStep.FORGOT)) {
+                Input(R.string.email, model.email, ContentType.EmailAddress, KeyboardType.Email) { model.email = it }
             }
-        }
-        val complete = when (step) {
-            AccountStep.LOGIN -> model.email.isNotBlank() && model.password.isNotEmpty()
-            AccountStep.REGISTER -> model.email.isNotBlank() && model.password.isNotEmpty()
-            AccountStep.CODE -> model.code.isNotBlank()
-            AccountStep.FORGOT -> model.email.isNotBlank()
-            AccountStep.RESET -> model.code.isNotBlank() && model.password.isNotEmpty()
-            AccountStep.NONE -> false
-        }
-        MainButton(
-            stringResource(
-                when (step) {
-                    AccountStep.LOGIN -> R.string.sign_in
-                    AccountStep.REGISTER -> if (model.problem == R.string.problem_not_invited) {
-                        R.string.retry
-                    } else {
-                        R.string.sign_up
+            if (step == AccountStep.CODE || step == AccountStep.RESET) {
+                Input(R.string.code_from_mail, model.code, ContentType.SmsOtpCode, KeyboardType.Number, code = true) {
+                    model.code = it.filterNot(Char::isWhitespace)
+                }
+            }
+            if (step == AccountStep.LOGIN) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Input(R.string.password, model.password, ContentType.Password, KeyboardType.Password) {
+                        model.password = it
                     }
-                    AccountStep.CODE -> R.string.confirm
-                    AccountStep.FORGOT -> R.string.send_code
-                    AccountStep.RESET, AccountStep.NONE -> R.string.change_password
-                },
-            ),
-            enabled = complete && !model.busy,
-            onClick = submit,
-        )
-        when (step) {
-            AccountStep.LOGIN -> Switch(R.string.no_account, R.string.sign_up) { model.open(AccountStep.REGISTER) }
-            AccountStep.REGISTER -> Switch(R.string.has_account, R.string.sign_in) { model.open(AccountStep.LOGIN) }
-            else -> TextButton({ model.open(AccountStep.LOGIN) }) { Text(stringResource(R.string.back_to_sign_in)) }
+                    Link(stringResource(R.string.forgot_password)) { model.open(AccountStep.FORGOT) }
+                }
+            }
+            if (step == AccountStep.REGISTER || step == AccountStep.RESET) {
+                val label = if (step == AccountStep.RESET) R.string.new_password else R.string.password
+                Input(
+                    label, model.password, ContentType.NewPassword, KeyboardType.Password,
+                    hint = R.string.password_hint,
+                ) { model.password = it }
+            }
+            if (step == AccountStep.REGISTER) {
+                Input(R.string.repeat_password, model.repeat, ContentType.NewPassword, KeyboardType.Password) {
+                    model.repeat = it
+                }
+            }
+            if (step == AccountStep.CODE || step == AccountStep.RESET) {
+                WordsButton(stringResource(R.string.send_new_code), enabled = !model.busy) {
+                    model.act { model.resend() }
+                }
+            }
         }
     }
 }
 
+/** The question and the way to the other page in one line; with large text in two. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Switch(question: Int, action: Int, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(question), style = OwnType.klein)
-        TextButton(onClick) { Text(stringResource(action)) }
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(question), style = EntryText)
+        Link(stringResource(action), onClick = onClick)
     }
 }
 
 /** The content type lets password managers fill in and save. */
 @Composable
-private fun Field(label: Int, value: String, type: ContentType, keyboard: KeyboardType, change: (String) -> Unit) {
-    OutlinedTextField(
+private fun Input(
+    label: Int,
+    value: String,
+    type: ContentType,
+    keyboard: KeyboardType,
+    code: Boolean = false,
+    hint: Int? = null,
+    change: (String) -> Unit,
+) {
+    Field(
+        stringResource(label),
         value,
         change,
-        Modifier.fillMaxWidth().semantics { contentType = type },
-        label = { Text(stringResource(label)) },
-        singleLine = true,
-        visualTransformation = if (keyboard == KeyboardType.Password) {
-            PasswordVisualTransformation()
-        } else {
-            androidx.compose.ui.text.input.VisualTransformation.None
-        },
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
+        keyboard = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
+        form = true,
+        code = code,
+        type = type,
+        hint = hint?.let { stringResource(it) },
     )
 }

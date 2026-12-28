@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.ui.map.MAP_SOURCE
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -189,7 +190,7 @@ private fun Captions(radius: Dp, meters: Int, source: Boolean) {
             }
             if (source) {
                 Text(
-                    "© OpenStreetMap, OpenFreeMap",
+                    MAP_SOURCE,
                     Modifier.testTag("attribution"),
                     style = OwnType.menue.copy(fontSize = 10.sp),
                     color = colors.leise,

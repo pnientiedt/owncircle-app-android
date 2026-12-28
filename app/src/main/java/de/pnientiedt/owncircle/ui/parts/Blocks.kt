@@ -1,5 +1,19 @@
 package de.pnientiedt.owncircle.ui.parts
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.union
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.em
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -146,17 +160,86 @@ fun PageHeader(title: String, back: () -> Unit, action: @Composable (() -> Unit)
     val below = LocalDensity.current.fontScale > LARGE_TEXT
     Column {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            // The arrow stands at the edge of the page, its area to tap reaches beyond.
-            Box(
-                Modifier.offset(x = (-14).dp).size(48.dp).clickable(role = Role.Button, onClick = back),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), Modifier.size(24.dp))
-            }
+            BackArrow(back)
             Text(title, Modifier.weight(1f).offset(x = (-12).dp), style = OwnType.titel.hyphenated())
             if (!below) action?.invoke()
         }
         if (below && action != null) Box(Modifier.align(Alignment.End)) { action() }
+    }
+}
+
+/** The arrow back: it stands at the edge of the page, its area to tap reaches beyond. */
+@Composable
+fun BackArrow(back: () -> Unit) {
+    Box(
+        Modifier.offset(x = (-14).dp).size(48.dp).clickable(role = Role.Button, onClick = back),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back), Modifier.size(24.dp))
+    }
+}
+
+/**
+ * A page whose answers stand at the bottom: [content] from the top, [actions] below. With more than
+ * fits, as with the keyboard open or large text, all of it scrolls. It reaches the edges of the screen
+ * and keeps clear of the bars of the system itself.
+ */
+@Composable
+fun BottomPage(
+    ground: Color,
+    top: Dp,
+    spacing: Dp,
+    actions: @Composable ColumnScope.() -> Unit,
+    actionSpacing: Dp = 6.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(Modifier.fillMaxSize(), color = ground, contentColor = LocalOwnColors.current.text) {
+        BoxWithConstraints(
+            // Where the bars of the system are higher than the space of the design, they count.
+            Modifier.windowInsetsPadding(
+                WindowInsets.safeDrawing.union(WindowInsets(left = 24.dp, top = top, right = 24.dp, bottom = 28.dp)),
+            ),
+        ) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().heightIn(min = maxHeight),
+                Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+                Column(Modifier.padding(top = spacing), Arrangement.spacedBy(actionSpacing), content = actions)
+            }
+        }
+    }
+}
+
+/** Words that do something, without a button around them; [underlined] they are a link to another page. */
+@Composable
+fun WordsButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = LocalOwnColors.current.link,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick,
+        modifier.fillMaxWidth().heightIn(min = 48.dp),
+        enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = color),
+    ) { Text(text, style = OwnType.knopf, textAlign = TextAlign.Center) }
+}
+
+/** A link in a line of words. */
+@Composable
+fun Link(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.clickable(role = Role.Button, onClick = onClick).heightIn(min = 44.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text,
+            style = OwnType.text.copy(fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
+            color = LocalOwnColors.current.link,
+        )
     }
 }
 
@@ -312,7 +395,10 @@ fun OwnSwitch(checked: Boolean, enabled: Boolean = true, modifier: Modifier = Mo
     }
 }
 
-/** An input field with its label above. */
+/**
+ * An input field with its label above. On the pages before the app ([form]) the label is larger and
+ * in the colour of the text; [code] is large in the middle, in groups of three.
+ */
 @Composable
 fun Field(
     label: String,
@@ -320,16 +406,42 @@ fun Field(
     change: (String) -> Unit,
     modifier: Modifier = Modifier,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
+    form: Boolean = false,
+    code: Boolean = false,
+    /** For password managers. */
+    type: ContentType? = null,
+    hint: String? = null,
 ) {
     val colors = LocalOwnColors.current
-    Column(modifier, Arrangement.spacedBy(5.dp)) {
-        Text(label, style = OwnType.klein.copy(fontWeight = FontWeight.SemiBold), color = colors.leise)
+    val small = OwnType.klein.copy(fontWeight = FontWeight.SemiBold)
+    val typed = OwnType.eingabe.copy(color = colors.text, fontWeight = if (form) FontWeight.Normal else FontWeight.SemiBold)
+    Column(modifier, Arrangement.spacedBy(if (form) 6.dp else 5.dp)) {
+        Text(
+            label,
+            style = if (form) small.copy(fontSize = 14.sp, lineHeight = 1.35.em) else small,
+            color = if (form) colors.text else colors.leise,
+        )
         BasicTextField(
             value,
             change,
-            Modifier.fillMaxWidth().testTag("field").semantics { contentDescription = label },
-            textStyle = OwnType.eingabe.copy(color = colors.text, fontWeight = FontWeight.SemiBold),
+            Modifier.fillMaxWidth().testTag("field").semantics {
+                contentDescription = label
+                if (type != null) contentType = type
+            },
+            textStyle = if (code) {
+                typed.copy(
+                    fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.12.em, textAlign = TextAlign.Center,
+                )
+            } else {
+                typed
+            },
             keyboardOptions = keyboard,
+            visualTransformation = when {
+                keyboard.keyboardType == KeyboardType.Password -> PasswordVisualTransformation()
+                code -> InThrees
+                else -> VisualTransformation.None
+            },
             singleLine = true,
             cursorBrush = SolidColor(colors.link),
             decorationBox = { input ->
@@ -338,13 +450,32 @@ fun Field(
                     color = colors.flaeche,
                     border = BorderStroke(1.5.dp, colors.feldRand),
                 ) {
-                    Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
-                        input()
+                    Box(
+                        Modifier.heightIn(min = if (code) 60.dp else 48.dp).padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        // Over the whole width, so that a code stands in the middle.
+                        Box(if (code) Modifier.fillMaxWidth() else Modifier, propagateMinConstraints = true) { input() }
                     }
                 }
             },
         )
+        if (hint != null) {
+            Text(hint, style = OwnType.klein.copy(fontWeight = FontWeight.Normal), color = colors.leise)
+        }
     }
+}
+
+/** "482913" is shown as "482 913"; what is sent stays without the space. */
+private val InThrees = VisualTransformation { text ->
+    TransformedText(
+        AnnotatedString(text.text.chunked(3).joinToString(" ")),
+        object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = offset + maxOf(0, offset - 1) / 3
+
+            override fun transformedToOriginal(offset: Int) = offset - offset / 4
+        },
+    )
 }
 
 /** An entry of the main menu; [bold] is its symbol where one is. */

@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,6 +24,10 @@ class SettingsViewModel(
 
     /** The person's own name, as far as it has been loaded. */
     var name by mutableStateOf<String?>(null)
+        private set
+
+    /** Counts the names saved, for the page that waits for its own. */
+    var saves by mutableIntStateOf(0)
         private set
 
     /** False while [name] is only a suggestion; null if not known. */
@@ -61,6 +66,7 @@ class SettingsViewModel(
             nameChosen = true
             noteName(true)
             saved = true
+            saves++
         }
         return saved
     }

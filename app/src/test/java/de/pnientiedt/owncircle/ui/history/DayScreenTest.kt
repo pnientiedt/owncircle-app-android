@@ -295,7 +295,7 @@ class DayScreenTest {
 
         compose.onNodeWithContentDescription("Ben").assertExists()
         compose.onNode(hasText("Dec", substring = true) and hasText("26", substring = true)).assertExists()
-        compose.onNodeWithText("© OpenStreetMap, OpenFreeMap").assertIsDisplayed()
+        compose.onNodeWithText("© OpenMapTiles, © OpenStreetMap, OpenFreeMap").assertIsDisplayed()
     }
 
     @Test

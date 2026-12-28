@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Button
@@ -63,18 +62,6 @@ fun rememberTick(): Int {
     }
     return tick
 }
-
-@Composable
-fun ScreenList(content: LazyListScope.() -> Unit) = LazyColumn(
-    Modifier
-        .fillMaxSize()
-        .padding(horizontal = 16.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-    content = content,
-)
-
-@Composable
-fun Title(text: Int) = Text(stringResource(text), style = MaterialTheme.typography.titleLarge)
 
 /** The failures that only a new sign in can get past. */
 private val SIGN_IN_MESSAGES = setOf(
@@ -133,9 +120,17 @@ fun ConfirmDialog(model: ScreenModel) {
 fun NoticeMessage(model: ScreenModel, signIn: (SignInMethod) -> Unit, modifier: Modifier = Modifier) {
     val message = model.message ?: return
     Column(modifier, Arrangement.spacedBy(8.dp)) {
-        Notice(stringResource(message))
+        ProblemNotice(message)
         if (message in SIGN_IN_MESSAGES || model.signInPending) SignInButtons(signIn, enabled = !model.busy)
     }
+}
+
+/** A failure as the block for hints; the one for an address not invited is told apart by a title. */
+@Composable
+fun ProblemNotice(message: Int) = if (message == R.string.error_not_invited) {
+    Notice(stringResource(R.string.problem_not_invited_title), text = stringResource(R.string.problem_not_invited))
+} else {
+    Notice(stringResource(message))
 }
 
 /** A page of blocks, with the space around it as designed. */
@@ -160,6 +155,7 @@ fun PermissionButton(
     modifier: Modifier = Modifier,
     label: Int = R.string.allow,
     enabled: Boolean = true,
+    main: Boolean = false,
 ) {
     val context = LocalContext.current
     var refused by remember(permissions) { mutableStateOf(false) }
@@ -167,19 +163,23 @@ fun PermissionButton(
         // "Approximate only" for the precise location is a refusal too.
         refused = !result.values.all { it }
     }
-    Button(
-        modifier = modifier,
-        enabled = enabled,
-        onClick = {
-            if (refused) {
-                val app = Uri.fromParts("package", context.packageName, null)
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
-            } else {
-                launcher.launch(permissions.toTypedArray())
-            }
-        },
-    ) { Text(stringResource(label)) }
+    val ask = {
+        if (refused) {
+            val app = Uri.fromParts("package", context.packageName, null)
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
+        } else {
+            launcher.launch(permissions.toTypedArray())
+        }
+    }
+    if (main) {
+        MainButton(stringResource(label), modifier, enabled, height = ENTRY_BUTTON, onClick = ask)
+    } else {
+        Button(ask, modifier, enabled) { Text(stringResource(label)) }
+    }
 }
+
+/** The height of the buttons on the pages before the app. */
+internal val ENTRY_BUTTON = 52.dp
 
 /**
  * Starts the sign in the chosen way. Once it has succeeded, [then] goes on with what was wanted; if

@@ -170,6 +170,24 @@ class UsageTest {
     }
 
     @Test
+    fun `the calls opened while the days are loading stay open when they arrive`() {
+        backend.reports["2026-12"] = report("2026-12", costs)
+        val gate = CompletableDeferred<Unit>()
+        backend.personDaysGate = gate
+        backend.personDays = PersonUsageReply(listOf(DayCalls("2026-12-01", 3, mapOf("GET /v1/me" to 3))))
+        show()
+        see("Show the calls one by one")
+        compose.onNodeWithText("Show the calls one by one").performClick()
+        compose.waitForIdle()
+
+        gate.complete(Unit)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Costs by share of the calls.", substring = true).assertExists()
+        compose.onNodeWithText("GET /v1/me: 3").assertExists()
+    }
+
+    @Test
     fun `without cost data it says so and no amounts are made up`() {
         backend.reports["2026-12"] = report("2026-12")
         show()

@@ -107,7 +107,7 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
         AndroidView({ view }, Modifier.fillMaxSize())
         map?.takeIf { styled }?.let { Overlay(it, content, native.frame) }
         Text(
-            "© OpenStreetMap, OpenFreeMap",
+            MAP_SOURCE,
             // Above the sheet, where it stays readable.
             Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = (content.covered.bottom + 4).dp),
             style = OwnType.menue.copy(fontSize = 10.sp),

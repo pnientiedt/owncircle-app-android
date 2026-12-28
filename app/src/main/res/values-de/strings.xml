@@ -19,7 +19,6 @@
     <string name="invitation">%2$s lädt dich in „%1$s“ ein.</string>
     <string name="notice_title">Bevor es losgeht</string>
     <string name="notice_text">OwnCircle erfasst deinen Standort, auch wenn die App geschlossen ist. Die Mitglieder deines Circles sehen deinen aktuellen Standort. Der Verlauf deiner Standorte wird unbefristet gespeichert, bis du deine Daten löschst.</string>
-    <string name="circle_text">Nimm eine Einladung an oder lege einen eigenen Circle an.</string>
     <string name="location_text">OwnCircle braucht deinen genauen Standort, um zu erkennen, wo du bist.</string>
     <string name="background_text">Wähle „Immer zulassen“, damit das Teilen auch bei geschlossener App funktioniert.</string>
     <string name="activity_text">Die Bewegungserkennung spart Akku: GPS läuft nur, während du dich bewegst.</string>
@@ -146,7 +145,6 @@
     <string name="reset_sent">Falls es zu deiner Adresse ein Konto mit Passwort gibt, haben wir dir einen Code geschickt.</string>
     <string name="send_code">Code senden</string>
     <string name="change_password">Passwort ändern</string>
-    <string name="back_to_sign_in">Zur Anmeldung</string>
     <string name="account_confirmed">Deine Adresse ist bestätigt. Bitte melde dich an.</string>
     <string name="account_password_changed">Dein Passwort ist geändert. Bitte melde dich an.</string>
     <string name="account_code_resent">Ein neuer Code ist unterwegs.</string>
@@ -335,4 +333,7 @@
     <string name="recording_limit">Die Tagesgrenze ist erreicht. Versuch es morgen wieder.</string>
     <string name="recording_failed">Senden nicht möglich. Versuch es später.</string>
     <string name="recording_not_registered">Dieses Handy ist noch nicht angemeldet.</string>
+    <string name="sign_up_again">Noch einmal versuchen</string>
+    <string name="welcome_name_visible">So sieht dich dein Circle, auch in einem gekoppelten ioBroker.</string>
+    <string name="own_circle_text">Gib deinem Circle einen Namen. Die anderen lädst du danach ein.</string>
 </resources>

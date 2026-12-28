@@ -1,5 +1,7 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.ui.map.LocalStartMap
+import de.pnientiedt.owncircle.ui.map.StartMap
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -224,12 +226,13 @@ class MainActivity : ComponentActivity() {
                     CompositionLocalProvider(
                         LocalLanguage provides LanguageChoice(graph.language.current, ::chooseLanguage),
                         LocalEmailSignIn provides ::emailSignIn,
+                        LocalStartMap provides { modifier -> StartMap(graph.api::config, modifier) },
                     ) {
                         // The maps reach behind the bars of the system; they keep their buttons clear themselves.
-                        // So does the notice that asks for the consent, on its white ground.
-                        val toEdges = account.step == AccountStep.NONE && step == Step.DONE &&
-                            graph.updates.offer == null &&
-                            (consent.asking || tab == TAB_MAP && (history.open == null || history.large) ||
+                        // So do the pages before the app and the one that asks for the consent, on their own ground.
+                        val toEdges = graph.updates.offer == null &&
+                            (account.step != AccountStep.NONE || step != Step.DONE ||
+                                consent.asking || tab == TAB_MAP && (history.open == null || history.large) ||
                                 tab == TAB_CIRCLE && places.draft != null)
                         Column(if (toEdges) Modifier else Modifier.safeDrawingPadding()) {
                             Update()

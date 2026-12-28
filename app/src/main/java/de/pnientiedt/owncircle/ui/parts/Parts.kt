@@ -1,5 +1,10 @@
 package de.pnientiedt.owncircle.ui.parts
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.em
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,7 +19,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,22 +38,46 @@ import androidx.compose.ui.unit.sp
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import de.pnientiedt.owncircle.ui.theme.OwnType
 
-/** The main button; at most one per screen. */
+/** The main button; at most one per screen. On the entry pages it is higher. */
 @Composable
-fun MainButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick, modifier.fillMaxWidth().heightIn(min = 48.dp), enabled) { Text(text) }
+fun MainButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    height: Dp = 48.dp,
+    icon: Int? = null,
+    onClick: () -> Unit,
+) {
+    Button(onClick, modifier.fillMaxWidth().heightIn(min = height), enabled) {
+        if (icon != null) {
+            Icon(painterResource(icon), null, Modifier.padding(end = 8.dp).size(20.dp))
+        }
+        Text(text, textAlign = TextAlign.Center)
+    }
 }
 
+/** The other button: outlined, or [filled] with the ground of the app where the design draws it so. */
 @Composable
-fun SideButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+fun SideButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    height: Dp = 48.dp,
+    filled: Boolean = false,
+    onClick: () -> Unit,
+) {
     val colors = LocalOwnColors.current
     OutlinedButton(
         onClick,
-        modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier.fillMaxWidth().heightIn(min = height),
         enabled,
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = colors.flaeche, contentColor = colors.text),
-        border = BorderStroke(1.dp, colors.rand),
-    ) { Text(text) }
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = if (filled) colors.grund else colors.flaeche,
+            contentColor = colors.text,
+        ),
+        border = if (filled) null else BorderStroke(1.dp, colors.rand),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+    ) { Text(text, textAlign = TextAlign.Center) }
 }
 
 /** What is wrong, what to do about it and, where possible, the way there. */
@@ -59,13 +89,13 @@ fun Notice(title: String, modifier: Modifier = Modifier, text: String? = null, o
             .fillMaxWidth()
             .testTag("notice")
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(16.dp),
         color = colors.meldungGrund,
         contentColor = colors.meldungText,
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(title, style = OwnType.knopf)
-            if (text != null) Text(text, style = OwnType.klein)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Text(title, style = OwnType.knopf.copy(lineHeight = 1.35.em))
+            if (text != null) Text(text, style = OwnType.text.copy(lineHeight = 1.35.em))
         }
     }
 }
@@ -105,7 +135,7 @@ fun LanguageSwitch(current: String, choose: (String) -> Unit, modifier: Modifier
                     containerColor = if (chosen) colors.aktion else Color.Transparent,
                     contentColor = if (chosen) colors.aufAktion else colors.text,
                 ),
-                contentPadding = PaddingValues(horizontal = 12.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp),
             ) { Text(name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         }
     }

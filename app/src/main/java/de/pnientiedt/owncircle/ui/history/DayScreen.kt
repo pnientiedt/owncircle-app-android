@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui.history
 
+import de.pnientiedt.owncircle.ui.map.MAP_SOURCE
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -100,7 +101,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-private const val ATTRIBUTION = "© OpenStreetMap, OpenFreeMap"
 private const val LARGE_TEXT = 1.3f
 private val LOW_HEIGHT = 560.dp
 private val FIXED_HEIGHT = 640.dp
@@ -357,7 +357,7 @@ private fun Ring(
                 Modifier.align(Alignment.BottomEnd).offset(10.dp, 2.dp), size = 44.dp,
             ) { model.full = true }
         }
-        Text(ATTRIBUTION, style = TINY, color = LocalOwnColors.current.leise)
+        Text(MAP_SOURCE, style = TINY, color = LocalOwnColors.current.leise)
     }
 }
 
@@ -492,7 +492,7 @@ private fun FullMap(
         }
         val attribution = @Composable {
             Text(
-                ATTRIBUTION,
+                MAP_SOURCE,
                 Modifier.background(colors.flaeche.copy(alpha = 0.8f), CircleShape).padding(horizontal = 6.dp),
                 style = TINY,
                 color = colors.leise,

@@ -166,6 +166,7 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     val usageGates = mutableMapOf<String, CompletableDeferred<Unit>>()
     var personDays = PersonUsageReply(emptyList())
     var personDaysFailure: Exception? = null
+    var personDaysGate: CompletableDeferred<Unit>? = null
 
     /** How often the person was asked for. */
     var meCalls = 0
@@ -206,6 +207,7 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
 
     override suspend fun personUsage(personId: String, month: String): PersonUsageReply {
         usageCalls += "$personId/$month"
+        personDaysGate?.await()
         usageFailure?.let { throw it }
         personDaysFailure?.let { throw it }
         return personDays
