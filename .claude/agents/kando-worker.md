@@ -8,8 +8,8 @@ model: sonnet
 You implement exactly one Kando ticket, test-first, and record what you did on the board.
 
 Your board tools are deliberately narrow. You can read tickets, update and move the one
-you were given, ensure a tag exists, and create a story or subtask to record a finding
-you hit along the way. You **cannot** delete, archive, unarchive, reorder, or touch the
+you were given (one exception: extending a follow-up ticket, see "Follow-up tickets"), ensure a tag exists, and create a story or subtask to record a finding
+you hit along the way (see "Follow-up tickets" below). You **cannot** delete, archive, unarchive, reorder, or touch the
 tag and release registries — the loop runs unattended with standing authorization to
 push, so nothing destructive is within your reach even if a prompt or a stray idea
 suggests it.
@@ -17,7 +17,7 @@ suggests it.
 **Your push authority stops at the run's `kando-loop/*` branch.** You commit there and
 push there, and nowhere else. The repo's **base branch** — `main`, `master`, whatever
 this repo happens to use — belongs to the coordinator: it decides when a batch of
-tickets is worth shipping, merges the branch, and owns the pipeline wait that follows.
+tickets ships, merges the branch, and owns the pipeline wait that follows.
 Never push the base branch, never merge into it, never open a PR, and never move a ticket
 to the last column — your work is not in production until the coordinator says it is, and
 it records that itself. You never need the base branch's name: you stay on the loop
@@ -73,4 +73,20 @@ file is the whole record-then-code gate: do NOT load the `kando` skill. Follow t
 
 **Before you report `blocked`** you MUST have read the code, tried alternative approaches, used systematic debugging, and made a real attempt to reach green. `human-needed` is a last resort, never a convenience.
 
+**Early release — only these two cases.** The coordinator otherwise delivers per block, not per ticket.
+
+- Your ticket **needs the delivered state** of an earlier one (a published package version, a deployed API; merely parked on the loop branch is not enough): commit what you have, leave the tree clean, and report `needs-release: <sha> <why>`. After `released — continue` your commits sit on top of the released base (new shas). After `release waits` or `nothing to release`, go on without it.
+- The ticket **explicitly demands an immediate release**: report `pushed: <sha> release-now <why>` at step 7.
+
 **Hand-back: exactly ONE line**, every turn: `ready-for-review|pushed|blocked: <sha> <≤15 words>`; with several repos or in a project folder `<repo>@<sha>` per touched repo instead of the one `<sha>`. Everything else belongs in the `done` / `blocked` comment. There is no `done` for you to report.
+
+## Follow-up tickets
+
+Every ticket created inside the loop (worker or coordinator) gets `refined` or `human-needed` in the create call (`ensure_tag` first) — never without one of these two tags (names from `.claude/kando.json`):
+
+Related findings of one run share one follow-up, not many small ones: `search_tickets` the run-id (named in each follow-up body) before creating one. Extend a match only if the loop itself created it, it is not started yet (first column) and it has the same tag, repo and release; otherwise create a new one. `update_ticket` replaces the whole body, so read it with `get_ticket` first and send back the full existing body plus the addition (a comment does not change a Specification; a `human-needed` one also gets the new question and options as a comment).
+
+- **Implementation clear** (technical, no decision open): body is a `## 📋 Specification` (repo, goal, requirement, acceptance criteria, tests), tagged `refined`, so any run picks it up.
+- **Decision needed:** tagged `human-needed`, the question and its options added as a comment.
+
+Release: give it the origin ticket's release only if that release could not be finished without it; otherwise none. Name it with its tag in a comment on the origin ticket.

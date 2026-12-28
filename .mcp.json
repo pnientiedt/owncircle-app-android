@@ -4,7 +4,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "kando-mcp@0.21.0",
+        "kando-mcp@0.22.0",
         "serve"
       ]
     }
