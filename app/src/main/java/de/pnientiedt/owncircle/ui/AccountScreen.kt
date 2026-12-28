@@ -27,7 +27,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -124,7 +124,7 @@ private class DayPart(val from: Float, val to: Float, val width: Float, val colo
 @Composable
 private fun StartRing() {
     val colors = LocalOwnColors.current
-    val screen = LocalConfiguration.current.screenHeightDp.dp
+    val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     // With large text the words need the room.
     val large = LocalDensity.current.fontScale > LARGE_TEXT
     val parts = listOf(
