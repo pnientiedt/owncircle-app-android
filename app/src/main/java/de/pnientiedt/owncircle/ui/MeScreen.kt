@@ -1,6 +1,7 @@
 package de.pnientiedt.owncircle.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -57,19 +58,27 @@ fun MeScreen(
     val now = rememberStatus(status)
     ConfirmDialog(settings)
     val name = settings.name ?: stringResource(R.string.tab_me)
-    PageList(10.dp) {
-        item("head") {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.weight(1f), style = OwnType.titel)
-                TextAction(stringResource(R.string.change_name), R.drawable.ic_edit) { open(MePage.NAME) }
+    BoxWithConstraints {
+        // Where the bars of the system take room the design does not show, the page moves closer
+        // together, so that its last line is not cut off.
+        val close = maxHeight < DESIGN_HEIGHT
+        PageList(if (close) 6.dp else 10.dp, if (close) 4.dp else 14.dp, if (close) 4.dp else 20.dp) {
+            item("head") {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, Modifier.weight(1f), style = OwnType.titel)
+                    TextAction(stringResource(R.string.change_name), R.drawable.ic_edit) { open(MePage.NAME) }
+                }
             }
+            if (settings.message != null) item("message") { NoticeMessage(settings, signIn) }
+            statusItems(status, now, name, color, statusSignIn)
+            item("settings") { Settings(settings, ownKeyId, version, open) }
+            item("end") { End(settings, open) }
         }
-        if (settings.message != null) item("message") { NoticeMessage(settings, signIn) }
-        statusItems(status, now, name, color, statusSignIn)
-        item("settings") { Settings(settings, ownKeyId, version, open) }
-        item("end") { End(settings, open) }
     }
 }
+
+/** The height the page has in the design. */
+private val DESIGN_HEIGHT = 760.dp
 
 /** Diagnostics and deleting at the end: beside each other, with large text one below the other. */
 @Composable

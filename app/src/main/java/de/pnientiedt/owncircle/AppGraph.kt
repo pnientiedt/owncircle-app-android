@@ -25,6 +25,9 @@ import de.pnientiedt.owncircle.account.Session
 import de.pnientiedt.owncircle.api.ApiClient
 import de.pnientiedt.owncircle.api.Backend
 import de.pnientiedt.owncircle.api.SignedInBackend
+import de.pnientiedt.owncircle.diagnosis.Diagnosis
+import de.pnientiedt.owncircle.diagnosis.DiagnosisUpload
+import de.pnientiedt.owncircle.diagnosis.unmeteredWifi
 import de.pnientiedt.owncircle.report.Delivery
 import de.pnientiedt.owncircle.report.FlushResult
 import de.pnientiedt.owncircle.report.ReportQueue
@@ -63,11 +66,16 @@ class AppGraph private constructor(private val context: Context) {
         OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build(),
     )
     val deviceStore = DeviceStore(context)
+    val diagnosis = Diagnosis(context, System::currentTimeMillis, ::battery)
     val queue = ReportQueue(context, TrackingConfig().queueLimit, ::battery)
     val sender = ReportSender(queue, api, deviceStore, System::currentTimeMillis) {
         withContext(Dispatchers.Main) { applyPlaces(it) }
     }
     private val delivery = Delivery(scope, ::flushAwake) { TrackingService.refresh(context) }
+    val diagnosisUpload = DiagnosisUpload(
+        diagnosis, api, deviceStore, { unmeteredWifi(context) }, System::currentTimeMillis,
+        { send -> awake("owncircle:diagnosis") { send() } },
+    )
     private var watchingNetwork = false
     val prefs = AppPrefs(context)
     val language = Language(context)
@@ -112,6 +120,14 @@ class AppGraph private constructor(private val context: Context) {
 
     init {
         queue.onAdded = delivery::trigger
+        diagnosis.onRecorded = ::sendDiagnosis
+    }
+
+    /** Sends the diagnosis recording if it is due; see [DiagnosisUpload.auto]. */
+    fun sendDiagnosis() = sendDiagnosis(networkChanged = false)
+
+    fun sendDiagnosis(networkChanged: Boolean) {
+        scope.launch { diagnosisUpload.auto(networkChanged) }
     }
 
     /** Tells the server the push token if it does not have it yet. */
@@ -127,11 +143,15 @@ class AppGraph private constructor(private val context: Context) {
             val connectivity = context.getSystemService(ConnectivityManager::class.java)
             runCatching {
                 connectivity.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: Network) = delivery.trigger()
+                    override fun onAvailable(network: Network) {
+                        delivery.trigger()
+                        sendDiagnosis(networkChanged = true)
+                    }
                 })
             }
         }
         delivery.trigger()
+        sendDiagnosis()
     }
 
     /** Preselects the language by the country, once and before the first sign in; waits at most 3 s. */
@@ -189,6 +209,7 @@ class AppGraph private constructor(private val context: Context) {
         prefs.clear()
         liveCache.clear()
         EventLog(context).clear()
+        diagnosis.clear()
         StateStore(context).save(TrackingState())
     }
 
@@ -208,12 +229,14 @@ class AppGraph private constructor(private val context: Context) {
         return true
     }
 
-    private suspend fun flushAwake(): FlushResult {
+    private suspend fun flushAwake(): FlushResult = awake("owncircle:send") { sender.flush() }
+
+    private suspend fun <T> awake(name: String, block: suspend () -> T): T {
         val lock = context.getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "owncircle:send")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, name)
         lock.acquire(SEND_MILLIS)
         return try {
-            sender.flush()
+            block()
         } finally {
             if (lock.isHeld) lock.release()
         }

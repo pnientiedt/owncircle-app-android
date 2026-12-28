@@ -414,6 +414,16 @@ class MapScreenTest {
     }
 
     @Test
+    fun `with large text the sheet leaves more of the map, for the words on it`() {
+        repeat(12) { backend.states += member("p$it", "Person $it", lastSeen = now) }
+        show(fontScale = 2f)
+
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val sheet = bounds("peopleSheet")
+        assertEquals(((screen.bottom - screen.top) * 0.38f).value, (sheet.bottom - sheet.top).value, 1f)
+    }
+
+    @Test
     fun `the button that shows all floats just above the sheet`() {
         show()
 
@@ -508,5 +518,16 @@ class MapScreenTest {
         show()
 
         assertEquals(emptyList<MapWay>(), shown!!.ways)
+    }
+
+    @Test
+    fun `on the map the persons stand in the order of the circle, not of their reports`() {
+        backend.circles[0] = backend.circles[0].copy(members = listOf(Member("z", "Zoe"), Member("me", "Alex")))
+        backend.states.clear()
+        backend.states += member("me", "Alex", lastSeen = now)
+        backend.states += member("z", "Zoe", lastSeen = now - 60_000)
+        show()
+
+        assertEquals(listOf("z", "me"), shown!!.persons.map { it.id })
     }
 }

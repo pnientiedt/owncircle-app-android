@@ -1,21 +1,22 @@
 package de.pnientiedt.owncircle.ui.map
 
 import android.os.Bundle
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,19 +30,24 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import de.pnientiedt.owncircle.ui.parts.PersonRing
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import de.pnientiedt.owncircle.ui.theme.OwnType
 import org.maplibre.android.MapLibre
@@ -80,40 +86,64 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
     // the person has not moved the map. After that the view belongs to them.
     var moved by remember { mutableStateOf(false) }
     val density = LocalDensity.current.density
-    // The words under a marker grow with the text.
-    val below = 80 * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val padding = MapPadding(
-        (56 * density).toInt(),
-        ((content.covered.top + 40) * density).toInt(),
-        ((content.covered.bottom + below) * density).toInt(),
-    )
+    val fontScale = LocalDensity.current.fontScale
+    var creditHeight by remember { mutableFloatStateOf(0f) }
+    val words = measureWords()
+    fun MapLibreMap.fit() {
+        val kept = roomFor(
+            content.persons, content.covered.top.toFloat(), content.covered.bottom.toFloat(), height / density,
+            creditHeight, fontScale, words,
+        )
+        showAll(content, MapPadding((kept.side * density).toInt(), (kept.top * density).toInt(), (kept.bottom * density).toInt()))
+    }
     LaunchedEffect(map) {
         map?.addOnCameraMoveStartedListener { reason ->
             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) moved = true
         }
     }
-    LaunchedEffect(map, styled, content.persons.isEmpty(), content.covered) {
+    LaunchedEffect(map, styled, content.persons.isEmpty(), content.covered, creditHeight) {
         val ready = map ?: return@LaunchedEffect
-        if (styled && !moved) ready.showAll(content, padding)
+        if (styled && !moved) ready.fit()
     }
     LaunchedEffect(camera.request) {
         val ready = map ?: return@LaunchedEffect
         if (camera.request == 0) return@LaunchedEffect
         moved = false
-        ready.showAll(content, padding)
+        ready.fit()
     }
 
     Box(modifier.clipToBounds()) {
         AndroidView({ view }, Modifier.fillMaxSize())
         map?.takeIf { styled }?.let { Overlay(it, content, native.frame) }
-        Text(
-            "© OpenStreetMap, OpenFreeMap",
-            // Above the sheet, where it stays readable.
-            Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = (content.covered.bottom + 4).dp),
-            style = OwnType.menue.copy(fontSize = 10.sp),
-            color = LocalOwnColors.current.leise,
+        // Above the sheet, where it stays readable.
+        MapCredit(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = (content.covered.bottom + 4).dp)
+                .onSizeChanged { creditHeight = it.height / density },
         )
     }
+}
+
+/** Whose map this is. */
+@Composable
+internal fun MapCredit(modifier: Modifier = Modifier) {
+    // The end belongs to the button, which the second line would run under.
+    CreditText(modifier.padding(start = 8.dp, end = 76.dp))
+}
+
+/** The words about the source, on a ground of their own: they are read whatever the map shows there. */
+@Composable
+internal fun CreditText(modifier: Modifier = Modifier) {
+    Text(
+        MAP_SOURCE,
+        modifier
+            .testTag("credit")
+            .background(LocalOwnColors.current.flaeche.copy(alpha = 0.85f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 6.dp),
+        style = OwnType.menue.copy(fontSize = 10.sp),
+        color = LocalOwnColors.current.leise,
+    )
 }
 
 /** The native map view and what is known about it. */
@@ -198,12 +228,14 @@ private fun MapLibreMap.showAll(content: MapContent, padding: MapPadding) {
     val lon = maxOf(0.0, LEAST_SPAN - (east - west)) / 2
     val bounds = LatLngBounds.from(north + lat, east + lon, south - lat, west - lon)
     // More than the map is high cannot be left free.
-    val room = (height * 0.8f).toInt()
+    val room = (height * 0.95f).toInt()
     val used = padding.top + padding.bottom
     val share = if (room > 0 && used > room) room.toFloat() / used else 1f
+    // Nor much more than a third of its width at each side, however wide the words are.
+    val side = if (width > 0) minOf(padding.side, (width * 0.35f).toInt()) else padding.side
     moveCamera(
         CameraUpdateFactory.newLatLngBounds(
-            bounds, padding.side, (padding.top * share).toInt(), padding.side, (padding.bottom * share).toInt(),
+            bounds, side, (padding.top * share).toInt(), side, (padding.bottom * share).toInt(),
         ),
     )
 }
@@ -259,42 +291,50 @@ private fun Overlay(map: MapLibreMap, content: MapContent, frame: Int) {
             val below = radius(place.lat, place.lon, place.radius)
             Label(place.name, Modifier.centredAt(centre.x, centre.y + below))
         }
-        // Far enough apart for the words under two markers.
-        val apart = with(LocalDensity.current) { 80.dp.toPx() }
-        val spots = spread(content.persons.map { person -> point(person.lat, person.lon).let { it.x to it.y } }, apart)
-        content.persons.zip(spots).forEach { (person, spot) ->
-            Column(Modifier.markerAt(spot.first, spot.second), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-                PersonRing(person.name, person.color, person.state, person.label, size = MARKER, heading = person.heading)
-                if (person.caption.isNotEmpty()) Label(person.caption)
+        PersonMarkers(content.persons, content.persons.map { person -> point(person.lat, person.lon).let { it.x to it.y } })
+    }
+}
+
+private val LABEL_SIDE = 10.dp
+private val LABEL_END = 3.dp
+
+private val labelStyle @Composable get() = OwnType.klein.copy(fontWeight = FontWeight.SemiBold)
+
+/**
+ * How big words over the map are, wrapped as their label will wrap them. Each text is measured once
+ * for a size of text, not again while the map moves.
+ */
+@Composable
+internal fun measureWords(): Measure {
+    val measurer = rememberTextMeasurer()
+    val style = labelStyle
+    val density = LocalDensity.current
+    val known = remember(measurer, style, density) { HashMap<Pair<String, Float>, Pair<Float, Float>>() }
+    return { text, most ->
+        known.getOrPut(text to most) {
+            val wide = with(density) { (most.dp - LABEL_SIDE * 2).roundToPx() }
+            val size = measurer.measure(text, style, constraints = Constraints(maxWidth = wide)).size
+            with(density) {
+                (size.width.toDp() + LABEL_SIDE * 2).value to (size.height.toDp() + LABEL_END * 2).value
             }
         }
     }
 }
 
-private val MARKER = 58.dp
-
 @Composable
-private fun Label(text: String, modifier: Modifier = Modifier) =
+internal fun Label(text: String, modifier: Modifier = Modifier, most: Dp = LABEL_MOST.dp, border: BorderStroke? = null) =
     // No wider than drawn: with large text the words wrap.
-    Surface(modifier.widthIn(max = 180.dp), shape = CircleShape, color = LocalOwnColors.current.flaeche) {
+    Surface(modifier.widthIn(max = most), shape = CircleShape, color = LocalOwnColors.current.flaeche, border = border) {
         Text(
             text,
-            Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-            style = OwnType.klein.copy(fontWeight = FontWeight.SemiBold),
+            Modifier.padding(horizontal = LABEL_SIDE, vertical = LABEL_END),
+            style = labelStyle,
             textAlign = TextAlign.Center,
         )
     }
 
-/** Puts the middle of the ring, which is on top of what follows, on a point of the map. */
-private fun Modifier.markerAt(x: Float, y: Float) = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-    layout(placeable.width, placeable.height) {
-        placeable.place(IntOffset(x.roundToInt() - placeable.width / 2, y.roundToInt() - (MARKER / 2).roundToPx()))
-    }
-}
-
 /** Puts the middle of what follows on a point of the map. */
-private fun Modifier.centredAt(x: Float, y: Float) = layout { measurable, constraints ->
+internal fun Modifier.centredAt(x: Float, y: Float) = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
     layout(placeable.width, placeable.height) {
         placeable.place(IntOffset(x.roundToInt() - placeable.width / 2, y.roundToInt() - placeable.height / 2))

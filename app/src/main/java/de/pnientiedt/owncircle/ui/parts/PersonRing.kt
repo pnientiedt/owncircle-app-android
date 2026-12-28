@@ -39,6 +39,8 @@ fun PersonRing(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
     heading: Float? = null,
+    /** What the ring lies on, seen between its parts. */
+    ground: Color = LocalOwnColors.current.flaeche,
 ) {
     val colors = LocalOwnColors.current
     val person = colors.person(color)
@@ -53,7 +55,7 @@ fun PersonRing(
             val arcTopLeft = Offset(4 * unit, 4 * unit)
             val arcSize = Size(56 * unit, 56 * unit)
             val stroke = Stroke(4 * unit, cap = StrokeCap.Round)
-            drawCircle(colors.flaeche, 31 * unit, centre)
+            drawCircle(ground, 31 * unit, centre)
             when (state) {
                 PersonState.PLACE -> {
                     drawCircle(person, 28 * unit, centre, style = stroke)

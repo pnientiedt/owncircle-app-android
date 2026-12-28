@@ -9,6 +9,11 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasParent
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -174,31 +179,23 @@ class NameTest {
     @Test
     fun `the setup shows the question with the suggestion and who sees the name`() {
         unnamed()
-        prefs.consent = true
-        val model = onboarding()
-        compose.setContent { OnboardingScreen(model, model.step) {} }
-        runBlocking { model.load() }
-        compose.waitForIdle()
+        val model = welcome()
 
         compose.onNodeWithText("What is your name?").assertExists()
-        compose.onNodeWithText("The members of your circle and a connected ioBroker see this name.").assertExists()
-        compose.onNode(hasSetTextAction()).assert(hasText("alex.example"))
+        nameField().assert(hasText("alex.example"))
         assertEquals(0, count("Later"))
 
-        compose.onNode(hasSetTextAction()).performTextClearance()
-        compose.onNodeWithText("Save").assertIsNotEnabled()
-        compose.onNode(hasSetTextAction()).performTextInput("Alex")
+        nameField().performTextReplacement("Alex")
+        tap("Create a circle of your own")
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).performTextInput("Home")
         backend.failure = IOException("offline")
-        compose.onNodeWithText("Save").performClick()
-        compose.waitForIdle()
+        tap("Create circle")
 
         compose.onNodeWithText("No connection to the server.").assertExists()
-        compose.onNode(hasSetTextAction()).assert(hasText("Alex"))
-        compose.onNodeWithText("Save").performClick()
-        compose.waitForIdle()
+        tap("Create circle")
 
         assertEquals("Alex", backend.name)
-        assertEquals(Step.CIRCLE, model.step)
+        assertEquals(Step.LOCATION, model.step)
     }
 
     @Test
@@ -211,8 +208,7 @@ class NameTest {
         compose.setContent { OnboardingScreen(model, Step.NAME) {} }
 
         compose.onNodeWithText("Wie heißt du?").assertExists()
-        compose.onNodeWithText("Die Mitglieder deines Circles und ein gekoppelter ioBroker sehen diesen Namen.")
-            .assertExists()
+        compose.onNodeWithText("So sieht dich dein Circle, auch in einem gekoppelten ioBroker.").assertExists()
     }
 
     // Accounts that were set up before
@@ -411,6 +407,300 @@ class NameTest {
 
         assertEquals("Sam", model.name)
         assertEquals(0, left)
+    }
+
+    @Test
+    fun `a name saved while the screen was turned still closes the page`() {
+        var left = 0
+        val model = settings()
+        runBlocking { model.load() }
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { NameScreen(model, back = { left++ }) }
+        compose.onNode(hasSetTextAction()).performTextReplacement("Sam")
+        backend.gate = CompletableDeferred()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+        backend.gate!!.complete(Unit)
+        compose.waitForIdle()
+
+        assertEquals("Sam", model.name)
+        assertEquals(1, left)
+    }
+
+    // Welcome: name and circle on one page
+
+    private fun welcome(step: Step? = null): OnboardingViewModel {
+        prefs.consent = true
+        val model = onboarding()
+        compose.setContent { OnboardingScreen(model, step ?: model.step) {} }
+        compose.waitForIdle()
+        return model
+    }
+
+    private fun invited() = backend.apply { invitations += Invitation("c9", "Family", "Kim") }
+
+    private fun nameField() = compose.onNode(hasSetTextAction() and hasText("Your name"))
+
+    private fun tap(text: String) {
+        compose.onNodeWithText(text).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `the name and the invitation are on one page and the ring follows the initial`() {
+        unnamed()
+        invited()
+        welcome()
+
+        compose.onNodeWithText("What is your name?").assertExists()
+        compose.onNodeWithText("Kim invites you").assertExists()
+        compose.onNodeWithText("This is how your circle sees you, also in a paired ioBroker.").assertExists()
+        compose.onNode(hasContentDescription("alex.example") and hasParent(hasTestTag("welcomeRing"))).assertExists()
+
+        nameField().performTextReplacement("Bea")
+
+        compose.onNode(hasContentDescription("Bea") and hasParent(hasTestTag("welcomeRing"))).assertExists()
+    }
+
+    @Test
+    fun `accepting saves the typed name first`() {
+        unnamed()
+        invited()
+        val model = welcome()
+        backend.calls.clear()
+
+        nameField().performTextReplacement(" Sam ")
+        tap("Accept")
+
+        assertEquals(listOf("rename Sam", "accept c9"), backend.calls)
+        assertEquals(Step.LOCATION, model.step)
+    }
+
+    @Test
+    fun `accepting with the name already chosen and left as it is renames nothing`() {
+        invited()
+        welcome()
+        backend.calls.clear()
+
+        nameField().assert(hasText("Alex"))
+        tap("Accept")
+
+        assertEquals(listOf("accept c9"), backend.calls)
+    }
+
+    @Test
+    fun `without a name nothing can be accepted or created`() {
+        unnamed()
+        invited()
+        welcome()
+
+        nameField().performTextClearance()
+
+        compose.onNodeWithText("Accept").assertIsNotEnabled()
+        compose.onNodeWithText("Create a circle of your own").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `declining saves no name`() {
+        unnamed()
+        invited()
+        welcome()
+        backend.calls.clear()
+
+        tap("Decline")
+
+        assertEquals(listOf("decline c9"), backend.calls)
+        compose.onNodeWithText("Kim invites you").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a circle of one's own has a page of its own, which saves the name first`() {
+        unnamed()
+        val model = welcome()
+        backend.calls.clear()
+        nameField().performTextReplacement("Sam")
+
+        tap("Create a circle of your own")
+        compose.onNodeWithTag("stepSymbol").assertExists()
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).performTextInput("Home")
+        tap("Create circle")
+
+        assertEquals(listOf("rename Sam", "createCircle Home"), backend.calls)
+        assertEquals(Step.LOCATION, model.step)
+    }
+
+    @Test
+    fun `back from the page of the own circle keeps the typed name`() {
+        unnamed()
+        welcome()
+        nameField().performTextReplacement("Sam")
+        tap("Create a circle of your own")
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForIdle()
+
+        nameField().assert(hasText("Sam"))
+    }
+
+    @Test
+    fun `somebody already in a circle without a name is asked for the name alone`() {
+        unnamed()
+        backend.circle()
+        invited()
+        welcome(Step.NAME)
+
+        compose.onNodeWithText("Kim invites you").assertDoesNotExist()
+        compose.onNodeWithText("Create a circle of your own").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the name alone is saved with Save`() {
+        unnamed()
+        backend.circle()
+        val model = welcome(Step.NAME)
+        backend.calls.clear()
+        nameField().performTextReplacement("Sam")
+
+        tap("Save")
+
+        assertEquals(listOf("rename Sam"), backend.calls)
+        assertEquals(Step.LOCATION, model.step)
+    }
+
+    /** As after the process was ended: the page is restored, the model is new and cannot load. */
+    private fun endedAndOffline(loading: CompletableDeferred<Unit>? = null, open: () -> Unit) {
+        prefs.consent = true
+        var model by mutableStateOf(onboarding())
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { OnboardingScreen(model, Step.CIRCLE) {} }
+        compose.waitForIdle()
+        open()
+
+        backend.failure = IOException("offline")
+        backend.meGate = loading
+        model = onboarding()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a circle can be created after the process was ended and nothing could be loaded`() {
+        endedAndOffline { tap("Create a circle of your own") }
+        backend.calls.clear()
+
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).performTextInput("Home")
+        tap("Create circle")
+
+        assertEquals(listOf("createCircle Home"), backend.calls)
+    }
+
+    @Test
+    fun `without a name to send the page of the own circle gives way to the one that asks for it, to the end`() {
+        endedAndOffline {
+            tap("Create a circle of your own")
+            prefs.nameChosen = false
+        }
+        compose.onNodeWithText("Reload").assertExists()
+        backend.failure = null
+        backend.nameChosen = false
+        backend.calls.clear()
+
+        // Letter by letter, as typed.
+        for (letter in listOf("S", "a", "m")) {
+            nameField().performTextInput(letter)
+            compose.waitForIdle()
+        }
+        nameField().assert(hasText("Sam"))
+        tap("Create a circle of your own")
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).performTextInput("Home")
+        tap("Create circle")
+
+        assertEquals(listOf("rename Sam", "createCircle Home"), backend.calls)
+    }
+
+    @Test
+    fun `while it is being looked up whether there is a name, the page of the own circle stays`() {
+        val gate = CompletableDeferred<Unit>()
+        endedAndOffline(gate) {
+            tap("Create a circle of your own")
+            prefs.nameChosen = null
+        }
+
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).assertExists()
+        compose.onNodeWithText("What is your name?").assertDoesNotExist()
+
+        gate.complete(Unit)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("What is your name?").assertExists()
+    }
+
+    @Test
+    fun `turning the screen keeps the typed name on the welcome page`() {
+        unnamed()
+        val restoration = StateRestorationTester(compose)
+        prefs.consent = true
+        val model = onboarding()
+        restoration.setContent { OnboardingScreen(model, Step.NAME) {} }
+        compose.waitForIdle()
+        nameField().performTextReplacement("Sam")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        nameField().assert(hasText("Sam"))
+    }
+
+    @Test
+    fun `turning the screen keeps the page of the own circle and what was typed`() {
+        unnamed()
+        val restoration = StateRestorationTester(compose)
+        prefs.consent = true
+        val model = onboarding()
+        restoration.setContent { OnboardingScreen(model, Step.NAME) {} }
+        compose.waitForIdle()
+        nameField().performTextReplacement("Sam")
+        tap("Create a circle of your own")
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).performTextInput("Home")
+        backend.calls.clear()
+
+        restoration.emulateSavedInstanceStateRestore()
+        tap("Create circle")
+
+        assertEquals(listOf("rename Sam", "createCircle Home"), backend.calls)
+    }
+
+    @Test
+    fun `if accepting fails after the name was saved, the page stays and the next try renames nothing`() {
+        unnamed()
+        invited()
+        val model = welcome()
+        backend.calls.clear()
+        nameField().performTextReplacement("Sam")
+        // The invitation is gone for a moment: only the answer fails.
+        backend.acceptFailure = IOException("offline")
+
+        tap("Accept")
+
+        assertEquals(listOf("rename Sam"), backend.calls)
+        assertEquals(Step.CIRCLE, model.step)
+        compose.onNodeWithText("Kim invites you").assertExists()
+        nameField().assert(hasText("Sam"))
+
+        backend.acceptFailure = null
+        tap("Accept")
+
+        assertEquals(listOf("rename Sam", "accept c9"), backend.calls)
+    }
+
+    @Test
+    fun `without an invitation the page can be loaded again`() {
+        welcome()
+        invited()
+
+        tap("Reload")
+
+        compose.onNodeWithText("Kim invites you").assertExists()
     }
 
     @Test

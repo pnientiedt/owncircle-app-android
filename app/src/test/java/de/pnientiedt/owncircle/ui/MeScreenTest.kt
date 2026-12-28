@@ -115,6 +115,21 @@ class MeScreenTest {
         }
     }
 
+    /** A page of 745 under the menu, as on a phone of 844 whose bars of the system take their room. */
+    @Test
+    @Config(qualifiers = "w390dp-h821dp-xxhdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `at rest the last line stands whole above the menu, also where the system bars take room`() {
+        backend.admin = true
+        backend.consent = true
+        me {
+            val page = compose.onNode(hasScrollAction()).getUnclippedBoundsInRoot()
+            val delete = compose.onNodeWithText("Delete my data").getUnclippedBoundsInRoot()
+
+            assertTrue("$delete in $page", delete.bottom <= page.bottom)
+        }
+    }
+
     @Test
     fun `the big card says that the location is shared and when it was last reported`() {
         StateStore(app).save(TrackingState(sharing = true))

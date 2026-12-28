@@ -19,7 +19,6 @@
     <string name="invitation">%2$s invites you to \"%1$s\".</string>
     <string name="notice_title">Before you start</string>
     <string name="notice_text">OwnCircle collects your location, even when the app is closed. The members of your circle see your current location. The history of your locations is kept without time limit, until you delete your data.</string>
-    <string name="circle_text">Accept an invitation or create a circle of your own.</string>
     <string name="location_text">OwnCircle needs your precise location to recognise where you are.</string>
     <string name="background_text">Choose \"Allow all the time\" so that sharing keeps working while the app is closed.</string>
     <string name="activity_text">Recognising movement saves battery: GPS only runs while you move.</string>
@@ -146,7 +145,6 @@
     <string name="reset_sent">If there is an account with a password for your address, we have sent you a code.</string>
     <string name="send_code">Send code</string>
     <string name="change_password">Change password</string>
-    <string name="back_to_sign_in">Back to sign in</string>
     <string name="account_confirmed">Your address is confirmed. Please sign in.</string>
     <string name="account_password_changed">Your password has been changed. Please sign in.</string>
     <string name="account_code_resent">A new code is on its way.</string>
@@ -321,4 +319,21 @@
         <item quantity="other">%d devices</item>
     </plurals>
     <string name="tab_version">Version</string>
+    <string name="recording">Record diagnostics</string>
+    <string name="recording_hint">Exact routes, to find faults in locating</string>
+    <string name="recording_ask">Then your exact routes are recorded and uploaded to your OwnCircle server, to find faults in locating. It records while you share your location. You see the recordings in the web app; the operator can fetch them for troubleshooting. They are deleted there after 14 days. Recording switches itself off after 3 days.</string>
+    <string name="recording_start">Start recording</string>
+    <string name="recording_until">Recording until %1$s</string>
+    <string name="recording_ended">Switched off by itself on %1$s, after 3 days.</string>
+    <string name="recording_waiting">%1$d kB waiting. They go out by themselves in Wi-Fi only.</string>
+    <string name="recording_send">Send now</string>
+    <string name="recording_sent">Sent.</string>
+    <string name="recording_nothing">Nothing to send.</string>
+    <string name="recording_offline">No connection. It stays on the phone.</string>
+    <string name="recording_limit">The daily limit is reached. Try again tomorrow.</string>
+    <string name="recording_failed">Could not send. Try again later.</string>
+    <string name="recording_not_registered">This phone is not registered yet.</string>
+    <string name="sign_up_again">Try again</string>
+    <string name="welcome_name_visible">This is how your circle sees you, also in a paired ioBroker.</string>
+    <string name="own_circle_text">Give your circle a name. You can invite the others afterwards.</string>
 </resources>

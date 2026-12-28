@@ -30,6 +30,24 @@ class OnboardingViewModel(
     var suggestion by mutableStateOf("")
         private set
 
+    /** Whether the backend has been asked about the person, with or without an answer. */
+    var lookedUp by mutableStateOf(false)
+        private set
+
+    /** Somebody in a circle without a chosen name is asked for the name alone. */
+    val inCircle: Boolean
+        get() {
+            revision
+            return prefs.inCircle
+        }
+
+    /** Whether the person is known to have a name of their own choosing. */
+    val nameChosen: Boolean
+        get() {
+            revision
+            return prefs.nameChosen == true
+        }
+
     /** Derived from what is stored and granted, so the setup goes on where it was left. */
     val step: Step
         get() {
@@ -51,12 +69,15 @@ class OnboardingViewModel(
         }
 
     /** After the sign in, and again whenever the circle step is shown. */
-    suspend fun signedIn() = attempt {
-        val me = backend.me()
-        noteName(me)
-        invitations = me.invitations
-        prefs.inCircle = me.circles.isNotEmpty()
-        registration.ensure()
+    suspend fun signedIn() {
+        attempt {
+            val me = backend.me()
+            noteName(me)
+            invitations = me.invitations
+            prefs.inCircle = me.circles.isNotEmpty()
+            registration.ensure()
+        }
+        lookedUp = true
     }
 
     suspend fun load() = signedIn()
@@ -75,9 +96,21 @@ class OnboardingViewModel(
         suggestion = me.name.take(NAME_LENGTH)
     }
 
-    /** No circle before the name. Asks the backend if that is not known yet. */
-    private suspend fun named(): Boolean {
+    /**
+     * No circle before the name. Asks the backend if that is not known yet. [name] is what the field
+     * on the same page holds: it is saved first if it was changed or none has been chosen. A field
+     * left empty because nothing could be loaded changes nothing about a name that was chosen.
+     */
+    private suspend fun named(name: String?): Boolean {
         if (prefs.nameChosen != true) noteName(backend.me())
+        if (name != null && !(cleanName(name) == null && prefs.nameChosen == true)) {
+            val clean = cleanName(name) ?: return false
+            if (prefs.nameChosen == false || clean != suggestion) {
+                backend.rename(clean)
+                prefs.nameChosen = true
+                suggestion = clean
+            }
+        }
         return prefs.nameChosen != false
     }
 
@@ -88,14 +121,14 @@ class OnboardingViewModel(
         changed()
     }
 
-    suspend fun createCircle(name: String) = attempt {
-        if (!named()) return@attempt
-        backend.createCircle(name.trim())
+    suspend fun createCircle(circle: String, name: String? = null) = attempt {
+        if (!named(name)) return@attempt
+        backend.createCircle(circle.trim())
         joined()
     }
 
-    suspend fun accept(circleId: String) = attempt {
-        if (!named()) return@attempt
+    suspend fun accept(circleId: String, name: String? = null) = attempt {
+        if (!named(name)) return@attempt
         backend.acceptInvitation(circleId)
         joined()
     }

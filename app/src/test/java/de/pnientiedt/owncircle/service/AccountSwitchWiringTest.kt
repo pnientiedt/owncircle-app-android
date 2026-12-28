@@ -44,6 +44,8 @@ class AccountSwitchWiringTest {
         graph.prefs.onboarded = true
         EventLog(app).add(1, "WifiLost")
         StateStore(app).save(TrackingState(sharing = true, places = listOf(Places.home())))
+        graph.diagnosis.start()
+        graph.diagnosis.serviceStarted()
     }
 
     private fun assertNothingOfAnnaIsLeft() {
@@ -57,6 +59,8 @@ class AccountSwitchWiringTest {
         assertEquals(false, graph.prefs.onboarded)
         assertEquals(emptyList<LogEntry>(), EventLog(app).entries())
         assertEquals(TrackingState(), StateStore(app).load())
+        assertEquals(false, graph.diagnosis.active)
+        assertEquals(0L, graph.diagnosis.pendingBytes())
     }
 
     @Test

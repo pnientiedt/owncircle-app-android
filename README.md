@@ -10,7 +10,7 @@ Requires Android 12 or newer and Google Play services.
 
 1. Download `owncircle.apk` from the latest [release](../../releases/latest) on the phone.
 2. Open it and allow your browser or file manager to install apps when Android asks.
-3. Open OwnCircle and follow the setup: sign in (see below), read and accept the notice, choose the name you are shown with, create a circle or accept an invitation, grant the permissions, exclude the app from battery optimisation and switch sharing on.
+3. Open OwnCircle and follow the setup: sign in (see below), read and accept the notice, choose the name you are shown with and on the same page accept an invitation or create a circle, grant the permissions, exclude the app from battery optimisation and switch sharing on.
 
 ## Updates
 
@@ -23,7 +23,7 @@ The app tells you when there is a newer release: a banner "Update to … availab
 
 ## Signing in
 
-There are two ways, and each address uses one of them:
+The first screen shows a map of a fixed example place with two made-up persons; it is only decoration and never shows where you are. There are two ways, and each address uses one of them:
 
 - **Continue with email:** the app's own pages, where you create an account with e-mail address and password, confirm it with the code sent to you and can reset a forgotten password. The password is checked with SRP, so it is never sent, and the app does not store it.
 - **Continue with Google:** your Google account, on a page in the browser.
@@ -36,7 +36,7 @@ If somebody else signs in on a phone, sharing stops, everything the app kept abo
 
 The app is in German or English. You choose on the first screen or under "Me"; on the very first start the choice is preselected once by the country the server sees, otherwise the language of the phone counts.
 
-- **Map:** the members of your circle live on a map, with the places and a list that shows where each one is and how their day went. A state older than 45 minutes is marked as such. While somebody is on the way, a dotted line shows the way since their last stay; it is drawn from what the map has anyway and asks for nothing more. The app is connected only while the map is visible. If something is in the way of your own sharing, the map says so.
+- **Map:** the members of your circle live on a map, with the places and a list that shows where each one is and how their day went. A state older than 45 minutes is marked as such. People whose markers would overlap share one bubble that points to where they are. While somebody is on the way, a dotted line shows the way since their last stay; it is drawn from what the map has anyway and asks for nothing more. The app is connected only while the map is visible. If something is in the way of your own sharing, the map says so.
 - **A day:** tap a person in the list to see their day as a 24-hour ring around a map, with the stays and ways listed below. The button with the two arrows at the ring opens a map you can move and zoom, with the same section chosen. You see your own days without limit; others see the last 30 days (today and the 29 days before), and only if you allowed it. The app asks once whether your circles may see your days; "Me" changes it at any time.
 - **Notifications:** arrival at and departure from the places of your circle. All are on; under "Circle", "Notifications" you switch them off per person and place, arrival and departure apart, or all together. They come in the language chosen in the app.
 - **Circle:** members, invitations (only the creator can invite; no e-mail is sent), keys for the ioBroker adapter (under "ioBroker") and the places: "New place" creates one where you stand, with a radius shown on a map and optionally the connected Wi-Fi, and one of them can be marked as home. The arrow next to the name of the circle switches circles, creates one and shows open invitations. Each place has a symbol out of 16; without a choice home shows a house and every other place a pin. A key created by hand is shown only once.
@@ -57,9 +57,10 @@ The app creates an adapter key and sends it, with the server address, straight t
 - The members of your circle see your current location. The server keeps the history of your locations without time limit, until you delete your data. If you allow it, the members of your circle see your days of the last 30 days, with stays, ways and addresses.
 - Notifications are sent with Firebase Cloud Messaging (Google) if the server has it set up; without it the app works, just without notifications. Google receives a token of the installation and the content of each message: names of the person, the place and the circle, and the time, but no coordinates. Nothing of Firebase is built into the app (no `google-services.json`): the settings come from the server. Analytics, the advertising ID and automatic registration are switched off; the token is created only after you signed in and is deleted when you sign out, change the account or delete your data.
 - The last state of your circle that the map showed stays on the phone, so that it is there at once, with its time.
-- The map is drawn with data from [OpenFreeMap](https://openfreemap.org) and OpenStreetMap; loading it tells that service which area you look at, and your IP address.
+- The map is drawn with data from [OpenFreeMap](https://openfreemap.org) and OpenStreetMap; loading it tells that service which area you look at, and your IP address. The first screen loads the map of its example place already before you sign in.
 - Positions that could not be sent yet are kept on the phone (at most 10,000) and are removed once the server has confirmed them.
-- Nothing is included in Android backups or device transfers. The app writes no coordinates, network names, e-mail addresses or keys to the system log. The diagnostics hold times, the GPS mode and the number of places only.
+- Nothing is included in Android backups or device transfers. The app writes no coordinates, network names, e-mail addresses or keys to the system log. The list of events under "Diagnostics" holds times, accuracy, the GPS mode and the number of places only.
+- **Record diagnostics** (under "Diagnostics", off unless you switch it on, for 3 days at most) is for finding faults in locating. It records your **exact routes**: every reading with position, accuracy, speed, source, GPS mode, motion and whether it was sent, plus Wi-Fi and place changes, battery level, app and Android version and device model; never network names, e-mail addresses or keys. It is uploaded to your OwnCircle server, by itself only in Wi-Fi without a data limit or with "Send now", and leaves the phone's storage once uploaded, when you choose "Delete my data" or when another account signs in (at most 5 MB wait there). On the server only you see it in the web app, the operator can fetch it for troubleshooting, and it is deleted after 14 days.
 - The pairing code is read with Google's code scanner (ML Kit, part of Google Play services), which may have to be downloaded before the first scan. The picture is processed on the phone; Google collects usage and diagnostic data about the scanner.
 - "Delete my data" stops sharing and deletes your account and history on the server.
 

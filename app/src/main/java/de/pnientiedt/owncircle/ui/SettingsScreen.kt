@@ -10,10 +10,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -39,11 +38,15 @@ import de.pnientiedt.owncircle.update.Search
 fun NameScreen(model: SettingsViewModel, back: () -> Unit, signIn: (SignInMethod) -> Unit = {}) {
     var typed by rememberSaveable { mutableStateOf<String?>(null) }
     val name = typed ?: model.name.orEmpty()
-    // Saving goes on if the page is left meanwhile; [back] would then close whatever came after it.
-    var shown by remember { mutableStateOf(true) }
-    DisposableEffect(Unit) {
-        shown = true
-        onDispose { shown = false }
+    // Saving goes on if the page is left meanwhile; only the page that asked for it closes, also
+    // after the screen was turned.
+    var awaited by rememberSaveable { mutableStateOf<Int?>(null) }
+    LaunchedEffect(model.saves) {
+        if (awaited.let { it != null && model.saves > it }) {
+            awaited = null
+            typed = null
+            back()
+        }
     }
     PageList(12.dp) {
         item("head") { PageHeader(stringResource(R.string.change_name), back = back) }
@@ -63,12 +66,8 @@ fun NameScreen(model: SettingsViewModel, back: () -> Unit, signIn: (SignInMethod
                 enabled = cleanName(name).let { it != null && (it != model.name || model.nameChosen == false) } &&
                     !model.busy,
             ) {
-                model.act {
-                    if (model.rename(name)) {
-                        typed = null
-                        if (shown) back()
-                    }
-                }
+                awaited = model.saves
+                model.act { model.rename(name) }
             }
         }
     }

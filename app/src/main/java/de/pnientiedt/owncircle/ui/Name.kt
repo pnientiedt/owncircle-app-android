@@ -28,8 +28,8 @@ const val NAME_LENGTH = 50
 fun cleanName(input: String): String? = input.trim().takeIf { it.length in 1..NAME_LENGTH }
 
 @Composable
-fun NameField(value: String, onChange: (String) -> Unit) =
-    Field(stringResource(R.string.name_label), value, { onChange(it.take(NAME_LENGTH)) })
+fun NameField(value: String, form: Boolean = false, onChange: (String) -> Unit) =
+    Field(stringResource(R.string.name_label), value, { onChange(it.take(NAME_LENGTH)) }, form = form)
 
 /**
  * The question for an account that was set up without choosing a name: once, until it is answered or

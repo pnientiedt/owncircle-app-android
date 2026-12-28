@@ -361,13 +361,15 @@ private fun Days(model: UsageViewModel, report: UsageReport, person: PersonUsage
     val days = model.days
     var details by remember { mutableStateOf(false) }
     Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 12.dp)) {
+        // Here, so that it stays open when the days arrive meanwhile.
+        if (details) Details(report, listOf(person), days?.days.orEmpty(), locale) { details = false }
         if (days == null) {
             if (model.daysFailed) {
                 SideButton(stringResource(R.string.retry)) { model.retryPerson() }
             } else {
                 Text(stringResource(R.string.loading), style = quiet())
             }
-            OpenCalls(report, listOf(person), emptyList(), locale)
+            TextAction(stringResource(R.string.usage_split_open), R.drawable.ic_bars) { details = true }
             return@Column
         }
         Text(
@@ -409,7 +411,6 @@ private fun Days(model: UsageViewModel, report: UsageReport, person: PersonUsage
                 .padding(top = 8.dp),
             style = quiet(),
         )
-        if (details) Details(report, listOf(person), days.days, locale) { details = false }
     }
 }
 

@@ -9,6 +9,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
@@ -34,6 +35,12 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
     suspend fun learnBssid(key: String, circleId: String, placeId: String, wifi: WifiId) {
         val body = write(BssidBody(wifi.ssid, wifi.bssid))
         call("POST", device(key), "device", "places", circleId, placeId, "bssids", body = body)
+    }
+
+    /** A part of the diagnosis recording, packed with gzip. */
+    suspend fun diagnosis(key: String, packed: ByteArray) {
+        val content = packed.toRequestBody("application/gzip".toMediaType())
+        call("POST", device(key), "device", "diagnostics", content = content)
     }
 
     suspend fun me(token: String): Me = read(call("GET", bearer(token), "me"))
@@ -144,6 +151,7 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
         vararg path: String,
         body: String? = null,
         query: Pair<String, String>? = null,
+        content: RequestBody? = null,
     ): String = withContext(Dispatchers.IO) {
         // A build without a server address behaves like one without network.
         val base = serverUrl.toHttpUrlOrNull() ?: throw IOException("no server address")
@@ -152,9 +160,10 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
             query?.let { addQueryParameter(it.first, it.second) }
         }.build()
         // OkHttp insists on a body for POST and PUT.
-        val content = body?.toRequestBody("application/json".toMediaType())
+        val sent = content
+            ?: body?.toRequestBody("application/json".toMediaType())
             ?: if (method == "POST" || method == "PUT") ByteArray(0).toRequestBody() else null
-        val request = Request.Builder().url(url).method(method, content)
+        val request = Request.Builder().url(url).method(method, sent)
         authorization?.let { request.header("Authorization", it) }
         http.newCall(request.build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
