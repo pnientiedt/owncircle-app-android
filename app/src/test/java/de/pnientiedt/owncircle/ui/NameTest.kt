@@ -187,7 +187,7 @@ class NameTest {
 
         nameField().performTextReplacement("Alex")
         tap("Create a circle of your own")
-        compose.onNodeWithContentDescription("Name of the circle").performTextInput("Home")
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).performTextInput("Home")
         backend.failure = IOException("offline")
         tap("Create circle")
 
@@ -440,7 +440,7 @@ class NameTest {
 
     private fun invited() = backend.apply { invitations += Invitation("c9", "Family", "Kim") }
 
-    private fun nameField() = compose.onNodeWithContentDescription("Your name")
+    private fun nameField() = compose.onNode(hasSetTextAction() and hasText("Your name"))
 
     private fun tap(text: String) {
         compose.onNodeWithText(text).performScrollTo().performClick()
@@ -523,7 +523,7 @@ class NameTest {
 
         tap("Create a circle of your own")
         compose.onNodeWithTag("stepSymbol").assertExists()
-        compose.onNodeWithContentDescription("Name of the circle").performTextInput("Home")
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).performTextInput("Home")
         tap("Create circle")
 
         assertEquals(listOf("rename Sam", "createCircle Home"), backend.calls)
@@ -552,6 +552,114 @@ class NameTest {
 
         compose.onNodeWithText("Kim invites you").assertDoesNotExist()
         compose.onNodeWithText("Create a circle of your own").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the name alone is saved with Save`() {
+        unnamed()
+        backend.circle()
+        val model = welcome(Step.NAME)
+        backend.calls.clear()
+        nameField().performTextReplacement("Sam")
+
+        tap("Save")
+
+        assertEquals(listOf("rename Sam"), backend.calls)
+        assertEquals(Step.LOCATION, model.step)
+    }
+
+    /** As after the process was ended: the page is restored, the model is new and cannot load. */
+    private fun endedAndOffline(open: () -> Unit) {
+        prefs.consent = true
+        var model by mutableStateOf(onboarding())
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { OnboardingScreen(model, Step.CIRCLE) {} }
+        compose.waitForIdle()
+        open()
+
+        backend.failure = IOException("offline")
+        model = onboarding()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `a circle can be created after the process was ended and nothing could be loaded`() {
+        endedAndOffline { tap("Create a circle of your own") }
+        backend.calls.clear()
+
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).performTextInput("Home")
+        tap("Create circle")
+
+        assertEquals(listOf("createCircle Home"), backend.calls)
+    }
+
+    @Test
+    fun `without a name to send the page of the own circle gives way to the one that asks for it`() {
+        endedAndOffline {
+            tap("Create a circle of your own")
+            prefs.nameChosen = false
+        }
+
+        nameField().assertExists()
+        compose.onNodeWithText("Reload").assertExists()
+    }
+
+    @Test
+    fun `turning the screen keeps the typed name on the welcome page`() {
+        unnamed()
+        val restoration = StateRestorationTester(compose)
+        prefs.consent = true
+        val model = onboarding()
+        restoration.setContent { OnboardingScreen(model, Step.NAME) {} }
+        compose.waitForIdle()
+        nameField().performTextReplacement("Sam")
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        nameField().assert(hasText("Sam"))
+    }
+
+    @Test
+    fun `turning the screen keeps the page of the own circle and what was typed`() {
+        unnamed()
+        val restoration = StateRestorationTester(compose)
+        prefs.consent = true
+        val model = onboarding()
+        restoration.setContent { OnboardingScreen(model, Step.NAME) {} }
+        compose.waitForIdle()
+        nameField().performTextReplacement("Sam")
+        tap("Create a circle of your own")
+        compose.onNode(hasSetTextAction() and hasText("Name of the circle")).performTextInput("Home")
+        backend.calls.clear()
+
+        restoration.emulateSavedInstanceStateRestore()
+        tap("Create circle")
+
+        assertEquals(listOf("rename Sam", "createCircle Home"), backend.calls)
+    }
+
+    @Test
+    fun `if accepting fails after the name was saved, the page stays and the next try renames nothing`() {
+        unnamed()
+        invited()
+        val model = welcome()
+        backend.calls.clear()
+        nameField().performTextReplacement("Sam")
+        // The invitation is gone for a moment: only the answer fails.
+        backend.acceptFailure = IOException("offline")
+
+        tap("Accept")
+
+        assertEquals(listOf("rename Sam"), backend.calls)
+        assertEquals(Step.CIRCLE, model.step)
+        compose.onNodeWithText("Kim invites you").assertExists()
+        nameField().assert(hasText("Sam"))
+
+        backend.acceptFailure = null
+        tap("Accept")
+
+        assertEquals(listOf("rename Sam", "accept c9"), backend.calls)
     }
 
     @Test

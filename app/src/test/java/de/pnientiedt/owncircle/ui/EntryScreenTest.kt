@@ -1,5 +1,9 @@
 package de.pnientiedt.owncircle.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.hasSetTextAction
 import android.app.Application
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -85,7 +89,7 @@ class EntryScreenTest {
 
     private fun top(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot().top
     private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction())
-    private fun field(label: String) = compose.onNodeWithContentDescription(label)
+    private fun field(label: String) = compose.onNode(hasSetTextAction() and hasText(label))
     private fun height() = compose.onRoot().getUnclippedBoundsInRoot().bottom
 
     // Start screen
@@ -183,8 +187,10 @@ class EntryScreenTest {
         val model = account(AccountStep.LOGIN)
         show { AccountScreen(model) }
 
-        val label = compose.onNodeWithText("E-mail address").getUnclippedBoundsInRoot()
-        assertTrue(field("E-mail address").getUnclippedBoundsInRoot().top >= label.bottom)
+        // The label is the head of the field, its box stands below.
+        val label = compose.onNodeWithText("E-mail address", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val whole = field("E-mail address").getUnclippedBoundsInRoot()
+        assertTrue(whole.top == label.top && whole.bottom >= label.bottom + 48.dp)
         field("Password").assertIsDisplayed()
         assertTrue(top("Forgot password?") > field("Password").getUnclippedBoundsInRoot().bottom)
         assertTrue(button("Sign in").getUnclippedBoundsInRoot().bottom > height() - 110.dp)
@@ -292,7 +298,47 @@ class EntryScreenTest {
         button("Sign up").performScrollTo().assertIsDisplayed()
     }
 
+    @Test
+    fun `a field says its name and what was typed`() {
+        val model = account(AccountStep.LOGIN)
+        model.email = "alex@example.org"
+        show { AccountScreen(model) }
+
+        compose.onNode(hasSetTextAction() and hasText("E-mail address"))
+            .assert(hasText("alex@example.org"))
+            // A description of its own would be read instead of what was typed.
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+    }
+
+    @Test
+    fun `a password field says its name and never the password`() {
+        val model = account(AccountStep.LOGIN)
+        model.password = "a secret one"
+        show { AccountScreen(model) }
+
+        val field = compose.onNode(hasSetTextAction() and hasText("Password")).fetchSemanticsNode().config
+
+        assertTrue(SemanticsProperties.Password in field)
+        assertEquals("\u2022".repeat(12), field[SemanticsProperties.EditableText].text)
+    }
+
     // Setup
+
+    @Test
+    @Config(qualifiers = "w390dp-h320dp")
+    fun `each step of the setup starts at its top, also with large text`() {
+        var shown by mutableStateOf(Step.NOTICE)
+        val model = onboarding()
+        show(fontScale = 2f) { OnboardingScreen(model, shown) {} }
+        val start = compose.onNodeWithTag("stepSymbol").getUnclippedBoundsInRoot().top
+        button("Agree").performScrollTo()
+        assertTrue("the notice scrolls", compose.onNodeWithTag("stepSymbol").getUnclippedBoundsInRoot().top < start)
+
+        shown = Step.BATTERY
+        compose.waitForIdle()
+
+        assertEquals(start, compose.onNodeWithTag("stepSymbol").getUnclippedBoundsInRoot().top)
+    }
 
     private fun step(step: Step, title: String, main: String, later: Boolean = false) {
         val model = onboarding()

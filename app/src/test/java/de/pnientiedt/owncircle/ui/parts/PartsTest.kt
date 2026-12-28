@@ -114,8 +114,19 @@ class PartsTest {
         compose.onNodeWithTag("field").performTextInput("Home")
 
         val label = compose.onNodeWithText("Name", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val text = compose.onNodeWithText("Home", useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertTrue("$label above $text", label.bottom <= text.top)
+        // The label is the head of the field, what is typed stands below it.
+        val field = compose.onNodeWithTag("field").getUnclippedBoundsInRoot()
+        assertTrue("$label above the box of $field", field.top == label.top && field.bottom >= label.bottom + 48.dp)
+    }
+
+    @Test
+    fun `the box of a field is as wide as the field, also with little in it`() {
+        compose.setContent { OwnTheme { Field("Name", "", {}) } }
+
+        val field = compose.onNodeWithTag("field").getUnclippedBoundsInRoot()
+        val box = compose.onNodeWithTag("fieldBox", useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+        assertEquals(field.right - field.left, box.right - box.left)
     }
 
     @Test
@@ -123,7 +134,7 @@ class PartsTest {
         compose.setContent { OwnTheme { Field("Name", "Home", {}) } }
 
         val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithContentDescription("Name").fetchSemanticsNode()
+        compose.onNodeWithTag("field").fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
         assertEquals(FontWeight.SemiBold, layouts.single().layoutInput.style.fontWeight)
     }

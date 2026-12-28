@@ -415,37 +415,36 @@ fun Field(
     val colors = LocalOwnColors.current
     val small = OwnType.klein.copy(fontWeight = FontWeight.SemiBold)
     val typed = OwnType.eingabe.copy(color = colors.text, fontWeight = if (form) FontWeight.Normal else FontWeight.SemiBold)
-    Column(modifier, Arrangement.spacedBy(if (form) 6.dp else 5.dp)) {
-        Text(
-            label,
-            style = if (form) small.copy(fontSize = 14.sp, lineHeight = 1.35.em) else small,
-            color = if (form) colors.text else colors.leise,
-        )
-        BasicTextField(
-            value,
-            change,
-            Modifier.fillMaxWidth().testTag("field").semantics {
-                contentDescription = label
-                if (type != null) contentType = type
-            },
-            textStyle = if (code) {
-                typed.copy(
-                    fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.12.em, textAlign = TextAlign.Center,
+    BasicTextField(
+        value,
+        change,
+        modifier.fillMaxWidth().testTag("field").semantics { if (type != null) contentType = type },
+        textStyle = if (code) {
+            typed.copy(
+                fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = 0.12.em, textAlign = TextAlign.Center,
+            )
+        } else {
+            typed
+        },
+        keyboardOptions = keyboard,
+        visualTransformation = when {
+            keyboard.keyboardType == KeyboardType.Password -> PasswordVisualTransformation()
+            code -> InThrees
+            else -> VisualTransformation.None
+        },
+        singleLine = true,
+        cursorBrush = SolidColor(colors.link),
+        // The label is part of the field, so that a screen reader says it along with what was typed.
+        decorationBox = { input ->
+            Column(verticalArrangement = Arrangement.spacedBy(if (form) 6.dp else 5.dp)) {
+                Text(
+                    label,
+                    style = if (form) small.copy(fontSize = 14.sp, lineHeight = 1.35.em) else small,
+                    color = if (form) colors.text else colors.leise,
                 )
-            } else {
-                typed
-            },
-            keyboardOptions = keyboard,
-            visualTransformation = when {
-                keyboard.keyboardType == KeyboardType.Password -> PasswordVisualTransformation()
-                code -> InThrees
-                else -> VisualTransformation.None
-            },
-            singleLine = true,
-            cursorBrush = SolidColor(colors.link),
-            decorationBox = { input ->
                 Surface(
+                    Modifier.fillMaxWidth().testTag("fieldBox"),
                     shape = RoundedCornerShape(14.dp),
                     color = colors.flaeche,
                     border = BorderStroke(1.5.dp, colors.feldRand),
@@ -458,12 +457,12 @@ fun Field(
                         Box(if (code) Modifier.fillMaxWidth() else Modifier, propagateMinConstraints = true) { input() }
                     }
                 }
-            },
-        )
-        if (hint != null) {
-            Text(hint, style = OwnType.klein.copy(fontWeight = FontWeight.Normal), color = colors.leise)
-        }
-    }
+                if (hint != null) {
+                    Text(hint, style = OwnType.klein.copy(fontWeight = FontWeight.Normal), color = colors.leise)
+                }
+            }
+        },
+    )
 }
 
 /** "482913" is shown as "482 913"; what is sent stays without the space. */

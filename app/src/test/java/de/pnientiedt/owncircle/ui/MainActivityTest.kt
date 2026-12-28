@@ -270,8 +270,8 @@ class MainActivityTest {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithText("Continue with email").performClick()
-            compose.onNodeWithContentDescription("E-mail address").performTextReplacement("anna@example.org")
-            compose.onNodeWithContentDescription("Password").performTextReplacement("long enough password")
+            compose.onNode(hasSetTextAction() and hasText("E-mail address")).performTextReplacement("anna@example.org")
+            compose.onNode(hasSetTextAction() and hasText("Password")).performTextReplacement("long enough password")
             compose.onNode(hasText("Sign in") and hasClickAction()).performClick()
             compose.waitForIdle()
         }

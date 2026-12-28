@@ -37,6 +37,13 @@ class OnboardingViewModel(
             return prefs.inCircle
         }
 
+    /** Whether the person is known to have a name of their own choosing. */
+    val nameChosen: Boolean
+        get() {
+            revision
+            return prefs.nameChosen == true
+        }
+
     /** Derived from what is stored and granted, so the setup goes on where it was left. */
     val step: Step
         get() {
@@ -84,11 +91,12 @@ class OnboardingViewModel(
 
     /**
      * No circle before the name. Asks the backend if that is not known yet. [name] is what the field
-     * on the same page holds: it is saved first if it was changed or none has been chosen.
+     * on the same page holds: it is saved first if it was changed or none has been chosen. A field
+     * left empty because nothing could be loaded changes nothing about a name that was chosen.
      */
     private suspend fun named(name: String?): Boolean {
         if (prefs.nameChosen != true) noteName(backend.me())
-        if (name != null) {
+        if (name != null && !(cleanName(name) == null && prefs.nameChosen == true)) {
             val clean = cleanName(name) ?: return false
             if (prefs.nameChosen == false || clean != suggestion) {
                 backend.rename(clean)

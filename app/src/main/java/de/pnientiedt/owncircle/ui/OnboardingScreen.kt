@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -86,33 +87,36 @@ private fun SetupStep(model: OnboardingViewModel, step: Step, signIn: (SignInMet
         else -> Triple(R.drawable.ic_map, R.string.share_location, R.string.sharing_text)
     }
     val later = step == Step.ACTIVITY || step == Step.NOTIFICATIONS || step == Step.BATTERY
-    BottomPage(
-        colors.flaeche,
-        top = 48.dp,
-        spacing = 22.dp,
-        actions = {
-            NoticeMessage(model, signIn)
-            when (step) {
-                Step.NOTICE -> MainButton(stringResource(R.string.consent), height = ENTRY_BUTTON, onClick = model::consent)
-                Step.LOCATION -> PermissionButton(
-                    listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                    main = true,
-                )
-                Step.BACKGROUND ->
-                    PermissionButton(listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), main = true)
-                Step.ACTIVITY -> PermissionButton(listOf(Manifest.permission.ACTIVITY_RECOGNITION), main = true)
-                Step.NOTIFICATIONS -> PermissionButton(listOf(Manifest.permission.POST_NOTIFICATIONS), main = true)
-                Step.BATTERY -> MainButton(stringResource(R.string.open_settings), height = ENTRY_BUTTON) {
-                    context.openSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+    // Each step begins at its top.
+    key(step) {
+        BottomPage(
+            colors.flaeche,
+            top = 48.dp,
+            spacing = 22.dp,
+            actions = {
+                NoticeMessage(model, signIn)
+                when (step) {
+                    Step.NOTICE -> MainButton(stringResource(R.string.consent), height = ENTRY_BUTTON, onClick = model::consent)
+                    Step.LOCATION -> PermissionButton(
+                        listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                        main = true,
+                    )
+                    Step.BACKGROUND ->
+                        PermissionButton(listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), main = true)
+                    Step.ACTIVITY -> PermissionButton(listOf(Manifest.permission.ACTIVITY_RECOGNITION), main = true)
+                    Step.NOTIFICATIONS -> PermissionButton(listOf(Manifest.permission.POST_NOTIFICATIONS), main = true)
+                    Step.BATTERY -> MainButton(stringResource(R.string.open_settings), height = ENTRY_BUTTON) {
+                        context.openSettings(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                    }
+                    else -> MainButton(stringResource(R.string.share_location), enabled = !model.busy, height = ENTRY_BUTTON) {
+                        model.act { model.enableSharing() }
+                    }
                 }
-                else -> MainButton(stringResource(R.string.share_location), enabled = !model.busy, height = ENTRY_BUTTON) {
-                    model.act { model.enableSharing() }
-                }
-            }
-            if (later) WordsButton(stringResource(R.string.later), color = colors.text, onClick = model::skip)
-        },
-    ) {
-        StepHead(icon, stringResource(title), stringResource(text))
+                if (later) WordsButton(stringResource(R.string.later), color = colors.text, onClick = model::skip)
+            },
+        ) {
+            StepHead(icon, stringResource(title), stringResource(text))
+        }
     }
 }
 
@@ -148,7 +152,8 @@ private fun Welcome(model: OnboardingViewModel, step: Step, signIn: (SignInMetho
     LaunchedEffect(Unit) { model.load() }
     // Only the name is missing.
     val alone = step == Step.NAME && model.inCircle
-    if (creating && !alone) {
+    // Without a name to send, this page is the way on: it asks for one.
+    if (creating && !alone && (cleanName(name) != null || model.nameChosen)) {
         OwnCircle(model, name, signIn) { creating = false }
         return
     }

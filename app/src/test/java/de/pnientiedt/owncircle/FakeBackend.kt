@@ -282,7 +282,11 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
         change(circleId) { it.copy(invitations = it.invitations - email) }
     }
 
+    /** Thrown when an invitation is accepted. */
+    var acceptFailure: Exception? = null
+
     override suspend fun acceptInvitation(circleId: String) {
+        acceptFailure?.let { throw it }
         call("accept $circleId")
         invitations.removeAll { it.circleId == circleId }
         circle(circleId, owner = "other")
