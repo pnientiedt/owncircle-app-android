@@ -509,4 +509,15 @@ class MapScreenTest {
 
         assertEquals(emptyList<MapWay>(), shown!!.ways)
     }
+
+    @Test
+    fun `on the map the persons stand in the order of the circle, not of their reports`() {
+        backend.circles[0] = backend.circles[0].copy(members = listOf(Member("z", "Zoe"), Member("me", "Alex")))
+        backend.states.clear()
+        backend.states += member("me", "Alex", lastSeen = now)
+        backend.states += member("z", "Zoe", lastSeen = now - 60_000)
+        show()
+
+        assertEquals(listOf("z", "me"), shown!!.persons.map { it.id })
+    }
 }

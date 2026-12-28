@@ -1,11 +1,10 @@
 package de.pnientiedt.owncircle.ui.map
 
 import android.os.Bundle
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -39,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,7 +46,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import de.pnientiedt.owncircle.ui.parts.PersonRing
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import de.pnientiedt.owncircle.ui.theme.OwnType
 import org.maplibre.android.MapLibre
@@ -88,10 +87,14 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
     val fontScale = LocalDensity.current.fontScale
     var creditHeight by remember { mutableFloatStateOf(0f) }
     fun MapLibreMap.fit() {
+        val count = content.persons.size
         val kept = fitPadding(
             height / density, content.covered.top.toFloat(), content.covered.bottom.toFloat(), creditHeight, fontScale,
+            count, content.persons.map { it.caption }.distinct().size,
         )
-        showAll(content, MapPadding((56 * density).toInt(), (kept.top * density).toInt(), (kept.bottom * density).toInt()))
+        // Half of the widest bubble they could share.
+        val side = if (count > 1) maxOf(56f, bubbleSize(count).first / 2 + 4) else 56f
+        showAll(content, MapPadding((side * density).toInt(), (kept.top * density).toInt(), (kept.bottom * density).toInt()))
     }
     LaunchedEffect(map) {
         map?.addOnCameraMoveStartedListener { reason ->
@@ -286,24 +289,14 @@ private fun Overlay(map: MapLibreMap, content: MapContent, frame: Int) {
             val below = radius(place.lat, place.lon, place.radius)
             Label(place.name, Modifier.centredAt(centre.x, centre.y + below))
         }
-        // Far enough apart for the words under two markers.
-        val apart = with(LocalDensity.current) { 80.dp.toPx() }
-        val spots = spread(content.persons.map { person -> point(person.lat, person.lon).let { it.x to it.y } }, apart)
-        content.persons.zip(spots).forEach { (person, spot) ->
-            Column(Modifier.markerAt(spot.first, spot.second), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-                PersonRing(person.name, person.color, person.state, person.label, size = MARKER, heading = person.heading)
-                if (person.caption.isNotEmpty()) Label(person.caption)
-            }
-        }
+        PersonMarkers(content.persons, content.persons.map { person -> point(person.lat, person.lon).let { it.x to it.y } })
     }
 }
 
-private val MARKER = 58.dp
-
 @Composable
-private fun Label(text: String, modifier: Modifier = Modifier) =
+internal fun Label(text: String, modifier: Modifier = Modifier, most: Dp = 180.dp, border: BorderStroke? = null) =
     // No wider than drawn: with large text the words wrap.
-    Surface(modifier.widthIn(max = 180.dp), shape = CircleShape, color = LocalOwnColors.current.flaeche) {
+    Surface(modifier.widthIn(max = most), shape = CircleShape, color = LocalOwnColors.current.flaeche, border = border) {
         Text(
             text,
             Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
@@ -312,16 +305,8 @@ private fun Label(text: String, modifier: Modifier = Modifier) =
         )
     }
 
-/** Puts the middle of the ring, which is on top of what follows, on a point of the map. */
-private fun Modifier.markerAt(x: Float, y: Float) = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-    layout(placeable.width, placeable.height) {
-        placeable.place(IntOffset(x.roundToInt() - placeable.width / 2, y.roundToInt() - (MARKER / 2).roundToPx()))
-    }
-}
-
 /** Puts the middle of what follows on a point of the map. */
-private fun Modifier.centredAt(x: Float, y: Float) = layout { measurable, constraints ->
+internal fun Modifier.centredAt(x: Float, y: Float) = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
     layout(placeable.width, placeable.height) {
         placeable.place(IntOffset(x.roundToInt() - placeable.width / 2, y.roundToInt() - placeable.height / 2))

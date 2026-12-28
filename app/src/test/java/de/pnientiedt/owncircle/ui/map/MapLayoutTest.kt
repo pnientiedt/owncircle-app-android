@@ -8,18 +8,132 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
-import kotlin.math.abs
 
 class MapLayoutTest {
-    @Test
-    fun `persons at the same spot stand next to each other, others stay where they are`() {
-        val places = spread(listOf(100f to 100f, 101f to 100f, 400f to 50f), 50f)
+    // The web app is tested with the same cases, with the same numbers (web/test/bubble.test.ts).
 
-        assertEquals(400f to 50f, places[2])
-        assertTrue("$places", abs(places[0].first - places[1].first) >= 50f)
-        assertEquals(places[0].second, places[1].second)
-        // Around the common spot.
-        assertEquals(100.5f, (places[0].first + places[1].first) / 2, 0.01f)
+    private fun sharing(vararg points: Pair<Float, Float>): List<List<Int>> = groups(points.toList(), ring = 58f)
+
+    @Test
+    fun `rings that touch share a bubble, others stay alone`() {
+        assertEquals(listOf(listOf(0, 1)), sharing(0f to 0f, 58f to 0f))
+        assertEquals(listOf(listOf(0), listOf(1)), sharing(0f to 0f, 58.5f to 0f))
+        assertEquals(listOf(listOf(0, 2), listOf(1)), sharing(100f to 100f, 400f to 50f, 101f to 100f))
+    }
+
+    @Test
+    fun `rings that touch in a chain are one group`() {
+        assertEquals(listOf(listOf(0, 1, 2)), sharing(0f to 0f, 100f to 0f, 50f to 0f))
+    }
+
+    @Test
+    fun `a ring the bubble would cover is taken in, and again until none is covered`() {
+        // The bubble of the first two lies from 14 to 70 above them; the third is more than a ring away.
+        assertEquals(listOf(listOf(0, 1, 2), listOf(3)), sharing(0f to 0f, 10f to 0f, 5f to -60f, 300f to 0f))
+        // The bubble of three then reaches the fourth.
+        assertEquals(listOf(listOf(0, 1, 2, 3)), sharing(0f to 0f, 10f to 0f, 5f to -60f, 5f to -130f))
+        // Beside the bubble, not under it: a ring of its own.
+        assertEquals(listOf(listOf(0, 1), listOf(2)), sharing(0f to 0f, 10f to 0f, 90f to -42f))
+    }
+
+    @Test
+    fun `bubbles that would cover each other become one`() {
+        // Rings of the two pairs do not touch, but their bubbles of 104 overlap.
+        assertEquals(listOf(listOf(0, 1, 2, 3)), sharing(0f to 0f, 0f to 0f, 90f to 0f, 90f to 0f))
+    }
+
+    @Test
+    fun `dp are turned into the pixels of the screen`() {
+        assertEquals(listOf(listOf(0, 1)), groups(listOf(0f to 0f, 174f to 0f), ring = 58f, unit = 3f))
+        assertEquals(listOf(listOf(0), listOf(1)), groups(listOf(0f to 0f, 175f to 0f), ring = 58f, unit = 3f))
+    }
+
+    @Test
+    fun `up to three in a row, four as two by two, from five at most three in a row`() {
+        assertEquals(
+            listOf(listOf(2), listOf(3), listOf(2, 2), listOf(3, 2), listOf(3, 3), listOf(3, 3, 1)),
+            (2..7).map { bubbleRows(it) },
+        )
+        assertEquals(
+            listOf(104f to 56f, 152f to 56f, 104f to 104f, 152f to 104f, 152f to 104f, 152f to 152f),
+            (2..7).map { bubbleSize(it) },
+        )
+    }
+
+    @Test
+    fun `the order in a bubble is that of the circle, not of position or report`() {
+        val order = listOf("c", "a", "b")
+        val people = listOf("x" to "Zoe", "a" to "Anna", "b" to "Ben", "y" to "Yan", "c" to "Cem")
+
+        assertEquals(
+            listOf("c", "a", "b", "y", "x"),
+            inCircleOrder(people, order, { it.first }, { it.second }).map { it.first },
+        )
+    }
+
+    @Test
+    fun `the tip points to the middle, one dot for one place and else one for each`() {
+        val one = spot(listOf(10f to 20f, 13f to 24f))
+        assertEquals(Spot(11.5f, 20f, 24f, same = true), one)
+
+        val apart = spot(listOf(0f to 30f, 40f to 10f, 20f to 50f))
+        assertEquals(Spot(20f, 10f, 50f, same = false), apart)
+        assertEquals(false, spot(listOf(0f to 0f, 6f to 0f)).same)
+    }
+
+    private fun words(name: String, text: String, stale: Boolean = false) = Words(name, text, stale)
+
+    private fun lines(vararg words: Words) = captionLines(words.toList())
+
+    private fun line(text: String, vararg names: String) = CaptionLine(text, names.toList())
+
+    @Test
+    fun `equal words stand once`() {
+        assertEquals(listOf(line("Zuhause")), lines(words("P", "Zuhause"), words("S", "Zuhause")))
+    }
+
+    @Test
+    fun `the most frequent words stand without name, others below with names`() {
+        assertEquals(
+            listOf(line("Zuhause"), line("seit 16:20 keine Meldung", "Anna")),
+            lines(
+                words("Anna", "seit 16:20 keine Meldung", stale = true),
+                words("P", "Zuhause"),
+                words("S", "Zuhause"),
+                words("L", "Zuhause"),
+            ),
+        )
+        assertEquals(
+            listOf(line("Arbeit"), line("unterwegs", "P", "L")),
+            lines(words("P", "unterwegs"), words("A", "Arbeit"), words("L", "unterwegs"), words("B", "Arbeit"), words("C", "Arbeit")),
+        )
+    }
+
+    @Test
+    fun `equally frequent words take the order of the persons, stale ones always keep their name`() {
+        assertEquals(
+            listOf(line("Zuhause"), line("seit 16:20 keine Meldung", "Anna")),
+            lines(words("Anna", "seit 16:20 keine Meldung", stale = true), words("Ben", "Zuhause")),
+        )
+        assertEquals(
+            listOf(line("Arbeit"), line("unterwegs", "Ben")),
+            lines(words("Anna", "Arbeit"), words("Ben", "unterwegs")),
+        )
+        assertEquals(
+            listOf(line("seit 15:00 keine Meldung", "Anna"), line("seit 16:20 keine Meldung", "Ben")),
+            lines(
+                words("Anna", "seit 15:00 keine Meldung", stale = true),
+                words("Ben", "seit 16:20 keine Meldung", stale = true),
+            ),
+        )
+        assertEquals(
+            listOf(line("seit 16:20 keine Meldung")),
+            lines(
+                words("Anna", "seit 16:20 keine Meldung", stale = true),
+                words("Ben", "seit 16:20 keine Meldung", stale = true),
+            ),
+        )
+        assertEquals(listOf(line("Zuhause")), lines(words("Anna", ""), words("Ben", "Zuhause")))
     }
 
     @Test
@@ -87,5 +201,22 @@ class MapLayoutTest {
 
         assertTrue("$fit", fit.top >= 120f && fit.bottom >= 330f)
         assertTrue("$fit", 600f - fit.top - fit.bottom >= 47.9f)
+    }
+
+    @Test
+    fun `above the persons there is room for the bubble they would share`() {
+        // Four: a bubble of 104, its tip and dot another 14.
+        val fit = fitPadding(height = 844f, top = 120f, bottom = 260f, credit = 20f, fontScale = 1f, persons = 4)
+
+        assertTrue("$fit", fit.top - 120f >= 118f)
+        assertTrue("$fit", fitPadding(844f, 120f, 260f, 20f, 1f, persons = 1).top - 120f == 40f)
+    }
+
+    @Test
+    fun `on a low map the bubble stays clear of the head before the words below`() {
+        val fit = fitPadding(height = 700f, top = 120f, bottom = 350f, credit = 38f, fontScale = 2f, persons = 4)
+
+        assertTrue("$fit", fit.top - 120f >= 118f)
+        assertTrue("$fit", fit.bottom >= 350f && 700f - fit.top - fit.bottom >= 47.9f)
     }
 }
