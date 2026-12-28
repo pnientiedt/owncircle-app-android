@@ -414,6 +414,16 @@ class MapScreenTest {
     }
 
     @Test
+    fun `with large text the sheet leaves more of the map, for the words on it`() {
+        repeat(12) { backend.states += member("p$it", "Person $it", lastSeen = now) }
+        show(fontScale = 2f)
+
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        val sheet = bounds("peopleSheet")
+        assertEquals(((screen.bottom - screen.top) * 0.38f).value, (sheet.bottom - sheet.top).value, 1f)
+    }
+
+    @Test
     fun `the button that shows all floats just above the sheet`() {
         show()
 

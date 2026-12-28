@@ -144,7 +144,8 @@ fun MapScreen(
     val sheet = model.circles?.isEmpty() == true || members.isNotEmpty()
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val half = maxHeight / 2
+        // With large text the map needs more of the screen, or the words on it find no room.
+        val sheetMost = maxHeight * if (density.fontScale >= 1.5f) 0.38f else 0.5f
         if (content != null && !failed) {
             map(content, camera, { failed = true }, Modifier.fillMaxSize())
         } else if (failed || model.stylesAsked) {
@@ -200,8 +201,8 @@ fun MapScreen(
                 Surface(
                     Modifier
                         .fillMaxWidth()
-                        // Only as high as what it holds, and never more than half of the screen.
-                        .heightIn(max = half)
+                        // Only as high as what it holds, and never more than its share of the screen.
+                        .heightIn(max = sheetMost)
                         .onSizeChanged { sheetHeight = with(density) { it.height.toDp() } }
                         .testTag("peopleSheet"),
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),

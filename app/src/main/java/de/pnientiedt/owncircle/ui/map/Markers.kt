@@ -37,6 +37,9 @@ import de.pnientiedt.owncircle.ui.parts.PersonRing
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import kotlin.math.roundToInt
 
+/** The words below a bubble are no wider. */
+internal val WORDS_MOST = 280.dp
+
 /**
  * The persons over the map, each at its screen position in [points]. Who would cover another shares
  * a bubble with them, whose tip points to where they are.
@@ -117,12 +120,11 @@ private fun Shared(persons: List<MapPerson>, points: List<Pair<Float, Float>>, a
 
     Column(
         Modifier.placed(at.x, at.bottom + DOT_GAP * density),
-        Arrangement.spacedBy(4.dp),
+        Arrangement.spacedBy(WORD_SPACING.dp),
         Alignment.CenterHorizontally,
     ) {
-        captionLines(persons.map { Words(it.name, it.caption, it.state == PersonState.STALE) }).forEach {
-            val text = if (it.names.isEmpty()) it.text else "${it.names.joinToString()}: ${it.text}"
-            Label(text, most = 280.dp, border = line)
+        captionLines(persons.map { it.words() }).forEach {
+            Label(it.shown, most = WORDS_MOST, border = line)
         }
     }
 }

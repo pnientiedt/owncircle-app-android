@@ -2,6 +2,7 @@ package de.pnientiedt.owncircle.ui.map
 
 import de.pnientiedt.owncircle.api.Segment
 import de.pnientiedt.owncircle.domain.GeoPoint
+import de.pnientiedt.owncircle.domain.PersonState
 import de.pnientiedt.owncircle.domain.member
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,6 +20,25 @@ class MapLayoutTest {
         assertEquals(listOf(listOf(0, 1)), sharing(0f to 0f, 58f to 0f))
         assertEquals(listOf(listOf(0), listOf(1)), sharing(0f to 0f, 58.5f to 0f))
         assertEquals(listOf(listOf(0, 2), listOf(1)), sharing(100f to 100f, 400f to 50f, 101f to 100f))
+    }
+
+    @Test
+    fun `a bubble never covers where the persons of another one are, nor the words there`() {
+        assertEquals(listOf(listOf(0, 1, 2, 3)), sharing(0f to 0f, 0f to 0f, 0f to 65f, 0f to 65f))
+        assertEquals(listOf(listOf(0, 1, 2, 3)), sharing(0f to 0f, 0f to 0f, 0f to 100f, 0f to 100f))
+        assertEquals(listOf(listOf(0, 1), listOf(2, 3)), sharing(0f to 0f, 0f to 0f, 0f to 110f, 0f to 110f))
+    }
+
+    @Test
+    fun `who shares a bubble does not depend on the order of the persons`() {
+        val points = listOf(0f to 0f, 0f to 0f, 0f to 65f, 0f to 65f, 120f to 30f, 200f to -40f, 260f to -40f)
+        fun places(order: List<Int>) = groups(order.map { points[it] }, ring = 58f)
+            .map { group -> group.map { order[it] }.toSet() }.toSet()
+
+        val expected = places(points.indices.toList())
+        listOf(points.indices.reversed(), listOf(6, 2, 4, 0, 5, 3, 1), listOf(3, 5, 1, 6, 0, 4, 2)).forEach {
+            assertEquals(expected, places(it.toList()))
+        }
     }
 
     @Test
@@ -183,6 +203,41 @@ class MapLayoutTest {
 
         trail = trail(trail, member(lastSeen = 3, place = "Home", latitude = 3.0, longitude = 3.0))
         assertEquals(listOf(Fix(3, 3.0, 3.0)), trail)
+    }
+
+    private fun person(name: String, caption: String, stale: Boolean = false) = MapPerson(
+        name, name, 0, if (stale) PersonState.STALE else PersonState.PLACE, 0.0, 0.0, null, null, name, caption,
+    )
+
+    @Test
+    fun `the room below counts every line of words as high as it is when wrapped`() {
+        val persons = listOf(
+            person("P", "Zuhause"),
+            person("Anna", "seit 16:20 keine Meldung", stale = true),
+            person("S", "Zuhause"),
+        )
+        val measured = mutableListOf<String>()
+
+        // The second line wraps: twice as high. 4 between the two.
+        val room = roomFor(persons, 120f, 300f, height = 790f, credit = 38f, fontScale = 2f) {
+            measured += it
+            if (it.startsWith("Anna")) 78f else 42f
+        }
+
+        assertEquals(listOf("Zuhause", "Anna: seit 16:20 keine Meldung"), measured)
+        assertTrue("$room", room.bottom - 300f >= 76f + 14f + 124f)
+        // Room for the bubble of three above, and half of its width at the sides.
+        assertTrue("$room", room.top - 120f >= 74f)
+        assertEquals(bubbleSize(3).first / 2 + 4, room.side, 0.01f)
+    }
+
+    @Test
+    fun `a single person needs neither a bubble nor its words`() {
+        val room = roomFor(listOf(person("P", "Zuhause")), 120f, 260f, height = 844f, credit = 20f, fontScale = 1f) {
+            throw AssertionError("measured $it")
+        }
+
+        assertEquals(RoomForPersons(56f, 160f, 260f + 88f), room)
     }
 
     @Test

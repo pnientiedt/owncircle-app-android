@@ -3,6 +3,7 @@ package de.pnientiedt.owncircle.ui.map
 import de.pnientiedt.owncircle.api.MemberState
 import de.pnientiedt.owncircle.api.Segment
 import de.pnientiedt.owncircle.domain.GeoPoint
+import de.pnientiedt.owncircle.domain.PersonState
 import de.pnientiedt.owncircle.domain.arc
 import java.time.ZoneId
 import kotlin.math.hypot
@@ -56,7 +57,8 @@ private const val LEAST_FREE = 48f
  * [bottom] that are covered, above a marker its own half, below it its words, which grow with the
  * text, and the [credit] for the map. If that is more than there is, the room around the markers
  * shrinks, never what is covered. Several [persons] may end up in one bubble: room for that above,
- * which shrinks last, and for its [lines] of words below.
+ * which shrinks last, and below for its [words], as high as they are on screen. With large text they
+ * are wide enough to reach under the button that shows all, so they stay above it too.
  */
 fun fitPadding(
     height: Float,
@@ -65,13 +67,16 @@ fun fitPadding(
     credit: Float,
     fontScale: Float,
     persons: Int = 1,
-    lines: Int = 1,
+    words: Float = 0f,
 ): FitPadding {
     val scale = fontScale.coerceAtLeast(1f)
     val shared = persons > 1
     val above = if (shared) bubbleSize(persons).second + DOTS_GAP else 40f
     var below = credit + 36 + 32 * scale
-    if (shared) below = maxOf(below, credit + DOT_GAP + lines.coerceAtMost(3) * (18 * scale + 10))
+    if (shared) {
+        val covered = if (scale > 1.3f) maxOf(credit + 4, BUTTON) else credit
+        below = maxOf(below, covered + DOT_GAP + words)
+    }
     val room = (height - top - bottom - LEAST_FREE).coerceAtLeast(0f)
     if (above + below <= room) return FitPadding(top + above, bottom + below)
     if (shared) {
@@ -82,11 +87,45 @@ fun fitPadding(
     return FitPadding(top + above * share, bottom + below * share)
 }
 
+/** How much room the persons need: at the [side]s, and what [fitPadding] says for top and bottom. */
+data class RoomForPersons(val side: Float, val top: Float, val bottom: Float)
+
+/**
+ * The room for [persons] on a map of [height] that is covered by [top] and [bottom]. Should they all
+ * share one bubble, [words] tells how high a line of words below it is, wrapped as it will be.
+ */
+fun roomFor(
+    persons: List<MapPerson>,
+    top: Float,
+    bottom: Float,
+    height: Float,
+    credit: Float,
+    fontScale: Float,
+    words: (String) -> Float,
+): RoomForPersons {
+    val shared = persons.size > 1
+    val lines = if (shared) captionLines(persons.map { it.words() }) else emptyList()
+    val high = lines.map { words(it.shown) }.sum() + WORD_SPACING * (lines.size - 1).coerceAtLeast(0)
+    val fit = fitPadding(height, top, bottom, credit, fontScale, persons.size, high)
+    // Half of the widest bubble they could share.
+    val side = if (shared) maxOf(56f, bubbleSize(persons.size).first / 2 + 4) else 56f
+    return RoomForPersons(side, fit.top, fit.bottom)
+}
+
 /** The ring of a single person, and the smaller one in a bubble, in dp. */
 const val RING = 58f
 const val BUBBLE_RING = 44f
 const val BUBBLE_PADDING = 6f
 const val BUBBLE_SPACING = 4f
+
+/** Between the lines of words below a bubble. */
+const val WORD_SPACING = 4f
+
+/** One line of words with normal text. */
+private const val WORD_LINE = 24f
+
+/** How far the button that shows all reaches up from the sheet. */
+private const val BUTTON = 76f
 
 /** The tip below a bubble. */
 const val TIP = 8f
@@ -128,7 +167,8 @@ fun spot(points: List<Pair<Float, Float>>, unit: Float = 1f): Spot {
 /**
  * Who shares a bubble, as indices into [points], the screen positions in their fixed order. Rings of
  * size [ring] that touch belong together, also in a chain; whoever the bubble would then cover is
- * taken in. [unit] turns dp into pixels of the screen.
+ * taken in, and so is another bubble whose persons, dots or words it would cover. The outcome does
+ * not depend on the order of the persons. [unit] turns dp into pixels of the screen.
  */
 fun groups(points: List<Pair<Float, Float>>, ring: Float, unit: Float = 1f): List<List<Int>> {
     var groups = points.indices.map { listOf(it) }
@@ -150,27 +190,33 @@ fun groups(points: List<Pair<Float, Float>>, ring: Float, unit: Float = 1f): Lis
         b.any { j -> hypot(points[i].first - points[j].first, points[i].second - points[j].second) <= ring * unit }
     }
 
-    fun covers(a: List<Int>, b: List<Int>): Boolean {
-        if (a.size < 2) return b.size > 1 && covers(b, a)
+    /** The bubble of [a] lies over the one of [b], over where its persons are or over its words. */
+    fun hides(a: List<Int>, b: List<Int>): Boolean {
         val bubble = rect(a)
-        if (b.size < 2) return reaches(b.single(), bubble)
         val other = rect(b)
-        return bubble[0] < other[2] && other[0] < bubble[2] && bubble[1] < other[3] && other[1] < bubble[3]
+        other[3] = spot(b.map { points[it] }, unit).bottom + (DOT_GAP + WORD_LINE) * unit
+        return bubble[0] < other[2] && other[0] < bubble[2] && bubble[1] < other[3] && other[1] < bubble[3] ||
+            b.any { reaches(it, bubble) }
     }
 
+    fun covers(a: List<Int>, b: List<Int>): Boolean = when {
+        a.size > 1 && b.size > 1 -> hides(a, b) || hides(b, a)
+        a.size > 1 -> reaches(b.single(), rect(a))
+        b.size > 1 -> reaches(a.single(), rect(b))
+        else -> false
+    }
+
+    /** All that belong to each other at once, so that no order matters; again until nothing changes. */
     fun merge(belong: (List<Int>, List<Int>) -> Boolean) {
-        var i = 0
-        while (i < groups.size) {
-            val other = (i + 1 until groups.size).firstOrNull { belong(groups[i], groups[it]) }
-            if (other == null) {
-                i++
-            } else {
-                val merged = (groups[i] + groups[other]).sorted()
-                groups = groups.filterIndexed { index, _ -> index != i && index != other }.toMutableList()
-                    .apply { add(i, merged) }
-                i = 0
+        do {
+            var clusters = emptyList<List<List<Int>>>()
+            groups.forEach { group ->
+                val (linked, rest) = clusters.partition { cluster -> cluster.any { belong(it, group) } }
+                clusters = rest + listOf(linked.flatten() + listOf(group))
             }
-        }
+            val before = groups.size
+            groups = clusters.map { it.flatten().sorted() }.sortedBy { it.first() }
+        } while (groups.size < before)
     }
 
     merge(::touch)
@@ -190,7 +236,11 @@ fun <T> inCircleOrder(persons: List<T>, circle: List<String>, id: (T) -> String,
 data class Words(val name: String, val text: String, val stale: Boolean)
 
 /** A line below a bubble; without [names] it speaks of the others. */
-data class CaptionLine(val text: String, val names: List<String> = emptyList())
+data class CaptionLine(val text: String, val names: List<String> = emptyList()) {
+    val shown: String get() = if (names.isEmpty()) text else "${names.joinToString()}: $text"
+}
+
+fun MapPerson.words() = Words(name, caption, state == PersonState.STALE)
 
 /**
  * Equal words once. The most frequent stand without name, the others below with names. Of equally

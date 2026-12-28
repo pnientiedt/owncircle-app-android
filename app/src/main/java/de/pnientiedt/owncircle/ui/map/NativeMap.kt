@@ -37,7 +37,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -86,15 +88,13 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
     val density = LocalDensity.current.density
     val fontScale = LocalDensity.current.fontScale
     var creditHeight by remember { mutableFloatStateOf(0f) }
+    val words = wordsHeight()
     fun MapLibreMap.fit() {
-        val count = content.persons.size
-        val kept = fitPadding(
-            height / density, content.covered.top.toFloat(), content.covered.bottom.toFloat(), creditHeight, fontScale,
-            count, content.persons.map { it.caption }.distinct().size,
+        val kept = roomFor(
+            content.persons, content.covered.top.toFloat(), content.covered.bottom.toFloat(), height / density,
+            creditHeight, fontScale, words,
         )
-        // Half of the widest bubble they could share.
-        val side = if (count > 1) maxOf(56f, bubbleSize(count).first / 2 + 4) else 56f
-        showAll(content, MapPadding((side * density).toInt(), (kept.top * density).toInt(), (kept.bottom * density).toInt()))
+        showAll(content, MapPadding((kept.side * density).toInt(), (kept.top * density).toInt(), (kept.bottom * density).toInt()))
     }
     LaunchedEffect(map) {
         map?.addOnCameraMoveStartedListener { reason ->
@@ -293,14 +293,32 @@ private fun Overlay(map: MapLibreMap, content: MapContent, frame: Int) {
     }
 }
 
+private val LABEL_SIDE = 10.dp
+private val LABEL_END = 3.dp
+
+private val labelStyle @Composable get() = OwnType.klein.copy(fontWeight = FontWeight.SemiBold)
+
+/** How high words below a bubble are in dp, wrapped as their label will wrap them. */
+@Composable
+internal fun wordsHeight(): (String) -> Float {
+    val measurer = rememberTextMeasurer()
+    val style = labelStyle
+    val density = LocalDensity.current
+    return { text ->
+        val wide = with(density) { (WORDS_MOST - LABEL_SIDE * 2).roundToPx() }
+        val lines = measurer.measure(text, style, constraints = Constraints(maxWidth = wide))
+        with(density) { lines.size.height.toDp() + LABEL_END * 2 }.value
+    }
+}
+
 @Composable
 internal fun Label(text: String, modifier: Modifier = Modifier, most: Dp = 180.dp, border: BorderStroke? = null) =
     // No wider than drawn: with large text the words wrap.
     Surface(modifier.widthIn(max = most), shape = CircleShape, color = LocalOwnColors.current.flaeche, border = border) {
         Text(
             text,
-            Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-            style = OwnType.klein.copy(fontWeight = FontWeight.SemiBold),
+            Modifier.padding(horizontal = LABEL_SIDE, vertical = LABEL_END),
+            style = labelStyle,
             textAlign = TextAlign.Center,
         )
     }
