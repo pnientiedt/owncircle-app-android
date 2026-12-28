@@ -61,4 +61,8 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" owncircle.apk --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          notes=".github/release-notes/$GITHUB_REF_NAME.md"
+          args=(--verify-tag --title "$GITHUB_REF_NAME" --generate-notes)
+          if [[ -f "$notes" ]]; then args+=(--notes-file "$notes"); fi
+          gh release create "$GITHUB_REF_NAME" owncircle.apk "${args[@]}"
