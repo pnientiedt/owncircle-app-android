@@ -238,6 +238,10 @@ class TrackingEngine(private val config: TrackingConfig) {
             if (fix != null && movingAt(fix)) {
                 startMoving((fix.speed ?: 0f) >= config.vehicleSpeed, at)
             } else {
+                // A good fix says better where the device rests than a coarse one; nothing is sent for it.
+                if (fix != null && s.position?.let { it.accuracy >= config.sufficientAccuracy } == true) {
+                    s = s.copy(position = fix.position)
+                }
                 rest(at)
             }
         }

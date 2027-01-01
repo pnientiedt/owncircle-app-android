@@ -817,4 +817,24 @@ class TrackingEngineTest {
 
         assertEquals(Gps.OFF, run.state.gps)
     }
+
+    @Test
+    fun `a check that rests takes a good fix for a coarse resting position, without an upload`() {
+        val run = Run(emptyList())
+            .send(Event.NewFix(fix(500.0, accuracy = 400f, at = 0)))
+            .send(Event.TimerFired(5 * MIN))
+            .send(Event.SignificantMotion(10 * MIN))
+            .send(Event.NewFix(fix(800.0, at = 11 * MIN)))
+
+        run.send(Event.TimerFired(12 * MIN))
+
+        assertEquals(Gps.OFF, run.state.gps)
+        assertEquals(emptyList<Effect.Report>(), run.reports)
+        assertEquals(fix(800.0).position, run.state.position)
+        assertEquals(fix(800.0).lat, run.areas.single().lat, 0.0)
+
+        run.send(Event.SignificantMotion(20 * MIN))
+        run.send(Event.NewFix(fix(1_000.0, at = 20 * MIN + 10 * SEC)))
+        assertEquals(Gps.FOOT, run.state.gps)
+    }
 }
