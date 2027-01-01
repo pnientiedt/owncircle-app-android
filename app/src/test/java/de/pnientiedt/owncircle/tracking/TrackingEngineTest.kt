@@ -761,4 +761,60 @@ class TrackingEngineTest {
         assertTrue(Effect.SetSensor(false) in restored)
         assertTrue(Effect.SetTimer(17 * MIN) in restored)
     }
+
+    @Test
+    fun `a departure by a coarse fix locates on the way without sending the old position again`() {
+        val run = resting().send(Event.SignificantMotion(10 * MIN))
+        val rested = run.state.position
+
+        run.send(Event.NewFix(fix(2_000.0, accuracy = 300f, at = 10 * MIN + 10 * SEC)))
+
+        assertEquals(Gps.FOOT, run.state.gps)
+        assertEquals(emptyList<Effect.Report>(), run.reports)
+        assertEquals(rested, run.state.position)
+    }
+
+    @Test
+    fun `a departure by a coarse fix that leaves a place is reported with the old position`() {
+        val run = Run()
+            .send(Event.NewFix(fix(20.0, at = 0)))
+            .send(Event.NewFix(fix(20.0, at = 5 * MIN)))
+            .send(Event.SignificantMotion(10 * MIN))
+        val rested = run.state.position
+
+        run.send(Event.NewFix(fix(2_000.0, accuracy = 300f, at = 10 * MIN + 10 * SEC)))
+
+        assertEquals(Gps.FOOT, run.state.gps)
+        val report = run.reports.single()
+        assertEquals(emptySet<String>(), report.placeIds)
+        assertEquals(rested, report.position)
+    }
+
+    @Test
+    fun `from a coarse resting position only a fix surely outside of both is a departure`() {
+        val run = Run(emptyList())
+            .send(Event.NewFix(fix(500.0, accuracy = 400f, at = 0)))
+            .send(Event.TimerFired(5 * MIN))
+            .send(Event.SignificantMotion(10 * MIN))
+
+        run.send(Event.NewFix(fix(800.0, at = 10 * MIN + 10 * SEC)))
+        assertEquals(Gps.CHECK, run.state.gps)
+        assertEquals(emptyList<Effect.Report>(), run.reports)
+
+        run.send(Event.NewFix(fix(1_100.0, at = 10 * MIN + 20 * SEC)))
+        assertEquals(Gps.FOOT, run.state.gps)
+        assertEquals(10f, run.reports.single().position.accuracy)
+    }
+
+    @Test
+    fun `a check rests although a fast fix from before it is the last one`() {
+        val run = Run()
+            .send(Event.NewFix(fix(20.0, at = SEC, speed = 4f)))
+            .send(Event.WifiConnected(homeWifi, 2 * SEC))
+            .send(Event.WifiLost(MIN))
+
+        run.send(Event.TimerFired(3 * MIN))
+
+        assertEquals(Gps.OFF, run.state.gps)
+    }
 }
