@@ -29,9 +29,10 @@ fun member(
 
 class PersonStateTest {
     @Test
-    fun `45 minutes exactly is not stale, one millisecond more is`() {
-        assertEquals(PersonState.MOVING, personState(member(lastSeen = NOW - 45 * MIN), NOW))
-        assertEquals(PersonState.STALE, personState(member(lastSeen = NOW - 45 * MIN - 1), NOW))
+    fun `60 minutes exactly is not stale, one millisecond more is`() {
+        assertEquals(PersonState.MOVING, personState(member(lastSeen = NOW - 105 * MIN / 2), NOW))
+        assertEquals(PersonState.MOVING, personState(member(lastSeen = NOW - 60 * MIN), NOW))
+        assertEquals(PersonState.STALE, personState(member(lastSeen = NOW - 60 * MIN - 1), NOW))
         assertEquals(PersonState.STALE, personState(member(lastSeen = null), NOW))
     }
 

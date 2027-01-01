@@ -434,4 +434,103 @@ class TrackingEngineTest {
 
         assertEquals(20 * MIN + 5 * SEC to PlacesCause.MOVED, run.since())
     }
+
+    private fun onTheWay() = Run().send(Event.NewFix(fix(5_000.0, at = SEC)))
+
+    @Test
+    fun `a coarse fix on the way is neither sent nor taken as the own position`() {
+        val run = onTheWay()
+        val good = run.state.position
+
+        run.send(Event.NewFix(fix(5_900.0, accuracy = 100f, at = MIN)))
+
+        assertEquals(emptyList<Effect.Report>(), run.reports)
+        assertEquals(good, run.state.position)
+
+        run.send(Event.NewFix(fix(6_000.0, accuracy = 99f, at = 2 * MIN)))
+        assertEquals(99f, run.reports.single().position.accuracy)
+    }
+
+    @Test
+    fun `a coarse fix in a place does not enter it, also with exactly 100 metres`() {
+        val run = onTheWay().send(Event.NewFix(fix(20.0, accuracy = 100f, at = MIN)))
+
+        assertEquals(emptyList<Effect.Report>(), run.reports)
+        assertEquals(emptySet<String>(), run.state.placeIds)
+    }
+
+    @Test
+    fun `a coarse fix does not learn an access point`() {
+        val run = onTheWay().send(Event.WifiConnected(foreignBssid, MIN))
+
+        run.send(Event.NewFix(fix(20.0, accuracy = 100f, at = 2 * MIN)))
+
+        assertEquals(emptyList<Effect.LearnBssid>(), run.learned)
+        assertEquals(emptySet<String>(), run.state.placeIds)
+    }
+
+    @Test
+    fun `a coarse fix does not hide the fresh good one from a new wifi`() {
+        val run = Run().send(Event.NewFix(fix(20.0, at = SEC)))
+            .send(Event.NewFix(fix(3_000.0, accuracy = 500f, at = 2 * SEC)))
+
+        run.send(Event.WifiConnected(foreignBssid, 3 * SEC))
+
+        assertEquals(1, run.learned.size)
+    }
+
+    @Test
+    fun `a coarse fix that may still be in the place does not leave it`() {
+        val run = inCheck().send(Event.NewFix(fix(300.0, accuracy = 250f, at = MIN + 10 * SEC)))
+
+        assertEquals(emptyList<Effect.Report>(), run.reports)
+        assertEquals(setOf("home"), run.state.placeIds)
+        assertEquals(Gps.CHECK, run.state.gps)
+    }
+
+    @Test
+    fun `a coarse fix surely outside leaves, reported with the last good position`() {
+        val run = inCheck().send(Event.NewFix(fix(900.0, accuracy = 300f, at = MIN + 10 * SEC)))
+
+        val report = run.reports.single()
+        assertEquals(emptySet<String>(), report.placeIds)
+        assertEquals(Position(Places.LAT, Places.LON, 100f), report.position)
+        assertEquals(MIN to PlacesCause.MOVED, run.since())
+        assertEquals(Gps.FOOT, run.state.gps)
+    }
+
+    @Test
+    fun `with only coarse fixes the alarm reports the last good position`() {
+        val run = onTheWay()
+        val good = run.state.position
+        for (minute in 1..4) run.send(Event.NewFix(fix(5_000.0 + minute * 700, accuracy = 400f, at = minute * MIN)))
+
+        run.send(Event.TimerFired(6 * MIN))
+        assertEquals(Gps.OFF, run.state.gps)
+        run.send(Event.TimerFired(SEC + 30 * MIN))
+
+        assertEquals(good, run.reports.single().position)
+        assertEquals(SEC + 30 * MIN, run.reports.single().at)
+    }
+
+    @Test
+    fun `without any position yet a coarse fix is taken once, and a good one replaces it`() {
+        val run = Run().send(Event.NewFix(fix(5_000.0, accuracy = 400f, at = SEC)))
+        assertEquals(400f, run.reports.single().position.accuracy)
+
+        run.send(Event.NewFix(fix(5_900.0, accuracy = 400f, at = 2 * SEC)))
+        assertEquals(emptyList<Effect.Report>(), run.reports)
+
+        run.send(Event.NewFix(fix(5_100.0, at = 3 * SEC)))
+        assertEquals(10f, run.reports.single().position.accuracy)
+    }
+
+    @Test
+    fun `a short detour and a turn are reported fix by fix`() {
+        val run = onTheWay()
+        for ((i, metres) in listOf(5_200.0, 5_400.0, 5_200.0).withIndex()) {
+            run.send(Event.NewFix(fix(metres, accuracy = 60f, at = (i + 1) * MIN)))
+            assertEquals(1, run.reports.size)
+        }
+    }
 }
