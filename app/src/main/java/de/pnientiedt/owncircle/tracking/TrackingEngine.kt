@@ -160,33 +160,44 @@ class TrackingEngine(private val config: TrackingConfig) {
             if (changed || gpsChanged) watchArea()
         }
 
+        /**
+         * A coarse fix (from cells or wifis, in a building or tunnel) is not where one is: it is
+         * neither sent nor taken as the own position. It still leaves a place if it is surely
+         * outside, and while there is no position at all it is better than none.
+         */
         private fun newFix(fix: Fix) {
-            s = s.copy(lastFix = fix)
+            val coarse = fix.accuracy >= config.sufficientAccuracy
+            if (!coarse) s = s.copy(lastFix = fix)
             if (atWifiPlace || s.gps == Gps.OFF) return
-            if (learn(fix, fix.at)) return
+            if (!coarse && learn(fix, fix.at)) return
 
             val left = s.places.filter { it.id in s.placeIds && PlaceMatcher.surelyOutside(it, fix) }.map { it.id }
-            val entered = s.places.filter { PlaceMatcher.inside(it, fix, config.sufficientAccuracy) }.map { it.id }
+            val entered = s.places
+                .filter { !coarse && PlaceMatcher.inside(it, fix, config.sufficientAccuracy) }
+                .map { it.id }
             val now = s.placeIds - left.toSet() + entered
             val before = s.placeIds
             val changed = now != before
             // Leaving is noticed some time after the wifi was lost, but happened then.
             val since = s.lostAt?.takeIf { entered.all { it in before } } ?: fix.at
             // Nowhere for certain: whatever comes next is an arrival, not part of the start.
-            if (now.isEmpty() && fix.accuracy <= config.sufficientAccuracy) s = s.copy(starting = false)
+            if (now.isEmpty() && !coarse) s = s.copy(starting = false)
+            val first = s.position == null
+            val position = s.position?.takeIf { coarse } ?: fix.position
 
             if (moving) {
-                s = s.copy(placeIds = now, position = fix.position)
+                s = s.copy(placeIds = now, position = position)
                 stamp(before, since)
-                report(fix.at)
+                // Otherwise the alarm reports the last good position when the next one is due.
+                if (!coarse || first || changed) report(fix.at)
                 if ((fix.speed ?: 0f) >= config.vehicleSpeed) setGps(Gps.VEHICLE)
-                followStandstill(fix)
+                if (!coarse) followStandstill(fix)
                 return
             }
 
-            // Checking: only changes matter, and an uncertain fix must not move the position.
+            // Checking: only changes matter.
             if (changed) {
-                s = s.copy(placeIds = now, position = fix.position)
+                s = s.copy(placeIds = now, position = position)
                 stamp(before, since)
                 report(fix.at)
             }
@@ -198,7 +209,6 @@ class TrackingEngine(private val config: TrackingConfig) {
         }
 
         private fun followStandstill(fix: Fix) {
-            if (fix.accuracy > config.sufficientAccuracy) return
             val anchor = s.anchor
             if (anchor == null || PlaceMatcher.distance(anchor.lat, anchor.lon, fix.lat, fix.lon) > config.movementRadius) {
                 s = s.copy(anchor = fix.position, stillSince = fix.at)

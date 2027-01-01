@@ -65,7 +65,7 @@ class MapScreenTest {
     private val backend = FakeBackend().apply {
         circle()
         states += member("me", "Alex", lastSeen = now - 60_000 * 12, place = "Home", battery = 80, placeSince = now - 3_600_000)
-        states += member("b", "Ben", lastSeen = now - 60_000 * 50, latitude = null, longitude = null)
+        states += member("b", "Ben", lastSeen = now - 60_000 * 61, latitude = null, longitude = null)
     }
     private val connector = FakeConnector()
     private var styles: MapStyles? = MapStyles("https://tiles.example/light", "https://tiles.example/dark")
@@ -141,7 +141,7 @@ class MapScreenTest {
     }
 
     @Test
-    fun `a state older than 45 minutes is told as such, also to a screen reader`() {
+    fun `a state older than 60 minutes is told as such, also to a screen reader`() {
         show()
 
         compose.onNodeWithContentDescription("Ben, No report since", substring = true).assertExists()
@@ -235,7 +235,7 @@ class MapScreenTest {
         compose.onNodeWithText("Alex").assertExists()
         assertEquals(PersonState.PLACE, shown!!.persons.single().state)
 
-        clock += 40 * 60_000
+        clock += 50 * 60_000
         compose.mainClock.advanceTimeBy(61_000)
         compose.waitForIdle()
 

@@ -125,7 +125,7 @@ class DiagnosisTest {
                 false to "wifiPlace",
                 false to "check",
                 true to null,
-                true to null,
+                false to "coarse",
                 false to "notSharing",
             ),
             verdicts,

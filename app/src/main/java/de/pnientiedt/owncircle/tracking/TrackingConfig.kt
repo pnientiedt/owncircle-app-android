@@ -10,6 +10,7 @@ data class TrackingConfig(
     val footIntervalMillis: Long = 30_000,
     val standstillMillis: Long = 5 * 60_000,
     val movementRadius: Double = 50.0,
+    /** A fix with this accuracy or worse is coarse: it moves nobody and proves no arrival. */
     val sufficientAccuracy: Float = 100f,
     val vehicleSpeed: Float = 7f,
     val defaultRadius: Double = 100.0,

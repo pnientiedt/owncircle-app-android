@@ -4,7 +4,8 @@ import de.pnientiedt.owncircle.api.MemberState
 
 enum class PersonState { PLACE, MOVING, STALE, OFF }
 
-private const val STALE_MILLIS = 45 * 60_000L
+/** The alarm at rest runs 30 minutes and Android may delay it by 75 %: up to 52.5 minutes are normal. */
+private const val STALE_MILLIS = 60 * 60_000L
 
 /** The rules of the design system, checked from the bottom up. */
 fun personState(member: MemberState, now: Long): PersonState = when {

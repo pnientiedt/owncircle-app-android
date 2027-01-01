@@ -11,6 +11,7 @@ import de.pnientiedt.owncircle.tracking.Effect
 import de.pnientiedt.owncircle.tracking.Event
 import de.pnientiedt.owncircle.tracking.Gps
 import de.pnientiedt.owncircle.tracking.PlaceMatcher
+import de.pnientiedt.owncircle.tracking.TrackingConfig
 import de.pnientiedt.owncircle.tracking.TrackingState
 import de.pnientiedt.owncircle.tracking.WifiMatch
 import kotlinx.serialization.Serializable
@@ -190,6 +191,7 @@ class Diagnosis(
         before.wifiPlaceIds.isNotEmpty() -> "wifiPlace"
         before.gps == Gps.OFF -> "gpsOff"
         before.gps == Gps.CHECK -> "check"
+        event.fix.accuracy >= TrackingConfig().sufficientAccuracy -> "coarse"
         else -> "noChange"
     }
 
