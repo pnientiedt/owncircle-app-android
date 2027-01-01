@@ -24,6 +24,9 @@ class TrackingRuntime(
     /** Sets up sources, alarm and geofence again in a new process. */
     fun resume() = engine.resume(store.load()).forEach(::carryOut)
 
+    /** Registers the area of a resting device again; Android drops it when location is switched off. */
+    fun watchAreaAgain() = engine.resume(store.load()).filterIsInstance<Effect.WatchArea>().forEach(::carryOut)
+
     private fun carryOut(effect: Effect) {
         if (effect is Effect.Report) sink.add(effect) else execute(effect)
     }

@@ -38,6 +38,7 @@ class TrackingEngineTest {
         val timers get() = effects.filterIsInstance<Effect.SetTimer>().map { it.at }
         val areas get() = effects.filterIsInstance<Effect.WatchArea>()
         val learned get() = effects.filterIsInstance<Effect.LearnBssid>()
+        val sensor get() = effects.filterIsInstance<Effect.SetSensor>().map { it.on }
     }
 
     private fun atHomeOverWifi(places: List<Place> = listOf(home())) =
@@ -532,5 +533,232 @@ class TrackingEngineTest {
             run.send(Event.NewFix(fix(metres, accuracy = 60f, at = (i + 1) * MIN)))
             assertEquals(1, run.reports.size)
         }
+    }
+
+    /** On the way, stopped at 500 m since the start of the clock. */
+    private fun halted() = Run(emptyList()).send(Event.NewFix(fix(500.0, at = 0, speed = 0f)))
+
+    @Test
+    fun `starting off after a five minute halt does not rest`() {
+        val run = halted().send(Event.NewFix(fix(515.0, at = 5 * MIN, speed = 2.9f)))
+
+        assertEquals(Gps.FOOT, run.state.gps)
+        run.send(Event.TimerFired(5 * MIN + SEC))
+        assertEquals(Gps.FOOT, run.state.gps)
+        run.send(Event.NewFix(fix(900.0, at = 6 * MIN, speed = 12f)))
+        assertEquals(Gps.VEHICLE, run.state.gps)
+        assertEquals(1, run.reports.size)
+    }
+
+    @Test
+    fun `a traffic jam and a red light do not rest`() {
+        val run = halted()
+
+        for (minute in 1..20) {
+            // Crawling a few metres every other minute, standing in between.
+            val crawling = minute % 2 == 0
+            run.send(Event.NewFix(fix(500.0 + minute, at = minute * MIN, speed = if (crawling) 2f else 0f)))
+            run.send(Event.TimerFired(minute * MIN + 30 * SEC))
+            assertEquals("minute $minute", Gps.FOOT, run.state.gps)
+        }
+    }
+
+    @Test
+    fun `a real halt rests, also at exactly the speed limit`() {
+        val run = halted().send(Event.NewFix(fix(501.0, at = 5 * MIN, speed = 1.5f)))
+
+        assertEquals(Gps.OFF, run.state.gps)
+    }
+
+    @Test
+    fun `one noisy speed while standing delays the rest only once`() {
+        val run = halted().send(Event.NewFix(fix(502.0, at = 4 * MIN, speed = 3f)))
+
+        run.send(Event.NewFix(fix(501.0, at = 5 * MIN, speed = 0f)))
+        assertEquals(Gps.FOOT, run.state.gps)
+        run.send(Event.NewFix(fix(501.0, at = 9 * MIN, speed = 0.3f)))
+
+        assertEquals(Gps.OFF, run.state.gps)
+    }
+
+    @Test
+    fun `a noisy speed followed by coarse fixes only still rests by the alarm`() {
+        val run = halted().send(Event.NewFix(fix(502.0, at = 4 * MIN, speed = 3f)))
+        run.send(Event.NewFix(fix(600.0, accuracy = 400f, at = 8 * MIN)))
+
+        run.send(Event.TimerFired(5 * MIN))
+        assertEquals(Gps.FOOT, run.state.gps)
+        assertEquals(listOf<Long?>(9 * MIN), run.timers)
+        run.send(Event.TimerFired(9 * MIN))
+
+        assertEquals(Gps.OFF, run.state.gps)
+    }
+
+    @Test
+    fun `a check that ends while the device is moving locates on the way`() {
+        val run = inCheck().send(Event.NewFix(fix(60.0, at = 2 * MIN, speed = 4f)))
+
+        run.send(Event.TimerFired(3 * MIN))
+
+        assertEquals(Gps.FOOT, run.state.gps)
+        assertEquals(setOf("home"), run.state.placeIds)
+        run.send(Event.TimerFired(8 * MIN))
+        assertEquals(Gps.OFF, run.state.gps)
+    }
+
+    @Test
+    fun `the last fix of a check at speed locates on the way too`() {
+        val run = inCheck().send(Event.NewFix(fix(60.0, at = 3 * MIN, speed = 9f)))
+
+        assertEquals(Gps.VEHICLE, run.state.gps)
+    }
+
+    @Test
+    fun `the sensor waits only while resting without a known wifi`() {
+        val run = Run(emptyList())
+        run.send(Event.NewFix(fix(500.0, at = 0)))
+        assertEquals(emptyList<Boolean>(), run.sensor)
+        run.send(Event.NewFix(fix(510.0, at = 5 * MIN)))
+        assertEquals(listOf(true), run.sensor)
+
+        run.send(Event.MotionStarted(vehicle = false, at = 6 * MIN))
+        assertEquals(listOf(false), run.sensor)
+    }
+
+    @Test
+    fun `at a known wifi the sensor is off, and on again after the check found nothing new`() {
+        val run = resting().send(Event.PlacesChanged(listOf(home()), 6 * MIN))
+
+        run.send(Event.WifiConnected(homeWifi, 7 * MIN))
+        assertEquals(listOf(false), run.sensor)
+        run.send(Event.SignificantMotion(8 * MIN))
+        assertEquals(emptyList<Effect>(), run.effects)
+
+        run.send(Event.WifiLost(9 * MIN))
+        assertEquals(emptyList<Boolean>(), run.sensor)
+        run.send(Event.TimerFired(11 * MIN))
+        assertEquals(listOf(true), run.sensor)
+    }
+
+    @Test
+    fun `switching sharing off ends the waiting for the sensor`() {
+        val run = resting().send(Event.SharingOff(6 * MIN))
+
+        assertEquals(listOf(false), run.sensor)
+        run.send(Event.SignificantMotion(7 * MIN))
+        assertEquals(emptyList<Effect>(), run.effects)
+    }
+
+    @Test
+    fun `significant motion starts a short check, and without a departure rests silently`() {
+        val run = resting().send(Event.SignificantMotion(10 * MIN))
+        assertEquals(listOf(Gps.CHECK), run.gps)
+        assertEquals(listOf(false), run.sensor)
+        assertEquals(listOf<Long?>(12 * MIN), run.timers)
+
+        run.send(Event.NewFix(fix(560.0, at = 11 * MIN, speed = 0.5f)))
+        assertEquals(emptyList<Effect.Report>(), run.reports)
+        run.send(Event.TimerFired(12 * MIN))
+
+        assertEquals(Gps.OFF, run.state.gps)
+        assertEquals(emptyList<Effect.Report>(), run.reports)
+        assertEquals(listOf(true), run.sensor)
+    }
+
+    @Test
+    fun `leaving the resting spot during the check locates on the way, without any place`() {
+        val run = resting().send(Event.SignificantMotion(10 * MIN))
+
+        // 100 m around the resting position, less the accuracy.
+        run.send(Event.NewFix(fix(615.0, at = 10 * MIN + 20 * SEC)))
+        assertEquals(Gps.CHECK, run.state.gps)
+        run.send(Event.NewFix(fix(700.0, at = 10 * MIN + 40 * SEC)))
+
+        assertEquals(listOf(Gps.FOOT), run.gps)
+        assertEquals(10 * MIN + 40 * SEC, run.reports.single().at)
+        assertEquals(fix(700.0).lat, run.reports.single().position.lat, 1e-9)
+    }
+
+    @Test
+    fun `a wifi check does not take the resting spot for a departure`() {
+        val run = resting()
+            .send(Event.PlacesChanged(listOf(home()), 6 * MIN))
+            .send(Event.WifiConnected(foreignBssid, 7 * MIN))
+        assertEquals(Gps.CHECK, run.state.gps)
+
+        run.send(Event.NewFix(fix(900.0, at = 7 * MIN + 10 * SEC)))
+
+        assertEquals(Gps.CHECK, run.state.gps)
+    }
+
+    @Test
+    fun `without any position the first fix of a sensor check is the resting spot`() {
+        val run = Run(emptyList())
+            .send(Event.TimerFired(5 * MIN))
+            .send(Event.SignificantMotion(10 * MIN))
+
+        run.send(Event.NewFix(fix(500.0, at = 10 * MIN + 5 * SEC)))
+        assertEquals(Gps.CHECK, run.state.gps)
+        run.send(Event.NewFix(fix(900.0, at = 10 * MIN + 30 * SEC)))
+
+        assertEquals(Gps.FOOT, run.state.gps)
+    }
+
+    @Test
+    fun `motion and geofence during a sensor check start locating at once`() {
+        val motion = resting().send(Event.SignificantMotion(10 * MIN))
+            .send(Event.MotionStarted(vehicle = true, at = 11 * MIN))
+        val fence = resting().send(Event.SignificantMotion(10 * MIN)).send(Event.LeftGeofence(11 * MIN))
+
+        assertEquals(Gps.VEHICLE, motion.state.gps)
+        assertEquals(Gps.FOOT, fence.state.gps)
+    }
+
+    /** A sensor check from 10 to 12 minutes; the next one may start at 17 minutes. */
+    private fun checkedBySensor() = resting()
+        .send(Event.SignificantMotion(10 * MIN))
+        .send(Event.TimerFired(12 * MIN))
+
+    @Test
+    fun `motion during the pause between two checks is checked after it`() {
+        val run = checkedBySensor()
+
+        run.send(Event.SignificantMotion(13 * MIN))
+
+        assertEquals(emptyList<Gps>(), run.gps)
+        assertEquals(listOf(false), run.sensor)
+        assertEquals(listOf<Long?>(17 * MIN), run.timers)
+
+        run.send(Event.TimerFired(17 * MIN))
+        assertEquals(listOf(Gps.CHECK), run.gps)
+        assertEquals(listOf<Long?>(19 * MIN), run.timers)
+    }
+
+    @Test
+    fun `after the pause the sensor checks at once`() {
+        val run = checkedBySensor().send(Event.SignificantMotion(17 * MIN))
+
+        assertEquals(listOf(Gps.CHECK), run.gps)
+    }
+
+    @Test
+    fun `whatever locates during the pause makes the waiting check needless`() {
+        val run = checkedBySensor()
+            .send(Event.SignificantMotion(13 * MIN))
+            .send(Event.MotionStarted(vehicle = false, at = 14 * MIN))
+
+        assertNull(run.state.sensorDueAt)
+    }
+
+    @Test
+    fun `a restart while resting waits for the sensor again, not while locating`() {
+        assertTrue(Effect.SetSensor(true) in engine.resume(resting().state))
+        assertTrue(Effect.SetSensor(false) in engine.resume(atHomeOverWifi().state))
+        assertTrue(Effect.SetSensor(false) in engine.resume(Run().state))
+        // The check waiting for the end of the pause is still due.
+        val pausing = checkedBySensor().send(Event.SignificantMotion(13 * MIN))
+        val restored = engine.resume(pausing.state)
+        assertTrue(Effect.SetSensor(false) in restored)
+        assertTrue(Effect.SetTimer(17 * MIN) in restored)
     }
 }

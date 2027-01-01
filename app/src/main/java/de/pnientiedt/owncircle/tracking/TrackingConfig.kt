@@ -10,6 +10,17 @@ data class TrackingConfig(
     val footIntervalMillis: Long = 30_000,
     val standstillMillis: Long = 5 * 60_000,
     val movementRadius: Double = 50.0,
+    /**
+     * A position faster than this, in m/s, is movement even within [movementRadius]: above the
+     * noise of a phone that lies still, and about walking pace, so that setting off does not rest.
+     */
+    val movingSpeed: Float = 1.5f,
+    /**
+     * After a check asked for by the motion sensor, the next one waits this long. Walking about in
+     * a building so costs at most 2 of every 7 minutes of locating; a real departure in the pause
+     * is found at its end.
+     */
+    val sensorPauseMillis: Long = 5 * 60_000,
     /** A fix with this accuracy or worse is coarse: it moves nobody and proves no arrival. */
     val sufficientAccuracy: Float = 100f,
     val vehicleSpeed: Float = 7f,

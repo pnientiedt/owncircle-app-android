@@ -50,7 +50,8 @@ open class TrackingService : Service() {
     private lateinit var wifi: WifiMonitor
     private lateinit var location: LocationSource
     private lateinit var motion: MotionDetection
-    private lateinit var geofence: GeofenceSource
+    private lateinit var geofence: AreaWatch
+    private lateinit var sensor: MotionSensor
     private lateinit var alarm: AlarmScheduler
     private var timer: Job? = null
     private var watching = false
@@ -60,7 +61,10 @@ open class TrackingService : Service() {
 
     /** Location switched off or on while sharing: the notification has to say so. */
     private val locationMode = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = updateNotification()
+        override fun onReceive(context: Context, intent: Intent) {
+            updateNotification()
+            if (getSystemService(LocationManager::class.java).isLocationEnabled) runtime.watchAreaAgain()
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -86,14 +90,31 @@ open class TrackingService : Service() {
         }
         location = LocationSource(this, config) { send(Event.NewFix(it)) }
         motion = createMotion()
-        geofence = GeofenceSource(this)
+        geofence = createArea { registrationFailed(this, "geofence", it) }
+        sensor = createSensor(::moved) { registrationFailed(this, "sensor", it) }
         alarm = AlarmScheduler(this)
         scope.launch {
             for (command in events) handle(command)
         }
     }
 
-    protected open fun createMotion(): MotionDetection = MotionSource(this)
+    protected open fun createArea(onFailed: (Int?) -> Unit): AreaWatch = GeofenceSource(this, onFailed)
+
+    protected open fun createSensor(onMotion: () -> Unit, onFailed: (Int?) -> Unit): MotionSensor =
+        SignificantMotionSensor(significantMotionTrigger(this), onMotion) { onFailed(null) }
+
+    protected open fun createMotion(): MotionDetection =
+        MotionSource(this) { registrationFailed(this, "motion", it) }
+
+    private fun moved() {
+        stayAwake()
+        send(Event.SignificantMotion(System.currentTimeMillis()))
+    }
+
+    /** Keeps the device awake until the coroutine has seen the event. */
+    private fun stayAwake() = getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "owncircle:event")
+        .acquire(WAKE_MILLIS)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!goForeground()) {
@@ -101,10 +122,7 @@ open class TrackingService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        // Keeps the device awake until the coroutine has seen the event.
-        getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "owncircle:event")
-            .acquire(WAKE_MILLIS)
+        stayAwake()
 
         val now = System.currentTimeMillis()
         // A new process: set up sources, alarm and geofence again.
@@ -139,6 +157,7 @@ open class TrackingService : Service() {
         if (watching) unregisterReceiver(locationMode)
         wifi.stop()
         location.stop()
+        sensor.set(false)
         scope.cancel()
         super.onDestroy()
     }
@@ -164,6 +183,7 @@ open class TrackingService : Service() {
         location.stop()
         motion.stop()
         geofence.stop()
+        sensor.set(false)
     }
 
     private fun handle(command: Command) {
@@ -200,6 +220,7 @@ open class TrackingService : Service() {
                 deviceStore.addBssid(effect.place.circleId, effect.place.id, effect.wifi)
                 send()
             }
+            is Effect.SetSensor -> sensor.set(effect.on)
             is Effect.Report -> Unit
         }
     }

@@ -10,6 +10,8 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
 import de.pnientiedt.owncircle.diagnosis.unmeteredWifi
+import de.pnientiedt.owncircle.tracking.Event
+import de.pnientiedt.owncircle.tracking.TrackingState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -102,5 +104,15 @@ class DiagnosisWiringTest {
         assertEquals(null, location.toFix().mock)
         location.isMock = true
         assertEquals(true, location.toFix().mock)
+    }
+
+    @Test
+    fun `a movement told by the sensor is its own entry`() {
+        graph.diagnosis.start()
+
+        graph.diagnosis.observe(TrackingState(sharing = true), Event.SignificantMotion(5), TrackingState(sharing = true), emptyList())
+
+        val text = recorded()
+        assertTrue(text, text.contains("\"type\":\"sensor\""))
     }
 }

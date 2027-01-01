@@ -4,7 +4,8 @@ package de.pnientiedt.owncircle.tracking
  * Takes all decisions of the tracking: an event goes in, the new state and the orders come out.
  *
  * Three situations exist while sharing: a known wifi proves the places (gps off), the device moves
- * (FOOT, VEHICLE or a CHECK after the wifi was lost) or it rests (gps off).
+ * (FOOT, VEHICLE or a CHECK) or it rests (gps off). While it rests without a known wifi, the
+ * sensor for significant motion may ask for a check.
  */
 class TrackingEngine(private val config: TrackingConfig) {
 
@@ -12,6 +13,9 @@ class TrackingEngine(private val config: TrackingConfig) {
         val step = Step(state)
         step.apply(event)
         if (step.s.sharing) step.schedule(consumed = event is Event.TimerFired)
+        // The sensor tells only once; every way back to waiting for it passes through here.
+        val waits = waitsForMotion(step.s)
+        if (waits != waitsForMotion(state)) step.out += Effect.SetSensor(waits)
         return step.s to step.out
     }
 
@@ -22,14 +26,19 @@ class TrackingEngine(private val config: TrackingConfig) {
         step.out += Effect.SetGps(state.gps)
         step.out += Effect.SetTimer(state.timerAt)
         if (state.gps == Gps.OFF) step.watchArea()
+        step.out += Effect.SetSensor(waitsForMotion(state))
         return step.out
     }
+
+    private fun waitsForMotion(s: TrackingState) =
+        s.sharing && s.gps == Gps.OFF && s.wifiPlaceIds.isEmpty() && s.sensorDueAt == null
 
     private inner class Step(var s: TrackingState) {
         val out = mutableListOf<Effect>()
 
         private val moving get() = s.gps == Gps.FOOT || s.gps == Gps.VEHICLE
         private val atWifiPlace get() = s.wifiPlaceIds.isNotEmpty()
+        private val sensorCheck get() = s.gps == Gps.CHECK && s.bySensor
 
         fun apply(event: Event) {
             if (event is Event.PlacesChanged) return placesChanged(event)
@@ -53,8 +62,9 @@ class TrackingEngine(private val config: TrackingConfig) {
                 }
                 is Event.NewFix -> newFix(event.fix)
                 is Event.MotionStarted -> motion(event.vehicle, event.at)
-                is Event.LeftGeofence -> if (!atWifiPlace && s.gps == Gps.OFF) startMoving(false, event.at)
+                is Event.LeftGeofence -> if (!atWifiPlace && (s.gps == Gps.OFF || sensorCheck)) startMoving(false, event.at)
                 is Event.TimerFired -> timerFired(event.at)
+                is Event.SignificantMotion -> significantMotion(event.at)
                 is Event.SharingOn, is Event.PlacesChanged -> Unit
             }
         }
@@ -152,6 +162,8 @@ class TrackingEngine(private val config: TrackingConfig) {
                 checkUntil = null,
                 anchor = null,
                 lostAt = null,
+                bySensor = false,
+                sensorDueAt = null,
             )
             stamp(before, at, edited)
             setGps(Gps.OFF)
@@ -178,6 +190,9 @@ class TrackingEngine(private val config: TrackingConfig) {
             val now = s.placeIds - left.toSet() + entered
             val before = s.placeIds
             val changed = now != before
+            // The sensor asked: away from where the device rested, also where no place is.
+            val departed = sensorCheck && before.isEmpty() &&
+                s.position?.let { PlaceMatcher.distance(it.lat, it.lon, fix.lat, fix.lon) - fix.accuracy > config.defaultRadius } == true
             // Leaving is noticed some time after the wifi was lost, but happened then.
             val since = s.lostAt?.takeIf { entered.all { it in before } } ?: fix.at
             // Nowhere for certain: whatever comes next is an arrival, not part of the start.
@@ -196,21 +211,40 @@ class TrackingEngine(private val config: TrackingConfig) {
             }
 
             // Checking: only changes matter.
-            if (changed) {
+            if (changed || departed) {
                 s = s.copy(placeIds = now, position = position)
                 stamp(before, since)
                 report(fix.at)
             }
-            if (left.isNotEmpty() && now.all { it in entered }) {
+            // Without any position so far, the first one of a sensor check is where it rested.
+            if (s.bySensor && s.position == null) s = s.copy(position = fix.position)
+            if (departed || left.isNotEmpty() && now.all { it in entered }) {
                 startMoving((fix.speed ?: 0f) >= config.vehicleSpeed, fix.at)
             } else if (s.checkUntil?.let { fix.at >= it } == true) {
-                rest(fix.at)
+                endCheck(fix.at)
             }
         }
 
+        /** A check does not end in rest while the last good position shows that the device moves. */
+        private fun endCheck(at: Long) {
+            val started = (s.checkUntil ?: at) - config.checkMillis
+            val fix = s.lastFix?.takeIf { it.at >= started }
+            if (fix != null && movingAt(fix)) {
+                startMoving((fix.speed ?: 0f) >= config.vehicleSpeed, at)
+            } else {
+                rest(at)
+            }
+        }
+
+        private fun movingAt(fix: Fix) = (fix.speed ?: 0f) > config.movingSpeed
+
         private fun followStandstill(fix: Fix) {
             val anchor = s.anchor
-            if (anchor == null || PlaceMatcher.distance(anchor.lat, anchor.lon, fix.lat, fix.lon) > config.movementRadius) {
+            // Speed is movement too, also before the device is far from where it stood. It counts
+            // like any movement for the standstill time, so one wrong reading does not keep gps on.
+            if (anchor == null || movingAt(fix) ||
+                PlaceMatcher.distance(anchor.lat, anchor.lon, fix.lat, fix.lon) > config.movementRadius
+            ) {
                 s = s.copy(anchor = fix.position, stillSince = fix.at)
             } else if (fix.at - s.stillSince >= config.standstillMillis) {
                 rest(fix.at)
@@ -218,14 +252,26 @@ class TrackingEngine(private val config: TrackingConfig) {
         }
 
         private fun motion(vehicle: Boolean, at: Long) {
-            if (atWifiPlace || s.gps == Gps.CHECK) return
+            if (atWifiPlace || (s.gps == Gps.CHECK && !s.bySensor)) return
             startMoving(vehicle, at)
+        }
+
+        private fun significantMotion(at: Long) {
+            if (atWifiPlace || s.gps != Gps.OFF) return
+            val allowed = s.sensorCheckedAt?.let { it + config.checkMillis + config.sensorPauseMillis }
+            if (allowed != null && at < allowed) s = s.copy(sensorDueAt = allowed) else checkForSensor(at)
+        }
+
+        private fun checkForSensor(at: Long) {
+            startCheck(at)
+            s = s.copy(bySensor = true, sensorCheckedAt = at)
         }
 
         private fun timerFired(at: Long) {
             val checkOver = s.checkUntil?.let { at >= it } == true
             val stoodStill = moving && at - s.stillSince >= config.standstillMillis
-            if (checkOver || stoodStill) rest(at)
+            if (checkOver) endCheck(at) else if (stoodStill) rest(at)
+            if (s.sensorDueAt?.let { at >= it } == true) checkForSensor(at)
             if (s.heartbeatAt?.let { at >= it } == true) report(at)
         }
 
@@ -272,18 +318,24 @@ class TrackingEngine(private val config: TrackingConfig) {
 
         private fun startMoving(vehicle: Boolean, at: Long) {
             setGps(if (vehicle) Gps.VEHICLE else Gps.FOOT)
-            s = s.copy(checkUntil = null, anchor = null, stillSince = at, lostAt = null)
+            s = s.copy(checkUntil = null, anchor = null, stillSince = at, lostAt = null, bySensor = false, sensorDueAt = null)
         }
 
         private fun startCheck(at: Long) {
             val running = s.checkUntil.takeIf { s.gps == Gps.CHECK }
-            s = s.copy(wifiPlaceIds = emptySet(), checkUntil = running ?: (at + config.checkMillis), anchor = null)
+            s = s.copy(
+                wifiPlaceIds = emptySet(),
+                checkUntil = running ?: (at + config.checkMillis),
+                anchor = null,
+                bySensor = running != null && s.bySensor,
+                sensorDueAt = null,
+            )
             setGps(Gps.CHECK)
         }
 
         private fun rest(at: Long) {
             setGps(Gps.OFF)
-            s = s.copy(checkUntil = null, anchor = null, lostAt = null, heartbeatAt = s.heartbeatAt ?: (at + config.heartbeatMillis))
+            s = s.copy(checkUntil = null, anchor = null, lostAt = null, bySensor = false, heartbeatAt = s.heartbeatAt ?: (at + config.heartbeatMillis))
             watchArea()
         }
 
@@ -313,7 +365,7 @@ class TrackingEngine(private val config: TrackingConfig) {
         /** There is one alarm; it is set to whatever is due first. */
         fun schedule(consumed: Boolean) {
             val standstill = if (moving) s.stillSince + config.standstillMillis else null
-            val next = listOfNotNull(s.checkUntil, standstill, s.heartbeatAt).minOrNull()
+            val next = listOfNotNull(s.checkUntil, standstill, s.sensorDueAt, s.heartbeatAt).minOrNull()
             if (!consumed) {
                 if (next == s.timerAt) return
                 // While moving the deadline moves later with almost every fix. The alarm that is set

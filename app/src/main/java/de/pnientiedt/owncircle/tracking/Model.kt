@@ -70,6 +70,8 @@ sealed interface Event {
     }
     data class MotionStarted(val vehicle: Boolean, override val at: Long) : Event
     data class LeftGeofence(override val at: Long) : Event
+    /** The sensor for significant motion fired; it tells once and then has to be asked again. */
+    data class SignificantMotion(override val at: Long) : Event
     data class TimerFired(override val at: Long) : Event
     data class PlacesChanged(val places: List<Place>, override val at: Long) : Event
 }
@@ -88,6 +90,8 @@ sealed interface Effect {
     data class LearnBssid(val place: Place, val wifi: WifiId) : Effect
     data class SetTimer(val at: Long?) : Effect
     data class WatchArea(val lat: Double, val lon: Double, val radius: Double) : Effect
+    /** Whether to wait for the sensor for significant motion. */
+    data class SetSensor(val on: Boolean) : Effect
 }
 
 @Serializable
@@ -114,4 +118,10 @@ data class TrackingState(
     val stillSince: Long = 0,
     val heartbeatAt: Long? = null,
     val timerAt: Long? = null,
+    /** The running check was asked for by the motion sensor. */
+    val bySensor: Boolean = false,
+    /** When the motion sensor last started a check. */
+    val sensorCheckedAt: Long? = null,
+    /** When to check for a movement told during the pause after the last check. */
+    val sensorDueAt: Long? = null,
 )
