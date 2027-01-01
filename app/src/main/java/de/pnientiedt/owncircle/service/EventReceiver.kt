@@ -15,7 +15,10 @@ class EventReceiver : BroadcastReceiver() {
             ACTION_TIMER -> TrackingService.deliver(context, ACTION_TIMER)
             ACTION_GEOFENCE -> {
                 val event = GeofencingEvent.fromIntent(intent) ?: return
-                if (!event.hasError() && event.geofenceTransition == Geofence.GEOFENCE_TRANSITION_EXIT) {
+                if (event.hasError()) {
+                    // Android has dropped the geofence then; it is set again at the next rest, or when location is switched on.
+                    registrationFailed(context, "geofence", event.errorCode)
+                } else if (event.geofenceTransition == Geofence.GEOFENCE_TRANSITION_EXIT) {
                     TrackingService.deliver(context, ACTION_GEOFENCE)
                 }
             }

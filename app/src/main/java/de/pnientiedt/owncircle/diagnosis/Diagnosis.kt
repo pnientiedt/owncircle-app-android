@@ -143,6 +143,10 @@ class Diagnosis(
 
     fun serviceStarted() = record { listOf(Entry(now(), "service")) }
 
+    /** [what] could not be registered, with the code of Android or Play services if there is one. */
+    fun registrationFailed(what: String, code: Int?) =
+        record { listOf(Entry(now(), "${what}Failed", reason = code?.toString())) }
+
     /** What the tracking was told and what it made of it. */
     fun observe(before: TrackingState, event: Event, after: TrackingState, effects: List<Effect>) = record {
         val reported = effects.any { it is Effect.Report }
@@ -176,6 +180,7 @@ class Diagnosis(
             is Event.TimerFired -> base.copy(type = "timer")
             is Event.SharingOn -> base.copy(type = "sharing", on = true)
             is Event.SharingOff -> base.copy(type = "sharing", on = false)
+            is Event.SignificantMotion -> base.copy(type = "sensor")
             is Event.PlacesChanged -> null
         }
         val moved = before.placeIds != after.placeIds && event !is Event.SharingOn && event !is Event.SharingOff

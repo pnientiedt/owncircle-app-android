@@ -15,7 +15,7 @@ interface MotionDetection {
 
 /** Tells when the device starts to walk, run, cycle or drive. */
 @SuppressLint("MissingPermission") // Without the permission the request fails and the geofence remains.
-class MotionSource(private val context: Context) : MotionDetection {
+class MotionSource(private val context: Context, private val onFailed: (Int?) -> Unit) : MotionDetection {
     private val client = ActivityRecognition.getClient(context)
 
     override fun start() {
@@ -27,7 +27,8 @@ class MotionSource(private val context: Context) : MotionDetection {
         }
         runCatching {
             client.requestActivityTransitionUpdates(ActivityTransitionRequest(transitions), intent())
-        }
+                .addOnFailureListener { onFailed(it.statusCode) }
+        }.onFailure { onFailed(it.statusCode) }
     }
 
     override fun stop() {

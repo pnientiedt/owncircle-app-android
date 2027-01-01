@@ -6,12 +6,17 @@ import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
 
+interface AreaWatch {
+    fun watch(lat: Double, lon: Double, radius: Double)
+    fun stop()
+}
+
 /** One geofence around where the device rests; leaving it wakes the tracking. */
 @SuppressLint("MissingPermission") // Without the permission the request fails and motion detection remains.
-class GeofenceSource(private val context: Context) {
+class GeofenceSource(private val context: Context, private val onFailed: (Int?) -> Unit) : AreaWatch {
     private val client = LocationServices.getGeofencingClient(context)
 
-    fun watch(lat: Double, lon: Double, radius: Double) {
+    override fun watch(lat: Double, lon: Double, radius: Double) {
         val fence = Geofence.Builder()
             .setRequestId(ID)
             .setCircularRegion(lat, lon, radius.toFloat())
@@ -22,10 +27,11 @@ class GeofenceSource(private val context: Context) {
             .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_EXIT)
             .addGeofence(fence)
             .build()
-        runCatching { client.addGeofences(request, intent()) }
+        runCatching { client.addGeofences(request, intent()).addOnFailureListener { onFailed(it.statusCode) } }
+            .onFailure { onFailed(it.statusCode) }
     }
 
-    fun stop() {
+    override fun stop() {
         runCatching { client.removeGeofences(listOf(ID)) }
     }
 
