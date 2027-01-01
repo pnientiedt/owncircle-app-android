@@ -191,8 +191,7 @@ class TrackingEngine(private val config: TrackingConfig) {
             val before = s.placeIds
             val changed = now != before
             // The sensor asked: away from where the device rested, also where no place is.
-            val departed = sensorCheck && before.isEmpty() &&
-                s.position?.let { PlaceMatcher.distance(it.lat, it.lon, fix.lat, fix.lon) - fix.accuracy > config.defaultRadius } == true
+            val departed = sensorCheck && before.isEmpty() && s.position?.let { awayFrom(it, fix) } == true
             // Leaving is noticed some time after the wifi was lost, but happened then.
             val since = s.lostAt?.takeIf { entered.all { it in before } } ?: fix.at
             // Nowhere for certain: whatever comes next is an arrival, not part of the start.
@@ -211,7 +210,8 @@ class TrackingEngine(private val config: TrackingConfig) {
             }
 
             // Checking: only changes matter.
-            if (changed || departed) {
+            // As on the way, a coarse departure alone does not send the old position as a new one.
+            if (changed || departed && !coarse) {
                 s = s.copy(placeIds = now, position = position)
                 stamp(before, since)
                 report(fix.at)
@@ -225,6 +225,12 @@ class TrackingEngine(private val config: TrackingConfig) {
             }
         }
 
+        /** Surely away from where the device rested, also if that position is only a coarse one. */
+        private fun awayFrom(rest: Position, fix: Fix): Boolean {
+            val vague = if (rest.accuracy >= config.sufficientAccuracy) rest.accuracy else 0f
+            return PlaceMatcher.distance(rest.lat, rest.lon, fix.lat, fix.lon) - fix.accuracy - vague > config.defaultRadius
+        }
+
         /** A check does not end in rest while the last good position shows that the device moves. */
         private fun endCheck(at: Long) {
             val started = (s.checkUntil ?: at) - config.checkMillis
@@ -232,6 +238,10 @@ class TrackingEngine(private val config: TrackingConfig) {
             if (fix != null && movingAt(fix)) {
                 startMoving((fix.speed ?: 0f) >= config.vehicleSpeed, at)
             } else {
+                // A good fix says better where the device rests than a coarse one; nothing is sent for it.
+                if (fix != null && s.position?.let { it.accuracy >= config.sufficientAccuracy } == true) {
+                    s = s.copy(position = fix.position)
+                }
                 rest(at)
             }
         }
