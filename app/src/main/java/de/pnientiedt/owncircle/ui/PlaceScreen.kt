@@ -89,6 +89,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import de.pnientiedt.owncircle.R
 import de.pnientiedt.owncircle.account.SignInMethod
@@ -108,7 +109,7 @@ import kotlin.math.roundToInt
 
 /** Where the sheet starts; with suggestions it takes more of the screen and leaves less of the map. */
 private val SHEET_TOP = 372.dp
-private val SHEET_TOP_MORE = 205.dp
+private val SHEET_TOP_MORE = 202.dp
 
 /** At most this much of a low screen stays to the map. */
 private const val MAP_SHARE = 0.45f
@@ -292,7 +293,7 @@ private fun Hits(hits: List<SearchHit>, choose: (SearchHit) -> Unit) {
     Column {
         Text(
             pluralStringResource(R.plurals.search_hits, hits.size, hits.size),
-            Modifier.padding(bottom = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
             style = OwnType.titel.copy(fontSize = 24.sp),
         )
         hits.forEachIndexed { index, hit ->
@@ -303,8 +304,8 @@ private fun Hits(hits: List<SearchHit>, choose: (SearchHit) -> Unit) {
                 leading = {
                     Icon(painterResource(R.drawable.ic_place_pin), null, Modifier.size(22.dp), tint = colors.leise)
                 },
+                modifier = Modifier.heightIn(min = 64.dp),
                 onClick = { choose(hit) },
-                space = 10.dp,
             )
         }
     }
@@ -386,12 +387,20 @@ private fun Settings(model: PlacesViewModel, draft: Draft, color: Color, signIn:
     val colors = LocalOwnColors.current
     val small = OwnType.klein.copy(fontWeight = FontWeight.SemiBold)
     var choosing by rememberSaveable(draft.id) { mutableStateOf(false) }
-    Column(Modifier.padding(bottom = 14.dp), Arrangement.spacedBy(14.dp)) {
-        Text(
-            stringResource(if (model.isNew(draft)) R.string.new_place else R.string.place_edit),
-            style = OwnType.titel.copy(fontSize = 24.sp),
-        )
-        draft.origin?.let { Whose(it) }
+    // As drawn: 14 between the parts, less where whose position it is or suggestions need the room.
+    val gap = when {
+        draft.suggestions.isNotEmpty() -> 8.dp
+        draft.origin != null -> 12.dp
+        else -> 14.dp
+    }
+    Column(Modifier.padding(bottom = 14.dp), Arrangement.spacedBy(gap)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                stringResource(if (model.isNew(draft)) R.string.new_place else R.string.place_edit),
+                style = OwnType.titel.copy(fontSize = 24.sp, lineHeight = 1.35.em),
+            )
+            draft.origin?.let { Whose(it) }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
             SymbolButton(draft.symbol, color) { choosing = true }
             Field(
@@ -519,6 +528,7 @@ private fun Remember(model: PlacesViewModel, draft: Draft) {
             stringResource(R.string.no_wifi_yet),
             detail = stringResource(R.string.no_wifi_yet_hint),
             leading = { Icon(painterResource(R.drawable.ic_wifi), null, Modifier.size(24.dp)) },
+            space = 0.dp,
         )
     }
     CardLine()
@@ -530,14 +540,19 @@ private fun Suggestions(model: PlacesViewModel, draft: Draft) {
     val small = OwnType.klein.copy(fontWeight = FontWeight.Normal)
     Text(
         pluralStringResource(R.plurals.wifi_missing, draft.suggestions.size, draft.suggestions.size),
-        style = OwnType.abschnitt.copy(fontSize = 17.sp),
+        style = OwnType.abschnitt.copy(fontSize = 17.sp, lineHeight = 1.35.em),
     )
-    Text(stringResource(R.string.wifi_why), Modifier.padding(top = 2.dp, bottom = 12.dp), style = small, color = colors.leise)
-    CardLine()
+    Text(
+        stringResource(R.string.wifi_why),
+        Modifier.padding(top = 2.dp, bottom = 8.dp),
+        style = small.copy(lineHeight = 18.sp),
+        color = colors.leise,
+    )
     draft.suggestions.forEach { found ->
-        Suggestion(found, draft.choices[found.ssid]) { model.choose(found.ssid, it) }
         CardLine()
+        Suggestion(found, draft.choices[found.ssid]) { model.choose(found.ssid, it) }
     }
+    CardLine(Modifier.padding(vertical = 8.dp))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -545,7 +560,7 @@ private fun Suggestions(model: PlacesViewModel, draft: Draft) {
 private fun Suggestion(found: WifiSuggestion, choice: Boolean?, choose: (Boolean?) -> Unit) {
     val colors = LocalOwnColors.current
     val small = OwnType.klein.copy(fontWeight = FontWeight.Normal)
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.spacedBy(14.dp)) {
         Icon(painterResource(R.drawable.ic_wifi), null, Modifier.size(24.dp))
         Column(Modifier.weight(1f)) {
             Text(found.ssid, style = OwnType.text.copy(fontWeight = FontWeight.SemiBold))

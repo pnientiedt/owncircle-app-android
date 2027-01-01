@@ -154,6 +154,14 @@ class DayViewModel(
         request.value = Request(target, 0)
     }
 
+    /** The places changed: what is shown is asked for again when the view returns. */
+    fun outdated() {
+        if (day == null) return
+        // Like a running day, and without the pause between two requests.
+        running = true
+        askedAt = null
+    }
+
     /** While the day view is visible. */
     suspend fun watch() = request.collectLatest { current ->
         if (current == null) return@collectLatest

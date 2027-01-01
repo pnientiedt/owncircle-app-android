@@ -243,7 +243,10 @@ class PlaceScreenTest {
         backend.circle()
         compose.setContent { OwnTheme { PlaceScreen(model, style = null) } }
 
-        compose.onNodeWithText("At Anna, 4 min ago, accurate to 12 m").assertExists()
+        val whose = compose.onNodeWithText("At Anna, 4 min ago, accurate to 12 m").getUnclippedBoundsInRoot()
+        // As drawn: close under the title.
+        val title = compose.onNodeWithText("New place").getUnclippedBoundsInRoot()
+        assertEquals(2f, (whose.top - title.bottom).value, 0.6f)
     }
 
     private fun searchFor(text: String) {

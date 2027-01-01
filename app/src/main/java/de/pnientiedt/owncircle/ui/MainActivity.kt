@@ -344,7 +344,12 @@ class MainActivity : ComponentActivity() {
                         map.styles,
                         back = history::close,
                         signIn = rememberSignIn(graph.session, history, ::startOver) { history.retry() },
-                        savePlace = startPlace(history.open?.circleId)?.let { start -> { lat, lon -> start(lat, lon, null) } },
+                        savePlace = startPlace(history.open?.circleId)?.let { start ->
+                            { lat, lon ->
+                                history.outdated()
+                                start(lat, lon, null)
+                            }
+                        },
                     )
                 } else MapScreen(
                     map,

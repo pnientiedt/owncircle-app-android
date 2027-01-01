@@ -190,8 +190,16 @@ class PlacesViewModel(
 
     /** The map follows the size of the circle. */
     fun radius(meters: Double) {
-        draft = draft?.copy(radius = meters, scale = metersPerDp(meters))
+        val current = draft ?: return
+        // A map that shows more than the circle needs, such as the overview, stays as far out.
+        val wider = current.scale > fitting(current, current.radius) * 1.01
+        val scale = fitting(current, meters)
+        draft = current.copy(radius = meters, scale = if (wider) maxOf(current.scale, scale) else scale)
     }
+
+    /** The scale at which a circle of [meters] is drawn: smaller where suggestions take room. */
+    private fun fitting(draft: Draft, meters: Double) =
+        if (draft.suggestions.isEmpty()) metersPerDp(meters) else maxOf(metersPerDp(meters), meters / SMALL_CIRCLE_DP)
 
     /** What to do with a suggested network once saved; null: nothing. */
     fun choose(ssid: String, add: Boolean?) {
@@ -221,7 +229,7 @@ class PlacesViewModel(
         val current = draft ?: return
         searches++
         found = null
-        draft = current.copy(lat = hit.lat, lon = hit.lon, origin = null, scale = metersPerDp(current.radius))
+        draft = current.copy(lat = hit.lat, lon = hit.lon, origin = null, scale = fitting(current, current.radius))
     }
 
     fun clearSearch() {
@@ -263,7 +271,7 @@ class PlacesViewModel(
             suggestions = if (place.wifis.isEmpty()) place.suggestions else emptyList(),
         ).let {
             // Suggestions take the room of the map.
-            if (it.suggestions.isEmpty()) it else it.copy(scale = maxOf(it.scale, it.radius / SMALL_CIRCLE_DP))
+            it.copy(scale = fitting(it, it.radius))
         }
     }
 

@@ -116,7 +116,8 @@ fun LeadRow(
         modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .heightIn(min = 60.dp)
+            // A row with a hint is higher, as drawn.
+            .heightIn(min = if (badge == null) 60.dp else 68.dp)
             .padding(vertical = space),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -129,7 +130,8 @@ fun LeadRow(
                 if (!detail.isNullOrEmpty()) Text(detail, style = small, color = LocalOwnColors.current.leise)
             } else {
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Modifier.padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -137,8 +139,8 @@ fun LeadRow(
                     Surface(shape = CircleShape, color = LocalOwnColors.current.grund) {
                         Text(
                             badge,
-                            Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                            style = small.copy(fontWeight = FontWeight.Bold),
+                            Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            style = small.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp),
                         )
                     }
                 }

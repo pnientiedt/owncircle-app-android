@@ -234,6 +234,25 @@ class PlacesViewModelTest {
     }
 
     @Test
+    fun `the radius keeps the overview and the smaller scale of the suggestions`() = runBlocking {
+        fix = null
+        val far = model(Places.home("a").copy(lat = Places.LAT + 0.1), Places.home("b"))
+        far.startNewPlace()
+        val overview = far.draft!!.scale
+        far.radius(300.0)
+        assertEquals(overview, far.draft!!.scale, 1e-9)
+
+        backend.circles.clear()
+        val model = model(suggested.copy(radius = 150.0))
+        model.edit(model.places.single())
+        model.radius(300.0)
+        assertEquals(5.0, model.draft!!.scale, 1e-9)
+        // and back with the circle
+        model.radius(150.0)
+        assertEquals(2.5, model.draft!!.scale, 1e-9)
+    }
+
+    @Test
     fun `without a choice nothing of the suggestions is sent`() = runBlocking {
         wifi = null
         val model = model(suggested)

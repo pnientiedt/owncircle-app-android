@@ -80,6 +80,22 @@ class DayViewModelTest {
     }
 
     @Test
+    fun `an outdated day is asked for again when the view returns, even a past one`() = runTest {
+        day("b", today.minusDays(1))
+        day("b", today)
+        show()
+        model.date(today.minusDays(1))
+        val first = watch()
+        first.cancel()
+        backend.dayCalls.clear()
+
+        model.outdated()
+        watch()
+
+        assertEquals(listOf("b/2026-12-26"), backend.dayCalls)
+    }
+
+    @Test
     fun `others can be looked at 29 days back, oneself any day`() = runTest {
         show()
         watch()
