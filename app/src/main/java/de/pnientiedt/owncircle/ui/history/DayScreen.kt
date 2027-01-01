@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -117,6 +118,8 @@ fun DayScreen(
     styles: MapStyles?,
     back: () -> Unit,
     signIn: (SignInMethod) -> Unit = {},
+    /** Makes a place of a stay; null while that cannot be done. */
+    savePlace: ((lat: Double, lon: Double) -> Unit)? = null,
     map: DayMapSlot = { content, free, zoom, failed, modifier -> NativeDayMap(content, free, zoom, failed, modifier) },
 ) {
     val target = model.open ?: return
@@ -189,7 +192,7 @@ fun DayScreen(
                 } else {
                     day.segments.forEach { segment ->
                         item("segment-${segment.from}-${segment.kind}") {
-                            Entry(model, day, segment, color, title(segment))
+                            Entry(model, day, segment, color, title(segment), savePlace)
                         }
                     }
                 }
@@ -376,7 +379,14 @@ private fun summary(segments: List<Segment>): String {
 }
 
 @Composable
-private fun Entry(model: DayViewModel, day: Day, segment: Segment, person: Int, title: String) {
+private fun Entry(
+    model: DayViewModel,
+    day: Day,
+    segment: Segment,
+    person: Int,
+    title: String,
+    savePlace: ((Double, Double) -> Unit)?,
+) {
     val context = LocalContext.current
     val colors = LocalOwnColors.current
     val past = LocalDate.parse(day.date) < model.today()
@@ -416,27 +426,41 @@ private fun Entry(model: DayViewModel, day: Day, segment: Segment, person: Int, 
         color = if (chosen) colors.flaeche else Color.Transparent,
         contentColor = colors.text,
     ) {
-        Row(
-            Modifier.heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(time, Modifier.width(timeWidth), style = SMALL, color = colors.leise)
-            Box(Modifier.width(14.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.size(if (segment.kind == "trip") 4.dp else 14.dp, 14.dp).background(dot, CircleShape),
-                )
-            }
-            val bold = OwnType.text.copy(fontWeight = FontWeight.SemiBold)
-            // With large text there is no room for both side by side.
-            if (large) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = bold)
+        Column {
+            Row(
+                Modifier.heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(time, Modifier.width(timeWidth), style = SMALL, color = colors.leise)
+                Box(Modifier.width(14.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(if (segment.kind == "trip") 4.dp else 14.dp, 14.dp).background(dot, CircleShape),
+                    )
+                }
+                val bold = OwnType.text.copy(fontWeight = FontWeight.SemiBold)
+                // With large text there is no room for both side by side.
+                if (large) {
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = bold)
+                        Text(detail, style = SMALL, color = colors.leise)
+                    }
+                } else {
+                    Text(title, Modifier.weight(1f), style = bold)
                     Text(detail, style = SMALL, color = colors.leise)
                 }
-            } else {
-                Text(title, Modifier.weight(1f), style = bold)
-                Text(detail, style = SMALL, color = colors.leise)
+            }
+            val lat = segment.lat
+            val lon = segment.lon
+            if (chosen && savePlace != null && segment.kind == "stay" && segment.placeId == null && lat != null && lon != null) {
+                TextButton(
+                    { savePlace(lat, lon) },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    colors = ButtonDefaults.textButtonColors(contentColor = colors.link),
+                ) {
+                    Icon(painterResource(R.drawable.ic_place_pin), null, Modifier.padding(end = 8.dp).size(18.dp))
+                    Text(stringResource(R.string.save_as_place), style = OwnType.knopf)
+                }
             }
         }
     }

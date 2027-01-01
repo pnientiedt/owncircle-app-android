@@ -50,6 +50,7 @@ import de.pnientiedt.owncircle.api.Circle
 import de.pnientiedt.owncircle.api.Invitation
 import de.pnientiedt.owncircle.api.Member
 import de.pnientiedt.owncircle.api.MemberState
+import de.pnientiedt.owncircle.domain.GeoPoint
 import de.pnientiedt.owncircle.domain.PersonState
 import de.pnientiedt.owncircle.domain.PlaceIcon
 import de.pnientiedt.owncircle.domain.personState
@@ -174,7 +175,11 @@ private fun Home(
                 places?.let {
                     {
                         TextAction(stringResource(R.string.new_place), R.drawable.ic_plus) {
-                            if (!places.busy) places.act { places.startNewPlace(circle.id, circle.places) }
+                            val around = model.states.values.mapNotNull { state ->
+                                val lat = state.latitude ?: return@mapNotNull null
+                                state.longitude?.let { GeoPoint(lat, it) }
+                            }
+                            if (!places.busy) places.act { places.startNewPlace(circle.id, circle.places, around) }
                         }
                     }
                 },
@@ -250,6 +255,7 @@ private fun Places(circle: Circle, model: PlacesViewModel?) {
         circle.places.homeFirst().forEachIndexed { index, place ->
             if (index > 0) CardLine()
             val symbol = PlaceIcon.of(place.icon, place.home)
+            val found = place.suggestions.size.takeIf { place.wifis.isEmpty() && it > 0 }
             val networks = if (place.wifis.isEmpty()) {
                 stringResource(R.string.no_wifi)
             } else {
@@ -259,7 +265,12 @@ private fun Places(circle: Circle, model: PlacesViewModel?) {
                 place.name,
                 symbol.drawable,
                 colors.place(place.color),
-                detail = stringResource(R.string.place_detail, place.radius.roundToInt(), networks),
+                detail = if (found == null) {
+                    stringResource(R.string.place_detail, place.radius.roundToInt(), networks)
+                } else {
+                    stringResource(R.string.meters, place.radius.roundToInt())
+                },
+                badge = found?.let { pluralStringResource(R.plurals.wifi_missing, it, it) },
                 iconLabel = stringResource(symbol.title),
                 trailing = { Forward() },
                 onClick = model?.let { { it.edit(circle.id, circle.places, place) } },

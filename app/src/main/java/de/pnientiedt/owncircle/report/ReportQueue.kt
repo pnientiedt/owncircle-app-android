@@ -36,6 +36,7 @@ class ReportQueue(context: Context, private val limit: Int, private val battery:
             sharing = report.sharing,
             placesSince = report.placesSince.takeIf { report.placesCause != null },
             placesCause = report.placesCause.takeIf { report.placesSince != null },
+            wifi = report.wifi,
         )
         val values = ContentValues().apply {
             put("id", dto.id)

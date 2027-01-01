@@ -3,6 +3,7 @@ package de.pnientiedt.owncircle.api
 import de.pnientiedt.owncircle.tracking.Place
 import de.pnientiedt.owncircle.tracking.PlacesCause
 import de.pnientiedt.owncircle.tracking.PlaceWifi
+import de.pnientiedt.owncircle.tracking.WifiId
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 
@@ -20,6 +21,8 @@ data class ReportDto(
     // Left out, not sent as null, if unknown.
     @EncodeDefault(EncodeDefault.Mode.NEVER) val placesSince: Long? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val placesCause: PlacesCause? = null,
+    // For the suggestions of a place without wifi; the server keeps it out of the history.
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val wifi: WifiId? = null,
 )
 
 @Serializable data class ReportsBody(val reports: List<ReportDto>)
@@ -88,8 +91,8 @@ data class Me(
 
 @Serializable data class Person(val personId: String, val name: String, val nameChosen: Boolean, val email: String)
 
-/** [color]: the number in the palette of the design system. */
-@Serializable data class Member(val personId: String, val name: String, val color: Int = 0)
+/** [color]: the number in the palette of the design system. [history]: whether others may see it. */
+@Serializable data class Member(val personId: String, val name: String, val color: Int = 0, val history: Boolean = false)
 
 @Serializable data class StateReply(val members: List<MemberState>)
 
@@ -232,7 +235,16 @@ data class PlaceInput(
     val wifis: List<PlaceWifi>,
     // Left out unless newly chosen: the server keeps the one it has.
     @EncodeDefault(EncodeDefault.Mode.NEVER) val icon: String? = null,
+    /** Suggested networks nobody wants to be offered for this place again. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val ignoreWifis: List<String> = emptyList(),
 )
+
+@Serializable data class SearchBody(val query: String, val language: String)
+
+/** A hit of the address search: [detail] is the town and the part of it. */
+@Serializable data class SearchHit(val name: String, val detail: String, val lat: Double, val lon: Double)
+
+@Serializable data class SearchReply(val results: List<SearchHit> = emptyList())
 
 @Serializable data class NameBody(val name: String)
 @Serializable data class EmailBody(val email: String)

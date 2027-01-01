@@ -41,6 +41,7 @@ import de.pnientiedt.owncircle.api.MemberState
 import de.pnientiedt.owncircle.noHandOver
 import de.pnientiedt.owncircle.tracking.Fix
 import de.pnientiedt.owncircle.tracking.PlaceWifi
+import de.pnientiedt.owncircle.tracking.WifiSuggestion
 import de.pnientiedt.owncircle.tracking.Places
 import de.pnientiedt.owncircle.ui.parts.OwnDialog
 import de.pnientiedt.owncircle.ui.theme.OwnTheme
@@ -142,6 +143,20 @@ class CircleScreenTest {
     }
 
     @Test
+    fun `a place without wifi says when some have been found`() {
+        family()
+        backend.circles.replaceAll { circle ->
+            circle.copy(places = circle.places.map {
+                if (it.id == "work") it.copy(suggestions = listOf(WifiSuggestion("Guest-Net", listOf("cc"), 3, 5))) else it
+            })
+        }
+        show()
+
+        scrollTo("No Wi-Fi yet, 1 found")
+        compose.onNodeWithText("150 m", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
     fun `a tap on a place opens it, and a new place starts where one stands`() {
         family()
         show()
@@ -156,15 +171,15 @@ class CircleScreenTest {
     }
 
     @Test
-    fun `without a good position the page says why there is no new place`() {
+    fun `without a good position a new place starts with the people and places of the circle`() {
         family()
         fix = null
         show()
 
         tap("New place")
 
-        assertNull(places.draft)
-        scrollTo("No accurate position yet")
+        // Between the places at 10 and the people at 1.
+        assertEquals(5.5, places.draft!!.lat, 1e-9)
     }
 
     @Test

@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -86,6 +87,7 @@ fun MapScreen(
     openCircle: () -> Unit,
     signIn: (SignInMethod) -> Unit = {},
     openDay: (String) -> Unit = {},
+    createHere: (MemberState) -> Unit = {},
     map: MapSlot = { content, camera, failed, modifier -> NativeMap(content, camera, failed, modifier) },
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -123,6 +125,9 @@ fun MapScreen(
     var headHeight by remember { mutableStateOf(0.dp) }
     // The head with a notice or message below it covers the map further down.
     val top = with(density) { WindowInsets.safeDrawing.getTop(this).toDp() } + maxOf(HEAD_HEIGHT, headHeight + HEAD_SPACE)
+    // Only somebody with a marker has a card.
+    val picked = members.firstOrNull { it.personId == model.picked && marker(it, 0, now, context) != null }
+    if (picked != null) BackHandler { model.picked = null }
     val content = style?.let { chosen ->
         val persons = inCircleOrder(members, circle?.members.orEmpty().map { it.personId }, { it.personId }, { it.name })
             .mapNotNull { marker(it, colorOf[it.personId] ?: 0, now, context) }
@@ -139,6 +144,8 @@ fun MapScreen(
                     ?.let { MapWay(colorOf[member.personId] ?: 0, it) }
             },
             covered = Covered(top.value.roundToInt(), ceil(sheetHeight.value).toInt()),
+            picked = picked?.personId,
+            pick = { model.picked = it },
         )
     }
     val sheet = model.circles?.isEmpty() == true || members.isNotEmpty()
@@ -188,7 +195,7 @@ fun MapScreen(
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.End,
         ) {
-            if (content != null && !failed) {
+            if (content != null && !failed && picked == null) {
                 RoundButton(
                     R.drawable.ic_all,
                     stringResource(R.string.show_all),
@@ -197,7 +204,22 @@ fun MapScreen(
                     floating = true,
                 ) { camera = Camera(camera.request + 1) }
             }
-            if (sheet) {
+            if (picked != null) {
+                val id = picked.personId
+                PersonCard(
+                    picked,
+                    colorOf[id] ?: 0,
+                    now,
+                    // The history of others only with their consent.
+                    history = id == model.self || circle?.members?.any { it.personId == id && it.history } == true,
+                    close = { model.picked = null },
+                    openDay = { openDay(id) },
+                    createHere = { createHere(picked) },
+                    modifier = Modifier
+                        .heightIn(max = this@BoxWithConstraints.maxHeight * 0.7f)
+                        .onSizeChanged { sheetHeight = with(density) { it.height.toDp() } },
+                )
+            } else if (sheet) {
                 Surface(
                     Modifier
                         .fillMaxWidth()

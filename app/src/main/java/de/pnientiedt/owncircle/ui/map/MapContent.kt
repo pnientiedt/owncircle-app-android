@@ -45,6 +45,10 @@ data class MapContent(
     val places: List<MapPlace>,
     val ways: List<MapWay> = emptyList(),
     val covered: Covered = Covered(),
+    /** The tapped person, whose accuracy is outlined. */
+    val picked: String? = null,
+    /** A person was tapped. */
+    val pick: (String) -> Unit = {},
 )
 
 /** A new [request] moves the map so that all persons fit. */

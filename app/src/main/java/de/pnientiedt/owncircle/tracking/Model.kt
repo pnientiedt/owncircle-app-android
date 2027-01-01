@@ -6,6 +6,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class PlaceWifi(val ssid: String, val bssids: List<String>)
 
+/** A wifi seen at a place that has none; who saw it is not known. */
+@Serializable
+data class WifiSuggestion(val ssid: String, val bssids: List<String>, val days: Int, val lastSeen: Long)
+
 @Serializable
 data class Place(
     val id: String,
@@ -20,6 +24,8 @@ data class Place(
     val color: Int = 0,
     /** The chosen symbol as the server has it, possibly one this version does not know. */
     val icon: String? = null,
+    /** Only for the screens; the tracking never acts on them. */
+    val suggestions: List<WifiSuggestion> = emptyList(),
 )
 
 @Serializable
@@ -86,6 +92,8 @@ sealed interface Effect {
         /** Since when exactly these places apply, and why; both unknown for a state from before 0.4.0. */
         val placesSince: Long? = null,
         val placesCause: PlacesCause? = null,
+        /** The connected wifi, to be suggested for a place of [placeIds] that has none. */
+        val wifi: WifiId? = null,
     ) : Effect
     data class LearnBssid(val place: Place, val wifi: WifiId) : Effect
     data class SetTimer(val at: Long?) : Effect
@@ -124,4 +132,8 @@ data class TrackingState(
     val sensorCheckedAt: Long? = null,
     /** When to check for a movement told during the pause after the last check. */
     val sensorDueAt: Long? = null,
+    /** The wifis already sent for a place today, as "place id, line break, network name". */
+    val sentWifis: Set<String> = emptySet(),
+    /** The day [sentWifis] are of, counted from 1970 in UTC. */
+    val sentDay: Long = 0,
 )

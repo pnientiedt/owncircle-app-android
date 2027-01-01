@@ -18,7 +18,7 @@
     <string name="reload">Reload</string>
     <string name="invitation">%2$s invites you to \"%1$s\".</string>
     <string name="notice_title">Before you start</string>
-    <string name="notice_text">OwnCircle collects your location, even when the app is closed. The members of your circle see your current location. The history of your locations is kept without time limit, until you delete your data.</string>
+    <string name="notice_text">OwnCircle collects your location, even when the app is closed. The members of your circle see your current location. The history of your locations is kept without time limit, until you delete your data. Addresses you search for are looked up at Nominatim (OpenStreetMap). At places without a saved Wi-Fi your phone also sends the name and identifier of the connected Wi-Fi; your circle can see it for 30 days.</string>
     <string name="location_text">OwnCircle needs your precise location to recognise where you are.</string>
     <string name="background_text">Choose \"Allow all the time\" so that sharing keeps working while the app is closed.</string>
     <string name="activity_text">Recognising movement saves battery: GPS only runs while you move.</string>
@@ -336,4 +336,49 @@
     <string name="sign_up_again">Try again</string>
     <string name="welcome_name_visible">This is how your circle sees you, also in a paired ioBroker.</string>
     <string name="own_circle_text">Give your circle a name. You can invite the others afterwards.</string>
+    <string name="search_address">Search address</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_source">Search: Nominatim, © OpenStreetMap</string>
+    <string name="search_more">Not there? Add the town or move the map.</string>
+    <string name="search_none">Nothing found</string>
+    <string name="search_none_text">Add the town or move the map.</string>
+    <string name="search_busy">Search is busy</string>
+    <string name="search_busy_text">Try again in a moment or move the map.</string>
+    <string name="search_down">Search is unavailable</string>
+    <string name="search_down_text">Move the map or try again in a moment.</string>
+    <string name="move_hint">Move the map until the pin fits</string>
+    <string name="place_name_example">For example Grandparents</string>
+    <string name="remember_wifi">Remember Wi-Fi “%1$s”</string>
+    <string name="no_wifi_yet">No Wi-Fi yet</string>
+    <string name="no_wifi_yet_hint">We suggest one as soon as somebody there was connected</string>
+    <string name="wifi_why">With a Wi-Fi, arrival is detected within seconds.</string>
+    <string name="seen_today">today</string>
+    <string name="seen_yesterday">yesterday</string>
+    <string name="seen_on">on %1$s</string>
+    <string name="ignore">Ignore</string>
+    <string name="undo">Undo</string>
+    <string name="will_add">Will be added when you save</string>
+    <string name="will_ignore">Will be ignored when you save</string>
+    <string name="wifi_action">%1$s: %2$s</string>
+    <string name="at_person">At %1$s</string>
+    <string name="accurate_to">accurate to %1$d m</string>
+    <plurals name="search_hits">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+    <plurals name="wifi_missing">
+        <item quantity="one">No Wi-Fi yet, %d found</item>
+        <item quantity="other">No Wi-Fi yet, %d found</item>
+    </plurals>
+    <plurals name="wifi_seen">
+        <item quantity="one">On %1$d day, last %2$s</item>
+        <item quantity="other">On %1$d days, last %2$s</item>
+    </plurals>
+    <string name="close">Close</string>
+    <string name="create_here">Create place here</string>
+    <string name="history">History</string>
+    <string name="save_as_place">Save as place</string>
+    <string name="hint_old">This position is old. You can move the spot in the next step.</string>
+    <string name="hint_rough">This position is inaccurate. You can move the spot in the next step.</string>
+    <string name="hint_both">This position is old and inaccurate. You can move the spot in the next step.</string>
 </resources>

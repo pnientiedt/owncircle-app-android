@@ -53,6 +53,9 @@ class MapViewModel(
     var stylesAsked by mutableStateOf(false)
         private set
 
+    /** The person tapped on the map, whose card is shown. */
+    var picked by mutableStateOf<String?>(null)
+
     /** The segments of today by person. */
     var today by mutableStateOf(emptyMap<String, List<Segment>>())
         private set
@@ -77,6 +80,7 @@ class MapViewModel(
     }
 
     fun select(id: String) {
+        picked = null
         preferences.edit { putString("circle", id) }
         _selected.value = id
     }
@@ -126,6 +130,7 @@ class MapViewModel(
         live.forget(id)
         if (_selected.value != id) return
         circle = null
+        picked = null
         today = emptyMap()
         trails = emptyMap()
         todayOf = null

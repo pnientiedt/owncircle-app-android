@@ -18,7 +18,7 @@
     <string name="reload">Neu laden</string>
     <string name="invitation">%2$s lädt dich in „%1$s“ ein.</string>
     <string name="notice_title">Bevor es losgeht</string>
-    <string name="notice_text">OwnCircle erfasst deinen Standort, auch wenn die App geschlossen ist. Die Mitglieder deines Circles sehen deinen aktuellen Standort. Der Verlauf deiner Standorte wird unbefristet gespeichert, bis du deine Daten löschst.</string>
+    <string name="notice_text">OwnCircle erfasst deinen Standort, auch wenn die App geschlossen ist. Die Mitglieder deines Circles sehen deinen aktuellen Standort. Der Verlauf deiner Standorte wird unbefristet gespeichert, bis du deine Daten löschst. Gesuchte Adressen werden bei Nominatim (OpenStreetMap) nachgeschlagen. An Orten ohne gespeichertes WLAN sendet dein Handy außerdem Name und Kennung des verbundenen WLANs; dein Circle sieht sie 30 Tage lang.</string>
     <string name="location_text">OwnCircle braucht deinen genauen Standort, um zu erkennen, wo du bist.</string>
     <string name="background_text">Wähle „Immer zulassen“, damit das Teilen auch bei geschlossener App funktioniert.</string>
     <string name="activity_text">Die Bewegungserkennung spart Akku: GPS läuft nur, während du dich bewegst.</string>
@@ -336,4 +336,49 @@
     <string name="sign_up_again">Noch einmal versuchen</string>
     <string name="welcome_name_visible">So sieht dich dein Circle, auch in einem gekoppelten ioBroker.</string>
     <string name="own_circle_text">Gib deinem Circle einen Namen. Die anderen lädst du danach ein.</string>
+    <string name="search_address">Adresse suchen</string>
+    <string name="search_clear">Suche leeren</string>
+    <string name="search_source">Suche: Nominatim, © OpenStreetMap</string>
+    <string name="search_more">Nicht dabei? Gib auch den Ort ein oder verschiebe die Karte.</string>
+    <string name="search_none">Kein Treffer</string>
+    <string name="search_none_text">Gib auch den Ort ein oder verschiebe die Karte.</string>
+    <string name="search_busy">Suche gerade ausgelastet</string>
+    <string name="search_busy_text">Versuch es gleich noch einmal oder verschiebe die Karte.</string>
+    <string name="search_down">Suche gerade nicht erreichbar</string>
+    <string name="search_down_text">Verschiebe die Karte oder versuch es gleich noch einmal.</string>
+    <string name="move_hint">Karte verschieben, bis die Nadel passt</string>
+    <string name="place_name_example">Zum Beispiel Großeltern</string>
+    <string name="remember_wifi">WLAN „%1$s“ merken</string>
+    <string name="no_wifi_yet">Noch kein WLAN</string>
+    <string name="no_wifi_yet_hint">Wir schlagen eines vor, sobald jemand dort verbunden war</string>
+    <string name="wifi_why">Mit einem WLAN wird die Ankunft in Sekunden erkannt.</string>
+    <string name="seen_today">heute</string>
+    <string name="seen_yesterday">gestern</string>
+    <string name="seen_on">am %1$s</string>
+    <string name="ignore">Ignorieren</string>
+    <string name="undo">Rückgängig</string>
+    <string name="will_add">Wird beim Speichern hinzugefügt</string>
+    <string name="will_ignore">Wird beim Speichern ignoriert</string>
+    <string name="wifi_action">%1$s: %2$s</string>
+    <string name="at_person">Bei %1$s</string>
+    <string name="accurate_to">auf %1$d m genau</string>
+    <plurals name="search_hits">
+        <item quantity="one">%d Treffer</item>
+        <item quantity="other">%d Treffer</item>
+    </plurals>
+    <plurals name="wifi_missing">
+        <item quantity="one">WLAN fehlt, %d gefunden</item>
+        <item quantity="other">WLAN fehlt, %d gefunden</item>
+    </plurals>
+    <plurals name="wifi_seen">
+        <item quantity="one">An %1$d Tag, zuletzt %2$s</item>
+        <item quantity="other">An %1$d Tagen, zuletzt %2$s</item>
+    </plurals>
+    <string name="close">Schließen</string>
+    <string name="create_here">Ort hier anlegen</string>
+    <string name="history">Verlauf</string>
+    <string name="save_as_place">Als Ort speichern</string>
+    <string name="hint_old">Die Position ist alt. Du kannst die Stelle im nächsten Schritt verschieben.</string>
+    <string name="hint_rough">Die Position ist ungenau. Du kannst die Stelle im nächsten Schritt verschieben.</string>
+    <string name="hint_both">Die Position ist alt und ungenau. Du kannst die Stelle im nächsten Schritt verschieben.</string>
 </resources>
