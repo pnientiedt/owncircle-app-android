@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui.history
 
+import androidx.compose.ui.layout.layout
 import de.pnientiedt.owncircle.ui.map.CreditText
 import de.pnientiedt.owncircle.ui.map.MAP_SOURCE
 import androidx.activity.compose.BackHandler
@@ -260,7 +261,7 @@ private fun Head(model: DayViewModel, target: DayTarget, name: String, back: () 
 @Composable
 private fun DateRow(model: DayViewModel, target: DayTarget, pick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp),
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RoundButton(
@@ -336,7 +337,7 @@ private fun Ring(
         val pin = pinnable?.pin()
         onDispose { pin?.release() }
     }
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(size), contentAlignment = Alignment.Center) {
             Surface(Modifier.fillMaxSize(0.76f).clip(CircleShape), color = LocalOwnColors.current.spur) {
                 if (content != null) {
@@ -361,13 +362,16 @@ private fun Ring(
                 Modifier.align(Alignment.BottomEnd).offset(10.dp, 2.dp), size = 44.dp,
             ) { model.full = true }
         }
-        Text(
-            MAP_SOURCE,
-            Modifier.padding(horizontal = 16.dp),
-            style = TINY,
-            color = LocalOwnColors.current.leise,
-            textAlign = TextAlign.Center,
-        )
+        // The list starts 20 below the ring, as drawn.
+        Box(Modifier.heightIn(min = 20.dp), contentAlignment = Alignment.Center) {
+            Text(
+                MAP_SOURCE,
+                Modifier.padding(horizontal = 16.dp),
+                style = TINY,
+                color = LocalOwnColors.current.leise,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -453,13 +457,23 @@ private fun Entry(
             val lat = segment.lat
             val lon = segment.lon
             if (chosen && savePlace != null && segment.kind == "stay" && segment.placeId == null && lat != null && lon != null) {
+                // As drawn: under the title, reaching 6 into the row above.
                 TextButton(
                     { savePlace(lat, lon) },
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    Modifier
+                        .layout { measurable, constraints ->
+                            val button = measurable.measure(constraints)
+                            val up = 6.dp.roundToPx()
+                            layout(button.width, button.height - up) { button.place(0, -up) }
+                        }
+                        // The column of the titles; large text takes the width it needs.
+                        .padding(start = if (large) 10.dp else timeWidth + 44.dp)
+                        .heightIn(min = 48.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = colors.link),
+                    contentPadding = PaddingValues(end = 12.dp),
                 ) {
-                    Icon(painterResource(R.drawable.ic_place_pin), null, Modifier.padding(end = 8.dp).size(18.dp))
-                    Text(stringResource(R.string.save_as_place), style = OwnType.knopf)
+                    Icon(painterResource(R.drawable.ic_place_pin), null, Modifier.padding(end = 6.dp).size(18.dp))
+                    Text(stringResource(R.string.save_as_place), style = OwnType.knopf.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
                 }
             }
         }

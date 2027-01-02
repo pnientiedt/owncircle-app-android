@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui.map
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -87,21 +88,35 @@ internal fun PersonCard(
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
             Arrangement.spacedBy(16.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 PersonRing(
                     member.name, color, personState(member, now), "${member.name}, $status",
                     heading = member.heading?.toFloat(),
                 )
                 Column(Modifier.weight(1f)) {
-                    Text(member.name, style = small.copy(fontWeight = FontWeight.SemiBold), color = colors.leise)
+                    Text(
+                        member.name, style = small.copy(fontWeight = FontWeight.SemiBold, lineHeight = 1.35.em),
+                        color = colors.leise,
+                    )
                     Text(status, style = OwnType.abschnitt.copy(lineHeight = 25.sp, letterSpacing = (-0.01).em))
                     val meta = listOfNotNull(
                         member.lastSeen?.let { ageText(now - it) },
                         member.accuracy?.let { stringResource(R.string.accurate_to, it.roundToInt()) },
                     )
-                    Text(meta.joinToString(" · "), style = small, color = colors.leise)
+                    Text(
+                        meta.joinToString(" · "), Modifier.padding(top = 2.dp),
+                        style = small.copy(lineHeight = 1.35.em), color = colors.leise,
+                    )
                 }
-                IconButton(close, Modifier.size(48.dp)) {
+                // As drawn, the button reaches 12 into the padding above and beside it.
+                IconButton(
+                    close,
+                    Modifier.align(Alignment.Top).layout { measurable, constraints ->
+                        val button = measurable.measure(constraints)
+                        val out = 12.dp.roundToPx()
+                        layout(button.width - out, button.height - out) { button.place(0, -out) }
+                    }.size(48.dp),
+                ) {
                     Icon(
                         painterResource(R.drawable.ic_close), stringResource(R.string.close), Modifier.size(20.dp),
                         tint = colors.leise,
@@ -110,7 +125,7 @@ internal fun PersonCard(
             }
             if (hint != null) {
                 Surface(shape = RoundedCornerShape(16.dp), color = colors.grund) {
-                    Text(stringResource(hint), Modifier.fillMaxWidth().padding(14.dp), style = small, color = colors.text)
+                    Text(stringResource(hint), Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), style = small, color = colors.text)
                 }
             }
             val createPossible = member.place == null && member.sharing

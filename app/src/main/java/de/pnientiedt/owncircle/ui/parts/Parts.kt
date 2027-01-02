@@ -82,20 +82,31 @@ fun SideButton(
 
 /** What is wrong, what to do about it and, where possible, the way there. */
 @Composable
-fun Notice(title: String, modifier: Modifier = Modifier, text: String? = null, onClick: (() -> Unit)? = null) {
+fun Notice(
+    title: String,
+    modifier: Modifier = Modifier,
+    text: String? = null,
+    onClick: (() -> Unit)? = null,
+    /** Smaller and lifted off, as drawn over the map. */
+    overMap: Boolean = false,
+) {
     val colors = LocalOwnColors.current
     Surface(
         modifier
             .fillMaxWidth()
             .testTag("notice")
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(if (overMap) 14.dp else 16.dp),
         color = colors.meldungGrund,
         contentColor = colors.meldungText,
+        shadowElevation = if (overMap) 4.dp else 0.dp,
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(Modifier.padding(horizontal = if (overMap) 14.dp else 16.dp, vertical = if (overMap) 12.dp else 14.dp)) {
             Text(title, style = OwnType.knopf.copy(lineHeight = 1.35.em))
-            if (text != null) Text(text, style = OwnType.text.copy(lineHeight = 1.35.em))
+            if (text != null) {
+                val small = OwnType.klein.copy(fontWeight = FontWeight.Normal)
+                Text(text, style = if (overMap) small else OwnType.text.copy(lineHeight = 1.35.em))
+            }
         }
     }
 }

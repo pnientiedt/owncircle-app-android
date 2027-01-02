@@ -117,6 +117,9 @@ class MainActivityTest {
 
             compose.await(hasText("Street 12"))
             compose.onNodeWithText("New place").assertDoesNotExist()
+            // A place may have been made: the day is asked for again.
+            compose.waitForIdle()
+            assertEquals(2, backend.dayCalls.size)
         }
         assertEquals(emptyList<String>(), backend.calls)
     }

@@ -116,7 +116,7 @@ private const val MAP_SHARE = 0.45f
 
 /** The pin points at a spot this far above the sheet. */
 private val ABOVE_SHEET = 140.dp
-private val ABOVE_SHEET_MORE = 52.dp
+private val ABOVE_SHEET_MORE = 49.dp
 private val LEAST_CENTRE = 100.dp
 
 /** The corners of the sheet, behind which the map goes on. */
@@ -227,8 +227,9 @@ private fun Top(model: PlacesViewModel, found: Search?) {
         if (notice != null) {
             Notice(
                 stringResource(notice.first),
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                Modifier.padding(start = 2.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 text = stringResource(notice.second),
+                overMap = true,
             )
         }
         if (found == Search.Running) {
@@ -393,6 +394,8 @@ private fun Settings(model: PlacesViewModel, draft: Draft, color: Color, signIn:
         draft.origin != null -> 12.dp
         else -> 14.dp
     }
+    // With suggestions the field and the radius sit 1 lower each, as drawn.
+    val lower = if (draft.suggestions.isNotEmpty()) 1.dp else 0.dp
     Column(Modifier.padding(bottom = 14.dp), Arrangement.spacedBy(gap)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -401,7 +404,9 @@ private fun Settings(model: PlacesViewModel, draft: Draft, color: Color, signIn:
             )
             draft.origin?.let { Whose(it) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
+        Row(
+            Modifier.padding(top = lower), Arrangement.spacedBy(12.dp), Alignment.Bottom,
+        ) {
             SymbolButton(draft.symbol, color) { choosing = true }
             Field(
                 stringResource(R.string.place_name),
@@ -415,7 +420,7 @@ private fun Settings(model: PlacesViewModel, draft: Draft, color: Color, signIn:
             // The draft of the moment of the tap, not of when the sheet opened
             SymbolSheet(draft.symbol, color, { model.draft = model.draft?.copy(picked = it) }) { choosing = false }
         }
-        Column {
+        Column(Modifier.padding(top = lower)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 Text(stringResource(R.string.radius_label), style = small, color = colors.leise)
                 Text(stringResource(R.string.meters, draft.radius.roundToInt()), style = small)
@@ -482,7 +487,7 @@ private fun Whose(origin: Origin) {
     )
     Text(
         parts.joinToString(", "),
-        style = OwnType.text.copy(fontSize = 14.sp, fontWeight = FontWeight.Normal),
+        style = OwnType.klein.copy(fontWeight = FontWeight.Normal, lineHeight = 19.sp),
         color = LocalOwnColors.current.leise,
     )
 }
@@ -552,7 +557,7 @@ private fun Suggestions(model: PlacesViewModel, draft: Draft) {
         CardLine()
         Suggestion(found, draft.choices[found.ssid]) { model.choose(found.ssid, it) }
     }
-    CardLine(Modifier.padding(vertical = 8.dp))
+    CardLine(Modifier.padding(vertical = 9.dp))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -599,7 +604,10 @@ private fun WifiAction(word: Int, ssid: String, color: Color, onClick: () -> Uni
         colors = ButtonDefaults.textButtonColors(contentColor = color),
         contentPadding = PaddingValues(0.dp),
     ) {
-        Text(action, Modifier.clearAndSetSemantics {}, style = OwnType.knopf.copy(fontSize = 14.sp))
+        Text(
+            action, Modifier.clearAndSetSemantics {},
+            style = OwnType.knopf.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+        )
     }
 }
 
