@@ -253,16 +253,56 @@ class MapStartTest {
     }
 
     @Test
-    fun `the map stays covered until it has something to show or there is nothing`() {
-        val empty = MapContent("style", emptyList(), emptyList())
+    fun `the map stays covered until it has a view, also when there is nothing to show`() {
+        val empty = MapContent("style", emptyList(), emptyList(), fresh = true)
 
-        assertEquals(true, mapHidden(framed = false, empty))
-        assertEquals(false, mapHidden(framed = true, empty))
-        assertEquals(false, mapHidden(framed = false, empty.copy(fresh = true)))
-        val place = empty.copy(places = listOf(MapPlace("Home", 0, 10.0, 20.0, 100.0)), fresh = true)
-        assertEquals(true, mapHidden(framed = false, place))
-        // Without persons the places give the view, but not while the persons may still come.
-        assertEquals(listOf(10.0 to 20.0), frameSpots(place))
-        assertEquals(emptyList<Pair<Double, Double>>(), frameSpots(place.copy(fresh = false)))
+        assertEquals(true, mapHidden(framed = false))
+        assertEquals(false, mapHidden(framed = true))
+        assertEquals(emptyList<Pair<Double, Double>>(), frameSpots(empty))
+    }
+
+    @Test
+    fun `without persons the places give the view, once no persons are to be waited for`() {
+        val place = MapContent("style", emptyList(), listOf(MapPlace("Home", 0, 10.0, 20.0, 100.0)))
+
+        assertEquals(emptyList<Pair<Double, Double>>(), frameSpots(place))
+        assertEquals(listOf(10.0 to 20.0), frameSpots(place.copy(fresh = true)))
+        assertEquals(listOf(10.0 to 20.0), frameSpots(place.copy(offline = true)))
+    }
+
+    @Test
+    fun `the map screen says so when there is no connection`() = runTest {
+        visit()
+        var last: MapContent? = null
+        val offline = backend().apply {
+            failure = java.io.IOException()
+            liveFailure = java.io.IOException()
+            todayFailure = java.io.IOException()
+        }
+        val model = model(offline)
+
+        compose.setContent {
+            OwnTheme {
+                MapScreen(
+                    model, { emptyList() }, openStatus = {}, openCircle = {},
+                    map = { content, _, _, modifier -> last = content; Box(modifier.testTag("map")) },
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        assertEquals(LiveMode.OFFLINE, model.live.mode.value)
+        assertEquals(true, last!!.offline)
+    }
+
+    @Test
+    fun `the style is kept again after an expired sign in has been renewed`() = runTest {
+        val model = visit()
+        cache.distrust()
+        cache.trust()
+
+        watch(model)
+
+        assertEquals(styles, cache.styles())
     }
 }

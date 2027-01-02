@@ -122,8 +122,8 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
 
     Box(modifier.clipToBounds()) {
         AndroidView({ view }, Modifier.fillMaxSize().onSizeChanged { size = it })
-        if (mapHidden(framed, content)) Box(Modifier.fillMaxSize().background(LocalOwnColors.current.grund))
-        map?.takeIf { (styled || framed) && !mapHidden(framed, content) }?.let { Overlay(it, content, native.frame) }
+        if (mapHidden(framed)) Box(Modifier.fillMaxSize().background(LocalOwnColors.current.grund))
+        map?.takeIf { !mapHidden(framed) }?.let { Overlay(it, content, native.frame) }
         // Above the sheet, where it stays readable.
         MapCredit(
             Modifier

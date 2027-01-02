@@ -147,6 +147,7 @@ fun MapScreen(
             picked = picked?.personId,
             pick = { model.picked = it },
             fresh = (mode == LiveMode.LIVE || mode == LiveMode.POLLING) && circle != null,
+            offline = mode == LiveMode.OFFLINE,
         )
     }
     val sheet = model.circles?.isEmpty() == true || members.isNotEmpty()

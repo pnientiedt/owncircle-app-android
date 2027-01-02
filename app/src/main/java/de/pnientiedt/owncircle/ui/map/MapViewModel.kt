@@ -202,6 +202,8 @@ class MapViewModel(
             circles = mine
             heard = true
             kept.saveCircleRefs(mine)
+            // Again: an expired sign in has removed it, and it is asked for only once.
+            styles?.let(kept::saveStyles)
             (known - mine.map { it.id }.toSet()).distinct().forEach(::left)
             val id = _selected.value ?: mine.firstOrNull()?.id ?: return@attempt
             if (id != _selected.value) select(id)
