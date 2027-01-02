@@ -132,8 +132,11 @@ class PreferencesLiveCache(context: Context) : LiveCache {
     override fun today(circleId: String, date: String) =
         read<Today>(TODAY + circleId)?.takeIf { it.date == date }?.members
 
-    override fun saveToday(circleId: String, date: String, segments: Map<String, List<Segment>>) =
-        write(TODAY + circleId, Today(date, segments), circleId)
+    /** Only what the stripes need: no coordinates, names or addresses. */
+    override fun saveToday(circleId: String, date: String, segments: Map<String, List<Segment>>) {
+        val stripes = segments.mapValues { (_, day) -> day.map { it.copy(name = null, address = null, lat = null, lon = null) } }
+        write(TODAY + circleId, Today(date, stripes), circleId)
+    }
 
     fun clear() {
         emptied++
@@ -220,6 +223,10 @@ class LiveCircle(
     private var job: Job? = null
     private var circle: String? = null
 
+    /** What is shown from before has not been confirmed by a state yet. */
+    @Volatile
+    private var unconfirmed = false
+
     /** Counts starts and stops; what comes from an earlier connection is ignored. */
     @Volatile
     private var generation = 0
@@ -240,6 +247,7 @@ class LiveCircle(
         if (circleId == circle && job?.isActive == true) return
         stop()
         show(circleId)
+        unconfirmed = _asOf.value != null
         val own = generation
         job = scope.launch { run(circleId, own) }
     }
@@ -305,6 +313,7 @@ class LiveCircle(
             state.map { member -> before[member.personId]?.takeIf { newer(it, member) } ?: member }
         }
         _failure.value = null
+        unconfirmed = false
         current(circleId)
         true
     } catch (e: CancellationException) {
@@ -341,7 +350,8 @@ class LiveCircle(
     }
 
     private fun current(circleId: String) {
-        _asOf.value = now()
+        // A single message does not make the rest any newer.
+        if (!unconfirmed) _asOf.value = now()
         cache.save(circleId, Snapshot(_members.value, _asOf.value))
     }
 }

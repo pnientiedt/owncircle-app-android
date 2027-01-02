@@ -155,6 +155,20 @@ class MapStartTest {
     }
 
     @Test
+    fun `of today no coordinates, names or addresses are kept`() = runTest {
+        val backend = backend()
+        backend.segments = listOf(
+            MemberDay("me", listOf(Segment("stay", clock - 3_600_000, clock, "home", "Home", address = "Test Way 9", lat = 51.5, lon = 7.5))),
+        )
+        visit(backend)
+
+        assertEquals(
+            listOf(Segment("stay", clock - 3_600_000, clock, "home")),
+            cache.today("c1", date())?.get("me"),
+        )
+    }
+
+    @Test
     fun `the segments of yesterday are never those of today`() = runTest {
         val model = visit()
         clock += 24 * 3_600_000

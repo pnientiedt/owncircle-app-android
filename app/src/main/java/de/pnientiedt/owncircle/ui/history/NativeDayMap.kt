@@ -1,6 +1,7 @@
 package de.pnientiedt.owncircle.ui.history
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import de.pnientiedt.owncircle.domain.GeoPoint
+import de.pnientiedt.owncircle.ui.map.mapHidden
 import de.pnientiedt.owncircle.ui.map.rememberNativeMap
 import de.pnientiedt.owncircle.ui.theme.LocalOwnColors
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -43,6 +45,8 @@ fun NativeDayMap(
     val native = rememberNativeMap(texture = true, onFailed) ?: return
     val map = native.map
     var styled by remember { mutableStateOf(false) }
+    // The map has its view: from then on it may be seen.
+    var framed by remember { mutableStateOf(false) }
 
     LaunchedEffect(map, free) {
         map?.uiSettings?.setAllGesturesEnabled(free)
@@ -62,9 +66,9 @@ fun NativeDayMap(
         if (free) intArrayOf(48.dp.roundToPx(), 120.dp.roundToPx(), 48.dp.roundToPx(), 240.dp.roundToPx())
         else IntArray(4) { 40.dp.roundToPx() }
     }
-    LaunchedEffect(map, styled, content.viewKey) {
+    LaunchedEffect(map, styled, content.viewKey, content.view.isEmpty()) {
         val ready = map ?: return@LaunchedEffect
-        if (styled) ready.fit(content.view, padding)
+        if (styled && ready.fit(content.view, padding)) framed = true
     }
     LaunchedEffect(zoom.request) {
         if (zoom.request != 0) map?.easeCamera(CameraUpdateFactory.zoomBy(zoom.by.toDouble() * 0.6), 200)
@@ -72,20 +76,22 @@ fun NativeDayMap(
 
     Box(modifier.clipToBounds()) {
         AndroidView({ native.view }, Modifier.fillMaxSize())
-        if (map != null && styled) Overlay(map, content, free, native.frame)
+        if (mapHidden(framed)) Box(Modifier.fillMaxSize().background(LocalOwnColors.current.grund))
+        if (map != null && styled && framed) Overlay(map, content, free, native.frame)
     }
 }
 
-private fun MapLibreMap.fit(view: List<GeoPoint>, padding: IntArray) {
+private fun MapLibreMap.fit(view: List<GeoPoint>, padding: IntArray): Boolean {
     val points = view.map { LatLng(it.lat, it.lon) }.distinct()
     val update = when (points.size) {
-        0 -> return
+        0 -> return false
         1 -> CameraUpdateFactory.newLatLngZoom(points.single(), CLOSE_ZOOM - 1)
         else -> CameraUpdateFactory.newLatLngBounds(
             LatLngBounds.Builder().includes(points).build(), padding[0], padding[1], padding[2], padding[3],
         )
     }
     moveCamera(update)
+    return true
 }
 
 @Composable
