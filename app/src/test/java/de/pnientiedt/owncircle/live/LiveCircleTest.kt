@@ -107,6 +107,25 @@ class LiveCircleTest {
     }
 
     @Test
+    fun `a message before the first state does not make the kept rest any newer`() = runTest {
+        kept["c"] = Snapshot(listOf(member("a", "Anna", lastSeen = 100), member("b", "Ben", lastSeen = 100)), 1L)
+        val live = live()
+        advanceTimeBy(MIN)
+        var between: Long? = null
+        connector.onSubscribed = {
+            connector.send(message("a", 500))
+            between = live.asOf.value
+        }
+
+        live.start("c")
+        runCurrent()
+
+        assertEquals(1L, between)
+        // With the state all of it is current.
+        assertEquals(MIN, live.asOf.value)
+    }
+
+    @Test
     fun `new access five minutes before the old one expires`() = runTest {
         val live = live()
         live.start("c")

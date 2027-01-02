@@ -81,7 +81,9 @@ class AppGraph private constructor(private val context: Context) {
     val language = Language(context)
     private val cognito = CognitoClient(api::config, OkHttpClient.Builder().callTimeout(30, TimeUnit.SECONDS).build(), { language.current })
     val session: Session = Session(
-        context, api, { deviceStore.keyId }, cognito::refresh, { language.current }, handOver = ::handOver,
+        context, api, { deviceStore.keyId }, cognito::refresh, { language.current }, // What the screens kept goes with an expired sign in.
+        onSignIn = { valid -> if (valid) liveCache.trust() else liveCache.distrust() },
+        handOver = ::handOver,
     )
     var passwordAuth: PasswordAuth = AccountAuth(cognito, session)
         @VisibleForTesting set
@@ -90,7 +92,7 @@ class AppGraph private constructor(private val context: Context) {
     val liveCache = PreferencesLiveCache(context)
 
     /** The live view of a circle; it connects only between its start and stop. */
-    fun liveCircle() = LiveCircle(BackendLiveSource(backend), connector, main, System::currentTimeMillis, liveCache)
+    fun liveCircle() = LiveCircle(BackendLiveSource(backend), connector, main, System::currentTimeMillis, liveCache.session())
     var backend: Backend = SignedInBackend(api, session)
         @VisibleForTesting set
     val registration: Registration = Registration(backend, deviceStore, android.os.Build.MODEL.orEmpty()) {

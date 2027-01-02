@@ -49,7 +49,18 @@ data class MapContent(
     val picked: String? = null,
     /** A person was tapped. */
     val pick: (String) -> Unit = {},
+    /** It is what the server says now, not what was kept. */
+    val fresh: Boolean = false,
+    /** There is no connection: nothing newer is to be waited for. */
+    val offline: Boolean = false,
 )
+
+/** What the view is chosen by: the persons, and the places once no persons are to be waited for. */
+internal fun frameSpots(content: MapContent): List<Pair<Double, Double>> = content.persons.map { it.lat to it.lon }
+    .ifEmpty { if (content.fresh || content.offline) content.places.map { it.lat to it.lon } else emptyList() }
+
+/** Only the ground is shown until the map has its view, so that the whole world is never seen. */
+internal fun mapHidden(framed: Boolean) = !framed
 
 /** A new [request] moves the map so that all persons fit. */
 data class Camera(val request: Int = 0)

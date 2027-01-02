@@ -79,6 +79,9 @@ class DayViewModel(
     private data class Request(val target: DayTarget, val retry: Int)
 
     private val request = MutableStateFlow<Request?>(null)
+
+    /** The days loaded in this session, shown at once when chosen again; none of it is stored. */
+    private val seen = mutableMapOf<DayTarget, Day>()
     private var askedAt: Long? = null
 
     /** The day held was still running when it was loaded, so it may have changed. */
@@ -151,6 +154,12 @@ class DayViewModel(
         if (target == open) return
         forget()
         open = target
+        seen[target]?.let {
+            day = it
+            status = DayStatus.SHOWN
+            // Asked for again, as it would be without.
+            running = true
+        }
         request.value = Request(target, 0)
     }
 
@@ -184,6 +193,7 @@ class DayViewModel(
             currentCoroutineContext().ensureActive()
             if (request.value?.target != target) return
             day = loaded
+            seen[target] = loaded
             status = DayStatus.SHOWN
             message = null
             running = stillRunning
@@ -195,6 +205,7 @@ class DayViewModel(
             if (request.value?.target != target) return
             if (e is ApiException && e.status == 403) {
                 day = null
+                seen -= target
                 full = false
                 status = DayStatus.NOT_SHARED
             } else {
@@ -227,6 +238,7 @@ class DayViewModel(
                     },
                 )
             }
+            day?.let { seen[target] = it }
             if (!reply.pending) addressesOwed = 0
         }
     }

@@ -71,6 +71,8 @@ class Session(
     private val refresh: suspend (String) -> Tokens = { throw IOException("no renewal") },
     private val language: () -> String = { "de" },
     private val now: () -> Long = System::currentTimeMillis,
+    /** Told with every token asked for whether the sign in still stands. */
+    private val onSignIn: (valid: Boolean) -> Unit = {},
     /**
      * Forgets everything about the person before and calls [signIn] while nothing can be sent or
      * registered, so that the two are never mixed.
@@ -166,7 +168,14 @@ class Session(
     private fun stored(): AuthState? = preferences.getString(KEY, null)
         ?.let { runCatching { AuthState.jsonDeserialize(it) }.getOrNull() }
 
-    override suspend fun idToken(): String {
+    override suspend fun idToken(): String = try {
+        token().also { onSignIn(true) }
+    } catch (e: SignInRequired) {
+        onSignIn(false)
+        throw e
+    }
+
+    private suspend fun token(): String {
         if (preferences.contains(PASSWORD)) return passwordToken()
         val loaded = preferences.getString(KEY, null)
         val state = stored() ?: throw SignInRequired()
