@@ -3,6 +3,7 @@ package de.pnientiedt.owncircle.ui.map
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -42,39 +45,50 @@ import kotlin.math.roundToInt
  * a bubble with them, whose tip points to where they are.
  */
 @Composable
-internal fun PersonMarkers(persons: List<MapPerson>, points: List<Pair<Float, Float>>) {
+internal fun PersonMarkers(
+    persons: List<MapPerson>,
+    points: List<Pair<Float, Float>>,
+    pick: (String) -> Unit = {},
+) {
     val density = LocalDensity.current.density
     val measure = measureWords()
     groups(points, RING, density) { group -> wordSizes(group.map { persons[it] }, measure) }.forEach { group ->
         val members = group.map { persons[it] }
         key(members.first().id) {
             if (group.size == 1) {
-                Single(members.single(), points[group.single()])
+                Single(members.single(), points[group.single()], pick)
             } else {
-                Shared(members, group.map { points[it] }, spot(group.map { points[it] }, density))
+                Shared(members, group.map { points[it] }, spot(group.map { points[it] }, density), pick)
             }
         }
     }
 }
 
 @Composable
-private fun Single(person: MapPerson, point: Pair<Float, Float>) {
+private fun Single(person: MapPerson, point: Pair<Float, Float>, pick: (String) -> Unit) {
     Column(
         Modifier.placed(point.first, point.second - RING / 2 * LocalDensity.current.density),
         Arrangement.spacedBy(4.dp),
         Alignment.CenterHorizontally,
     ) {
-        Ring(person, RING)
+        Ring(person, RING, pick)
         if (person.caption.isNotEmpty()) Label(person.caption)
     }
 }
 
 @Composable
-private fun Ring(person: MapPerson, size: Float) =
-    PersonRing(person.name, person.color, person.state, person.label, size = size.dp, heading = person.heading)
+private fun Ring(person: MapPerson, size: Float, pick: (String) -> Unit) = PersonRing(
+    person.name,
+    person.color,
+    person.state,
+    person.label,
+    Modifier.clip(CircleShape).clickable(role = Role.Button) { pick(person.id) },
+    size = size.dp,
+    heading = person.heading,
+)
 
 @Composable
-private fun Shared(persons: List<MapPerson>, points: List<Pair<Float, Float>>, at: Spot) {
+private fun Shared(persons: List<MapPerson>, points: List<Pair<Float, Float>>, at: Spot, pick: (String) -> Unit) {
     val colors = LocalOwnColors.current
     val density = LocalDensity.current.density
     // Dark there is no shadow, a line instead.
@@ -110,7 +124,7 @@ private fun Shared(persons: List<MapPerson>, points: List<Pair<Float, Float>>, a
                 val row = persons.subList(next, next + count)
                 next += count
                 Row(horizontalArrangement = Arrangement.spacedBy(BUBBLE_SPACING.dp)) {
-                    row.forEach { key(it.id) { Ring(it, BUBBLE_RING) } }
+                    row.forEach { key(it.id) { Ring(it, BUBBLE_RING, pick) } }
                 }
             }
         }

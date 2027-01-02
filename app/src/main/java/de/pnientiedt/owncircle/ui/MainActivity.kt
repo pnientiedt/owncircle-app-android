@@ -233,7 +233,7 @@ class MainActivity : ComponentActivity() {
                         val toEdges = graph.updates.offer == null &&
                             (account.step != AccountStep.NONE || step != Step.DONE ||
                                 consent.asking || tab == TAB_MAP && (history.open == null || history.large) ||
-                                tab == TAB_CIRCLE && places.draft != null)
+                                places.draft != null)
                         Column(if (toEdges) Modifier else Modifier.safeDrawingPadding()) {
                             Update()
                             if (account.step != AccountStep.NONE) {
@@ -306,6 +306,7 @@ class MainActivity : ComponentActivity() {
             notifications = false
             me = MePage.HOME
             history.close()
+            places.close()
             select(TAB_MAP)
         }
         LeftoverPairing(circle)
@@ -329,13 +330,26 @@ class MainActivity : ComponentActivity() {
             if (tab == TAB_ME) settings.load()
         }
         Box(Modifier.weight(1f)) {
-            when (tab) {
+            // A place being made or edited covers where it was started until it is left.
+            if (places.draft != null) {
+                PlaceScreen(
+                    places,
+                    map.styles?.let { if (LocalOwnColors.current.dark) it.dark else it.light },
+                    rememberSignIn(graph.session, places, ::startOver) { places.load() },
+                )
+            } else when (tab) {
                 TAB_MAP -> if (history.open != null) {
                     DayScreen(
                         history,
                         map.styles,
                         back = history::close,
                         signIn = rememberSignIn(graph.session, history, ::startOver) { history.retry() },
+                        savePlace = startPlace(history.open?.circleId)?.let { start ->
+                            { lat, lon ->
+                                history.outdated()
+                                start(lat, lon, null)
+                            }
+                        },
                     )
                 } else MapScreen(
                     map,
@@ -344,15 +358,16 @@ class MainActivity : ComponentActivity() {
                     openCircle = { select(TAB_CIRCLE) },
                     signIn = rememberSignIn(graph.session, map, ::startOver) {},
                     openDay = ::openDay,
+                    createHere = { member ->
+                        val lat = member.latitude
+                        val lon = member.longitude
+                        if (lat != null && lon != null) {
+                            startPlace(map.selected.value)
+                                ?.invoke(lat, lon, Origin(member.name, member.lastSeen, member.accuracy))
+                        }
+                    },
                 )
-                // A place being made or edited covers the circle tab until it is left.
-                TAB_CIRCLE -> if (places.draft != null) {
-                    PlaceScreen(
-                        places,
-                        map.styles?.let { if (LocalOwnColors.current.dark) it.dark else it.light },
-                        rememberSignIn(graph.session, places, ::startOver) { places.load() },
-                    )
-                } else if (notifications) {
+                TAB_CIRCLE -> if (notifications) {
                     BackHandler { notifications = false }
                     NotificationsScreen(
                         arrivalSettings,
@@ -373,10 +388,11 @@ class MainActivity : ComponentActivity() {
                 else -> Me(me) { me = it }
             }
         }
+        if (places.draft != null) return
         // The day of a person takes the whole screen; its arrow leads back to the map.
         if (tab == TAB_MAP && history.open != null) return
         // Nor have the pages below the circle tab a menu.
-        if (tab == TAB_CIRCLE && (page != CirclePage.HOME || notifications || places.draft != null)) return
+        if (tab == TAB_CIRCLE && (page != CirclePage.HOME || notifications)) return
         // As drawn, neither have the pages below "Me".
         if (tab == TAB_ME && me != MePage.HOME) return
         val items = listOf(
@@ -391,6 +407,12 @@ class MainActivity : ComponentActivity() {
             history.close()
             select(index)
         }
+    }
+
+    /** Starts a new place in the circle at a spot; null while its places are not known. */
+    private fun startPlace(circleId: String?): ((Double, Double, Origin?) -> Unit)? {
+        val circle = map.circle?.takeIf { it.id == circleId } ?: return null
+        return { lat, lon, origin -> places.act { places.startPlaceAt(circle.id, circle.places, lat, lon, origin) } }
     }
 
     private fun openDay(personId: String) {

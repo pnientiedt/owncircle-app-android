@@ -1,6 +1,7 @@
 package de.pnientiedt.owncircle.api
 
 import de.pnientiedt.owncircle.tracking.PlacesCause
+import de.pnientiedt.owncircle.tracking.WifiSuggestion
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -61,6 +62,35 @@ class ApiClientTest {
         expect("POST /v1/devices", """{"label":"Phone"}""", key) { createDevice("t", "Phone") }
         expect("GET /v1/devices", reply = "[]") { devices("t") }
         expect("DELETE /v1/devices/k") { revokeDevice("t", "k") }
+    }
+
+    @Test
+    fun `suggestions, ignored wifis and the address search are as the interface says`() {
+        expect(
+            "GET /v1/circles/c",
+            reply = """{"id":"c","name":"n","ownerId":"p","members":[{"personId":"p","name":"n","history":true}],
+                "places":[{"id":"w","circleId":"c","name":"Work","lat":10,"lon":20,"radius":100,
+                "suggestions":[{"ssid":"Guest-Net","bssids":["cc:00"],"days":3,"lastSeen":5}]}]}""",
+        ) {
+            val read = circle("t", "c")
+            assertEquals(WifiSuggestion("Guest-Net", listOf("cc:00"), 3, 5), read.places.single().suggestions.single())
+            assertEquals(true, read.members.single().history)
+        }
+        expect(
+            "PUT /v1/circles/c/places/w",
+            """{"name":"Work","lat":10.0,"lon":20.0,"radius":100.0,"home":false,"wifis":[],"ignoreWifis":["Hotspot"]}""",
+            """{"id":"w","circleId":"c","name":"Work","lat":10,"lon":20,"radius":100,"home":false,"wifis":[]}""",
+        ) { putPlace("t", "c", "w", PlaceInput("Work", 10.0, 20.0, 100.0, false, emptyList(), ignoreWifis = listOf("Hotspot"))) }
+        expect(
+            "POST /v1/geocode/search",
+            """{"query":"Sample Street 12","language":"en"}""",
+            """{"results":[{"name":"Sample Street 12","detail":"12345 Sampletown","lat":10.5,"lon":20.5}]}""",
+        ) {
+            assertEquals(
+                listOf(SearchHit("Sample Street 12", "12345 Sampletown", 10.5, 20.5)),
+                searchAddress("t", "Sample Street 12", "en"),
+            )
+        }
     }
 
     @Test

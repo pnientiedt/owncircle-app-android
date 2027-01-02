@@ -1,5 +1,7 @@
 package de.pnientiedt.owncircle.tracking
 
+private const val DAY_MILLIS = 24 * 60 * 60_000L
+
 /**
  * Takes all decisions of the tracking: an event goes in, the new state and the orders come out.
  *
@@ -75,6 +77,8 @@ class TrackingEngine(private val config: TrackingConfig) {
             s = TrackingState(
                 sharing = true,
                 places = s.places,
+                sentWifis = s.sentWifis,
+                sentDay = s.sentDay,
                 placesSince = at,
                 placesCause = PlacesCause.STARTED,
                 starting = true,
@@ -89,7 +93,7 @@ class TrackingEngine(private val config: TrackingConfig) {
             out += Effect.SetGps(Gps.OFF)
             out += Effect.SetTimer(null)
             // Nothing watches the wifi while sharing is off, so it must not be assumed later.
-            s = TrackingState(places = s.places)
+            s = TrackingState(places = s.places, sentWifis = s.sentWifis, sentDay = s.sentDay)
         }
 
         /**
@@ -359,7 +363,23 @@ class TrackingEngine(private val config: TrackingConfig) {
         private fun report(at: Long) {
             s = s.copy(heartbeatAt = at + config.heartbeatMillis)
             val position = s.position ?: return
-            out += Effect.Report(position, s.placeIds, s.sharing, at, s.placesSince, s.placesCause)
+            out += Effect.Report(position, s.placeIds, s.sharing, at, s.placesSince, s.placesCause, wifiToSuggest(at))
+        }
+
+        /**
+         * The connected wifi if a place one is at has none: once a day for each wifi and place. It
+         * only rides on a report that goes out anyway, and nothing is scanned for it.
+         */
+        private fun wifiToSuggest(at: Long): WifiId? {
+            val wifi = s.wifi?.takeIf { s.sharing } ?: return null
+            val day = at / DAY_MILLIS
+            val sent = s.sentWifis.takeIf { s.sentDay == day }.orEmpty()
+            val due = s.places.filter { it.id in s.placeIds && it.wifis.isEmpty() }
+                .map { "${it.id}\n${wifi.ssid}" }
+                .filter { it !in sent }
+            if (due.isEmpty()) return null
+            s = s.copy(sentWifis = sent + due, sentDay = day)
+            return wifi
         }
 
         fun watchArea() {

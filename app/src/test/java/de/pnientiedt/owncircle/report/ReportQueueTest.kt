@@ -6,6 +6,7 @@ import de.pnientiedt.owncircle.api.ReportDto
 import de.pnientiedt.owncircle.tracking.Effect
 import de.pnientiedt.owncircle.tracking.PlacesCause
 import de.pnientiedt.owncircle.tracking.Position
+import de.pnientiedt.owncircle.tracking.WifiId
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,6 +35,14 @@ class ReportQueueTest {
         val stored = queue.newest()!!
         assertEquals(36, stored.id.length)
         assertEquals(ReportDto(stored.id, 1_000, 10.0, 20.0, 5f, 55, listOf("home"), true), stored)
+    }
+
+    @Test
+    fun `a wifi to suggest stays with its report`() {
+        val queue = queue()
+        queue.add(report(1_000, setOf("work")).copy(wifi = WifiId("Guest-Net", "cc:00:00:00:00:03")))
+
+        assertEquals(WifiId("Guest-Net", "cc:00:00:00:00:03"), queue.newest()!!.wifi)
     }
 
     @Test

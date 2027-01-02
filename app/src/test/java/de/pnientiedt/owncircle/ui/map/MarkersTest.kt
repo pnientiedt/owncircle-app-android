@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui.map
 
+import androidx.compose.ui.test.performClick
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -162,4 +163,25 @@ class MarkersTest {
 
         assertEquals(1, touched)
     }
+    @Test
+    fun `in a shared bubble the tapped ring counts`() {
+        val picked = mutableListOf<String>()
+        compose.setContent {
+            OwnTheme {
+                Box(Modifier.fillMaxSize()) {
+                    PersonMarkers(
+                        listOf(person("Alex"), person("Ben")),
+                        listOf(195f to 400f, 195f to 400f),
+                        pick = { picked += it },
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithContentDescription("Ben", substring = true, useUnmergedTree = false).performClick()
+
+        assertEquals(1, picked.size)
+        assertEquals(person("Ben").id, picked.single())
+    }
+
 }

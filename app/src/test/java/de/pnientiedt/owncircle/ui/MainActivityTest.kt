@@ -1,5 +1,6 @@
 package de.pnientiedt.owncircle.ui
 
+import de.pnientiedt.owncircle.domain.member
 import android.app.Application
 import android.content.Intent
 import androidx.compose.ui.test.assertIsSelected
@@ -82,6 +83,45 @@ class MainActivityTest {
             compose.onNode(hasScrollAction()).performScrollToNode(hasText("Delete my data"))
             compose.onNodeWithText("Delete my data").assertExists()
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h1400dp")
+    fun `a stay saved as a place opens the form over the day, and leaving it returns there`() {
+        AppPrefs(app).onboarded = true
+        val today = LocalDate.now()
+        val start = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val backend = FakeBackend().apply {
+            circle()
+            states += member("me", "Alex", lastSeen = System.currentTimeMillis())
+            days["me/$today"] = Day(
+                "me", "$today", start, start + 86_400_000,
+                listOf(Segment("stay", start, start + 60_000, address = "Street 12", lat = 10.0, lon = 20.0)),
+            )
+        }
+        AppGraph.get(app).apply {
+            this.backend = backend
+            connector = FakeConnector()
+        }
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.await(hasText("Alex"))
+            compose.onNodeWithText("Alex").performClick()
+            compose.await(hasText("Street 12"))
+            compose.onNodeWithText("Street 12").performClick()
+            compose.onNodeWithText("Save as place").performScrollTo().performClick()
+
+            compose.await(hasText("New place"))
+            compose.onNodeWithText("Map").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Back").performClick()
+
+            compose.await(hasText("Street 12"))
+            compose.onNodeWithText("New place").assertDoesNotExist()
+            // A place may have been made: the day is asked for again.
+            compose.waitForIdle()
+            assertEquals(2, backend.dayCalls.size)
+        }
+        assertEquals(emptyList<String>(), backend.calls)
     }
 
     @Test

@@ -119,6 +119,11 @@ class ApiClient(val serverUrl: String, private val http: OkHttpClient) {
     suspend fun putPlace(token: String, circleId: String, placeId: String, place: PlaceInput): Place =
         read(call("PUT", bearer(token), "circles", circleId, "places", placeId, body = write(place)))
 
+    suspend fun searchAddress(token: String, query: String, language: String): List<SearchHit> =
+        read<SearchReply>(
+            call("POST", bearer(token), "geocode", "search", body = write(SearchBody(query, language))),
+        ).results
+
     suspend fun deletePlace(token: String, circleId: String, placeId: String) {
         call("DELETE", bearer(token), "circles", circleId, "places", placeId)
     }

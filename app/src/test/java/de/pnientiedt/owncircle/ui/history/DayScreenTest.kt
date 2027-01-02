@@ -76,6 +76,7 @@ class DayScreenTest {
     private var interactive: Boolean? = null
 
     private var maps = 0
+    private val saved = mutableListOf<Pair<Double, Double>>()
 
     private fun show(
         person: String = "b",
@@ -95,6 +96,7 @@ class DayScreenTest {
                     model,
                     MapStyles("https://tiles.example/light", "https://tiles.example/dark"),
                     back = model::close,
+                    savePlace = { lat, lon -> saved += lat to lon },
                     map = { content, free, _, _, _ ->
                         shown = content
                         interactive = free
@@ -109,6 +111,27 @@ class DayScreenTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun `a chosen stay that is no place can be saved as one, at its middle`() {
+        show()
+        compose.onNodeWithText("Save as place").assertDoesNotExist()
+
+        compose.onNodeWithText("Street 12").performScrollTo().performClick()
+        compose.onNodeWithText("Save as place").performScrollTo().performClick()
+
+        assertEquals(listOf(1.1 to 2.1), saved)
+    }
+
+    @Test
+    fun `a chosen stay at a place or a trip offers nothing to save`() {
+        show()
+
+        compose.onNodeWithText("Home").performScrollTo().performClick()
+        compose.onNodeWithText("Save as place").assertDoesNotExist()
+        compose.onNodeWithText("On the way").performScrollTo().performClick()
+        compose.onNodeWithText("Save as place").assertDoesNotExist()
     }
 
     /** Whether the ring of a person has the arrow of the way, here turned to the right. */

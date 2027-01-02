@@ -32,6 +32,7 @@ import de.pnientiedt.owncircle.tracking.Place
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.FakeBackend
 import de.pnientiedt.owncircle.FakeConnector
@@ -74,6 +75,7 @@ class MapScreenTest {
     private var problems = emptyList<StatusProblem>()
     private var openedMe = 0
     private val openedDays = mutableListOf<String>()
+    private val createdAt = mutableListOf<String>()
 
     private fun model(cache: LiveCache = MemoryCache()) = MapViewModel(
         app,
@@ -116,6 +118,7 @@ class MapScreenTest {
                     openStatus = { openedMe++ },
                     openCircle = {},
                     openDay = { openedDays += it },
+                    createHere = { createdAt += it.personId },
                     map = { content, _, failed, modifier ->
                         shown = content
                         if (mapFails) failed() else Box(modifier.testTag("map")) { Text("the map") }
@@ -125,6 +128,97 @@ class MapScreenTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    private fun tapMarker(id: String) {
+        compose.runOnIdle { shown!!.pick(id) }
+        compose.waitForIdle()
+    }
+
+    private fun onTheWay(id: String, name: String, accuracy: Float = 12f, minutes: Int = 4) =
+        member(id, name, lastSeen = now - 60_000L * minutes, accuracy = accuracy)
+
+    private fun anna(state: de.pnientiedt.owncircle.api.MemberState = onTheWay("a", "Anna"), history: Boolean = true) {
+        backend.circles.replaceAll { it.copy(members = it.members + Member("a", "Anna", 1, history)) }
+        backend.states += state
+    }
+
+    @Test
+    fun `a tap on a person shows who, how far, how old and how accurate, instead of the list until closed`() {
+        anna()
+        show()
+
+        tapMarker("a")
+
+        compose.onNodeWithTag("personCard").assertExists()
+        compose.onNodeWithText("On the way").assertExists()
+        compose.onNodeWithText("4 min ago · accurate to 12 m").assertExists()
+        compose.onNodeWithText("History").assertExists()
+        compose.onNodeWithText("Create place here").assertExists()
+        compose.onNodeWithTag("peopleSheet").assertDoesNotExist()
+        assertEquals("a", shown!!.picked)
+
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.onNodeWithTag("peopleSheet").assertExists()
+        compose.onNodeWithTag("personCard").assertDoesNotExist()
+        assertEquals(null, shown!!.picked)
+    }
+
+    @Test
+    fun `the card leads to the history and to a new place at the person`() {
+        anna()
+        show()
+        tapMarker("a")
+
+        compose.onNodeWithText("History").performClick()
+        compose.onNodeWithText("Create place here").performClick()
+
+        assertEquals(listOf("a"), openedDays)
+        assertEquals(listOf("a"), createdAt)
+    }
+
+    @Test
+    fun `no new place at somebody who is at one, and no history that is not shared`() {
+        anna(history = false, state = member("a", "Anna", lastSeen = now, place = "Home", accuracy = 12f))
+        show()
+
+        tapMarker("a")
+
+        compose.onNodeWithText("Create place here").assertDoesNotExist()
+        compose.onNodeWithText("History").assertDoesNotExist()
+    }
+
+    @Test
+    fun `one's own history is always there`() {
+        show()
+
+        tapMarker("me")
+
+        compose.onNodeWithText("History").assertExists()
+    }
+
+    @Test
+    fun `an old and rough position says so and a place can still be made there`() {
+        anna(onTheWay("a", "Anna", accuracy = 240f, minutes = 38))
+        show()
+
+        tapMarker("a")
+
+        compose.onNodeWithText("This position is old and inaccurate. You can move the spot in the next step.").assertExists()
+        compose.onNodeWithText("Create place here").performClick()
+        assertEquals(listOf("a"), createdAt)
+    }
+
+    @Test
+    fun `the card fits at large text with its buttons`() {
+        anna(onTheWay("a", "Anna", accuracy = 240f, minutes = 38))
+        show(fontScale = 2f)
+
+        tapMarker("a")
+
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        compose.onNodeWithText("Create place here").performScrollTo()
+        assertTrue(compose.onNodeWithText("Create place here").getUnclippedBoundsInRoot().right <= screen.right)
     }
 
     @Test

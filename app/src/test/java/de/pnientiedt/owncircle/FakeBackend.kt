@@ -21,6 +21,7 @@ import de.pnientiedt.owncircle.api.NotificationSettings
 import de.pnientiedt.owncircle.api.Person
 import de.pnientiedt.owncircle.api.PersonUsageReply
 import de.pnientiedt.owncircle.api.PlaceInput
+import de.pnientiedt.owncircle.api.SearchHit
 import de.pnientiedt.owncircle.api.Stream
 import de.pnientiedt.owncircle.api.Today
 import de.pnientiedt.owncircle.api.UsageReport
@@ -307,6 +308,20 @@ class FakeBackend(private val auth: Auth = FakeAuth()) : Backend {
     }
 
     var lastPlace: PlaceInput? = null
+
+    /** What the address search answers, and what it was asked. */
+    var hits = emptyList<SearchHit>()
+    val searches = mutableListOf<String>()
+    var searchFailure: Exception? = null
+
+    var searchGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun searchAddress(query: String, language: String): List<SearchHit> {
+        searches += "$language $query"
+        searchGate?.await()
+        searchFailure?.let { throw it }
+        return hits
+    }
 
     /** Like the backend: a circle has at most one home, and a symbol left out stays. */
     override suspend fun putPlace(circleId: String, placeId: String, place: PlaceInput): Place {

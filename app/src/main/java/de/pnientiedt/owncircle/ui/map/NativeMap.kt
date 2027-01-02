@@ -279,11 +279,11 @@ private fun Overlay(map: MapLibreMap, content: MapContent, frame: Int) {
             content.persons.forEach { person ->
                 val accuracy = person.accuracy ?: return@forEach
                 val centre = point(person.lat, person.lon).let { Offset(it.x, it.y) }
-                drawCircle(
-                    colors.person(person.color).copy(alpha = 0.1f),
-                    radius(person.lat, person.lon, accuracy.toDouble()),
-                    centre,
-                )
+                val around = radius(person.lat, person.lon, accuracy.toDouble())
+                drawCircle(colors.person(person.color).copy(alpha = 0.1f), around, centre)
+                if (person.id == content.picked) {
+                    drawCircle(colors.person(person.color), around, centre, style = Stroke(2.dp.toPx()))
+                }
             }
         }
         content.places.filter { it.labelled }.forEach { place ->
@@ -291,7 +291,11 @@ private fun Overlay(map: MapLibreMap, content: MapContent, frame: Int) {
             val below = radius(place.lat, place.lon, place.radius)
             Label(place.name, Modifier.centredAt(centre.x, centre.y + below))
         }
-        PersonMarkers(content.persons, content.persons.map { person -> point(person.lat, person.lon).let { it.x to it.y } })
+        PersonMarkers(
+            content.persons,
+            content.persons.map { person -> point(person.lat, person.lon).let { it.x to it.y } },
+            content.pick,
+        )
     }
 }
 

@@ -25,6 +25,7 @@ interface Backend {
     suspend fun declineInvitation(circleId: String)
     suspend fun leave(circleId: String)
     suspend fun putPlace(circleId: String, placeId: String, place: PlaceInput): Place
+    suspend fun searchAddress(query: String, language: String): List<SearchHit>
     suspend fun deletePlace(circleId: String, placeId: String)
     suspend fun createAdapterKey(circleId: String, label: String): NewKey
     suspend fun revokeAdapterKey(circleId: String, keyId: String)
@@ -61,6 +62,8 @@ class SignedInBackend(private val api: ApiClient, private val auth: Auth) : Back
     override suspend fun leave(circleId: String) = api.leave(auth.idToken(), circleId)
     override suspend fun putPlace(circleId: String, placeId: String, place: PlaceInput) =
         api.putPlace(auth.idToken(), circleId, placeId, place)
+    override suspend fun searchAddress(query: String, language: String) =
+        api.searchAddress(auth.idToken(), query, language)
     override suspend fun deletePlace(circleId: String, placeId: String) =
         api.deletePlace(auth.idToken(), circleId, placeId)
     override suspend fun createAdapterKey(circleId: String, label: String) =

@@ -12,6 +12,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.em
 import androidx.compose.foundation.BorderStroke
@@ -20,6 +21,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -95,6 +98,7 @@ fun Card(
 fun CardLine(modifier: Modifier = Modifier) = HorizontalDivider(modifier, 1.dp, LocalOwnColors.current.linie)
 
 /** A row with something in front of one or two lines; with [onClick] the whole row is tapped. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LeadRow(
     title: String,
@@ -105,12 +109,15 @@ fun LeadRow(
     onClick: (() -> Unit)? = null,
     /** Above and below the content of a row that is higher than 60. */
     space: Dp = 4.dp,
+    /** A short hint in a pill, beside the detail or below it. */
+    badge: String? = null,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .heightIn(min = 60.dp)
+            // A row with a hint is higher, as drawn.
+            .heightIn(min = if (badge == null) 60.dp else 68.dp)
             .padding(vertical = space),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -118,8 +125,25 @@ fun LeadRow(
         leading()
         Column(Modifier.weight(1f)) {
             Text(title, style = OwnType.text.copy(fontWeight = FontWeight.SemiBold).hyphenated())
-            if (!detail.isNullOrEmpty()) {
-                Text(detail, style = OwnType.klein.copy(fontWeight = FontWeight.Normal), color = LocalOwnColors.current.leise)
+            val small = OwnType.klein.copy(fontWeight = FontWeight.Normal)
+            if (badge == null) {
+                if (!detail.isNullOrEmpty()) Text(detail, style = small, color = LocalOwnColors.current.leise)
+            } else {
+                FlowRow(
+                    Modifier.padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!detail.isNullOrEmpty()) Text(detail, style = small, color = LocalOwnColors.current.leise)
+                    Surface(shape = CircleShape, color = LocalOwnColors.current.grund) {
+                        Text(
+                            badge,
+                            Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            style = small.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp),
+                        )
+                    }
+                }
             }
         }
         trailing?.invoke()
@@ -136,6 +160,7 @@ fun IconRow(
     detail: String? = null,
     /** What the symbol says, where the words beside it do not. */
     iconLabel: String? = null,
+    badge: String? = null,
     trailing: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -143,6 +168,7 @@ fun IconRow(
         title,
         modifier,
         detail,
+        badge = badge,
         leading = {
             Box(Modifier.size(40.dp).background(color, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(painterResource(icon), iconLabel, Modifier.size(20.dp), tint = LocalOwnColors.current.aufPerson)
@@ -411,6 +437,8 @@ fun Field(
     /** For password managers. */
     type: ContentType? = null,
     hint: String? = null,
+    /** In the empty box, as an example. */
+    placeholder: String? = null,
 ) {
     val colors = LocalOwnColors.current
     val small = OwnType.klein.copy(fontWeight = FontWeight.SemiBold)
@@ -453,6 +481,15 @@ fun Field(
                         Modifier.heightIn(min = if (code) 60.dp else 48.dp).padding(horizontal = 14.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
+                        if (value.isEmpty() && placeholder != null) {
+                            Text(
+                                placeholder,
+                                style = typed,
+                                color = colors.leise,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         // Over the whole width, so that a code stands in the middle.
                         Box(if (code) Modifier.fillMaxWidth() else Modifier, propagateMinConstraints = true) { input() }
                     }
