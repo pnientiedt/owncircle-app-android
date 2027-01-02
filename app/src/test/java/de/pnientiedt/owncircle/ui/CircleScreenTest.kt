@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -154,6 +155,11 @@ class CircleScreenTest {
 
         scrollTo("No Wi-Fi yet, 1 found")
         compose.onNodeWithText("150 m", useUnmergedTree = true).assertExists()
+        // As drawn: the hint is no heavier than the name of the place.
+        val layout = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("No Wi-Fi yet, 1 found", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+        assertEquals(FontWeight.SemiBold, layout.single().layoutInput.style.fontWeight)
     }
 
     @Test

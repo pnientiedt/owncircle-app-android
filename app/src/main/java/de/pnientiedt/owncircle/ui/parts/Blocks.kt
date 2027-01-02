@@ -140,7 +140,7 @@ fun LeadRow(
                         Text(
                             badge,
                             Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                            style = small.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp),
+                            style = small.copy(fontWeight = FontWeight.SemiBold, lineHeight = 18.sp),
                         )
                     }
                 }
