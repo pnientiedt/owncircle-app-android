@@ -24,6 +24,9 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
+/** What the map kept, for the tab to show until its own answer is there. */
+class CircleSeed(val circles: List<CircleRef>, val circle: Circle?, val self: String?, val states: List<MemberState>)
+
 class CircleViewModel(
     private val backend: Backend,
     val serverUrl: String,
@@ -35,6 +38,7 @@ class CircleViewModel(
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     /** The circle that was just left. */
     private val onLeft: (String) -> Unit = {},
+    seed: CircleSeed? = null,
 ) : ScreenModel() {
     /** A scanned code whose pairing waits for consent. It is only held here, never stored. */
     class PairRequest(val code: PairingCode, val circleId: String)
@@ -44,24 +48,24 @@ class CircleViewModel(
 
     enum class Scanner { IDLE, DOWNLOADING, FAILED, READY }
 
-    var circles by mutableStateOf(emptyList<CircleRef>())
+    var circles by mutableStateOf(seed?.circles.orEmpty())
         private set
     var invitations by mutableStateOf(emptyList<Invitation>())
         private set
-    var circle by mutableStateOf<Circle?>(null)
+    var circle by mutableStateOf(seed?.circle)
         private set
-    var isOwner by mutableStateOf(false)
+    var isOwner by mutableStateOf(seed?.circle?.let { it.ownerId == seed.self } == true)
         private set
 
     /** The person signed in. */
-    var self by mutableStateOf<String?>(null)
+    var self by mutableStateOf(seed?.self)
         private set
 
     /** Where the members are, by person; asked for when the screen is shown. */
-    var states by mutableStateOf(emptyMap<String, MemberState>())
+    var states by mutableStateOf(seed?.states.orEmpty().associateBy { it.personId })
         private set
-    private var statesOf: String? = null
-    private var statesAt = 0L
+    private var statesOf: String? = seed?.circle?.id
+    private var statesAt = -STATES_MILLIS
 
     /** A new adapter key: the only time it can be seen, and nowhere stored. */
     var newKey by mutableStateOf<String?>(null)
@@ -81,7 +85,7 @@ class CircleViewModel(
     var leftover by mutableStateOf<PairNotice?>(null)
         private set
 
-    private var selected: String? = null
+    private var selected: String? = seed?.circle?.id
 
     /** Whether the screen that asked for the scanner is still there. */
     private var scanWanted = false
@@ -165,6 +169,19 @@ class CircleViewModel(
 
     fun dismissLeftover() {
         leftover = null
+    }
+
+    /** What the map has kept since this model was made; only while nothing else is known. */
+    fun adopt(seed: CircleSeed) {
+        val kept = seed.circle ?: return
+        if (circle != null) return
+        circles = seed.circles
+        circle = kept
+        self = seed.self
+        isOwner = kept.ownerId == seed.self
+        states = seed.states.associateBy { it.personId }
+        selected = kept.id
+        statesOf = kept.id
     }
 
     suspend fun load() = attempt { reload() }

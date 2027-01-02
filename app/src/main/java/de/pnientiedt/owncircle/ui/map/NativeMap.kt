@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -88,22 +89,29 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
     val density = LocalDensity.current.density
     val fontScale = LocalDensity.current.fontScale
     var creditHeight by remember { mutableFloatStateOf(0f) }
+    // The map has its view: from then on it may be seen.
+    var framed by remember { mutableStateOf(false) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
     val words = measureWords()
     fun MapLibreMap.fit() {
         val kept = roomFor(
             content.persons, content.covered.top.toFloat(), content.covered.bottom.toFloat(), height / density,
             creditHeight, fontScale, words,
         )
-        showAll(content, MapPadding((kept.side * density).toInt(), (kept.top * density).toInt(), (kept.bottom * density).toInt()))
+        if (height > 0 && showAll(content, MapPadding((kept.side * density).toInt(), (kept.top * density).toInt(), (kept.bottom * density).toInt()))) {
+            framed = true
+        }
     }
     LaunchedEffect(map) {
         map?.addOnCameraMoveStartedListener { reason ->
             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) moved = true
         }
     }
-    LaunchedEffect(map, styled, content.persons.isEmpty(), content.covered, creditHeight) {
+    // Not only once the style is there: the camera is set before anything is drawn. Again when what the
+    // server says now has replaced what was kept.
+    LaunchedEffect(map, styled, frameSpots(content).isEmpty(), content.persons.isEmpty(), content.covered, creditHeight, size, content.fresh) {
         val ready = map ?: return@LaunchedEffect
-        if (styled && !moved) ready.fit()
+        if (!moved) ready.fit()
     }
     LaunchedEffect(camera.request) {
         val ready = map ?: return@LaunchedEffect
@@ -113,8 +121,9 @@ fun NativeMap(content: MapContent, camera: Camera, onFailed: () -> Unit, modifie
     }
 
     Box(modifier.clipToBounds()) {
-        AndroidView({ view }, Modifier.fillMaxSize())
-        map?.takeIf { styled }?.let { Overlay(it, content, native.frame) }
+        AndroidView({ view }, Modifier.fillMaxSize().onSizeChanged { size = it })
+        if (mapHidden(framed, content)) Box(Modifier.fillMaxSize().background(LocalOwnColors.current.grund))
+        map?.takeIf { (styled || framed) && !mapHidden(framed, content) }?.let { Overlay(it, content, native.frame) }
         // Above the sheet, where it stays readable.
         MapCredit(
             Modifier
@@ -217,13 +226,13 @@ private data class MapPadding(val side: Int, val top: Int, val bottom: Int)
 /** At least this far apart in degrees, so that one spot does not zoom in to the last brick. */
 private const val LEAST_SPAN = 0.004
 
-private fun MapLibreMap.showAll(content: MapContent, padding: MapPadding) {
-    val persons = content.persons
-    if (persons.isEmpty()) return
-    val south = persons.minOf { it.lat }
-    val north = persons.maxOf { it.lat }
-    val west = persons.minOf { it.lon }
-    val east = persons.maxOf { it.lon }
+private fun MapLibreMap.showAll(content: MapContent, padding: MapPadding): Boolean {
+    val spots = frameSpots(content)
+    if (spots.isEmpty()) return false
+    val south = spots.minOf { it.first }
+    val north = spots.maxOf { it.first }
+    val west = spots.minOf { it.second }
+    val east = spots.maxOf { it.second }
     val lat = maxOf(0.0, LEAST_SPAN - (north - south)) / 2
     val lon = maxOf(0.0, LEAST_SPAN - (east - west)) / 2
     val bounds = LatLngBounds.from(north + lat, east + lon, south - lat, west - lon)
@@ -238,6 +247,7 @@ private fun MapLibreMap.showAll(content: MapContent, padding: MapPadding) {
             bounds, side, (padding.top * share).toInt(), side, (padding.bottom * share).toInt(),
         ),
     )
+    return true
 }
 
 @Composable

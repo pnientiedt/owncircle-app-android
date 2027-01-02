@@ -146,6 +146,7 @@ fun MapScreen(
             covered = Covered(top.value.roundToInt(), ceil(sheetHeight.value).toInt()),
             picked = picked?.personId,
             pick = { model.picked = it },
+            fresh = (mode == LiveMode.LIVE || mode == LiveMode.POLLING) && circle != null,
         )
     }
     val sheet = model.circles?.isEmpty() == true || members.isNotEmpty()
@@ -368,6 +369,7 @@ private fun Head(model: MapViewModel, selected: String?, mode: LiveMode, asOf: L
                 if (mode == LiveMode.LIVE) Box(Modifier.size(8.dp).background(colors.an, CircleShape).testTag("liveDot"))
                 Text(
                     when (mode) {
+                        LiveMode.CONNECTING -> stringResource(R.string.loading)
                         LiveMode.LIVE -> stringResource(R.string.mode_live)
                         LiveMode.POLLING -> stringResource(R.string.mode_polling)
                         LiveMode.OFFLINE -> asOf

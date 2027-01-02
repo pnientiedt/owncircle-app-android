@@ -1,6 +1,9 @@
 package de.pnientiedt.owncircle.ui
 
 import android.app.Application
+import de.pnientiedt.owncircle.api.Circle
+import de.pnientiedt.owncircle.api.CircleRef
+import de.pnientiedt.owncircle.api.Member
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.FakeAuth
 import de.pnientiedt.owncircle.FakeBackend
@@ -38,6 +41,30 @@ class CircleViewModelTest {
     private fun settings() = SettingsViewModel(
         backend, auth, stopSharing = { log += "stop sharing" }, wipe = { log += "wipe" },
     ).also { runBlocking { it.load() } }
+
+    @Test
+    fun `the circle tab starts with what the map kept`() {
+        val kept = Circle("c1", "Family", "me", listOf(Member("me", "Alex")))
+        val model = CircleViewModel(
+            backend, "https://server.example", {}, noHandOver, AppPrefs(app),
+            seed = CircleSeed(listOf(CircleRef("c1", "Family", true)), kept, "me", emptyList()),
+        )
+
+        assertEquals("Family", model.circle?.name)
+        assertEquals(true, model.isOwner)
+        assertEquals(listOf("c1"), model.circles.map { it.id })
+        assertTrue(log.isEmpty())
+    }
+
+    @Test
+    fun `a tab opened before anything was kept takes it over when chosen later`() {
+        val model = CircleViewModel(backend, "https://server.example", {}, noHandOver, AppPrefs(app))
+
+        model.adopt(CircleSeed(listOf(CircleRef("c1", "Family", true)), Circle("c1", "Family", "me"), "me", emptyList()))
+
+        assertEquals("Family", model.circle?.name)
+        assertEquals(true, model.isOwner)
+    }
 
     @Test
     fun `only the creator may invite`() {

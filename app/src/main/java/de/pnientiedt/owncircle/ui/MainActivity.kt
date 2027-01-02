@@ -110,9 +110,16 @@ class MainActivity : ComponentActivity() {
                     graph.backend, graph.api.serverUrl, graph::reloadPlaces,
                     PairingClient(homeWifi(applicationContext))::deliver, graph.prefs, names::ask,
                     onLeft = map::left,
+                    seed = circleSeed(),
                 )
             }
         }
+    }
+
+    private fun circleSeed(): CircleSeed? {
+        val refs = graph.liveCache.circleRefs() ?: return null
+        val shown = map.selected.value?.let(graph.liveCache::circle)
+        return CircleSeed(refs, shown, map.self, shown?.let { graph.liveCache.load(it.id)?.members }.orEmpty())
     }
 
     private val places by viewModels<PlacesViewModel> {
@@ -405,6 +412,7 @@ class MainActivity : ComponentActivity() {
             notifications = false
             me = MePage.HOME
             history.close()
+            if (index == TAB_CIRCLE) circleSeed()?.let(circle::adopt)
             select(index)
         }
     }

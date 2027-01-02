@@ -69,6 +69,41 @@ class DayViewModelTest {
     }
 
     @Test
+    fun `a day of this session is there at once and then renewed`() = runTest {
+        day("b", today)
+        show()
+        val first = watch()
+        first.cancel()
+        model.close()
+        backend.dayCalls.clear()
+
+        show()
+
+        assertEquals(DayStatus.SHOWN, model.status)
+        assertEquals(3, model.day!!.segments.size)
+        watch()
+        assertEquals(listOf("b/2026-12-27"), backend.dayCalls)
+    }
+
+    @Test
+    fun `a day that is no longer shared is not kept`() = runTest {
+        day("b", today)
+        show()
+        val first = watch()
+        first.cancel()
+        model.close()
+        backend.dayFailure = ApiException(403, "forbidden")
+        show()
+        val second = watch()
+        second.cancel()
+        model.close()
+
+        show()
+
+        assertNull(model.day)
+    }
+
+    @Test
     fun `it opens with today and loads it`() = runTest {
         day("b", today)
         show()

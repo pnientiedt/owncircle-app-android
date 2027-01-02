@@ -5,7 +5,10 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import de.pnientiedt.owncircle.AppGraph
+import de.pnientiedt.owncircle.account.SignInRequired
 import de.pnientiedt.owncircle.account.SignInResult
+import de.pnientiedt.owncircle.api.MapStyles
+import org.junit.Assert.assertThrows
 import de.pnientiedt.owncircle.account.authStateOf
 import de.pnientiedt.owncircle.account.idTokenOf
 import de.pnientiedt.owncircle.tracking.Places
@@ -46,6 +49,16 @@ class AccountSwitchWiringTest {
         StateStore(app).save(TrackingState(sharing = true, places = listOf(Places.home())))
         graph.diagnosis.start()
         graph.diagnosis.serviceStarted()
+    }
+
+    @Test
+    fun `an expired sign in removes what the screens kept`() {
+        graph.liveCache.saveStyles(MapStyles("https://tiles.example/light", "https://tiles.example/dark"))
+        graph.session.signOut()
+
+        assertThrows(SignInRequired::class.java) { runBlocking { graph.session.idToken() } }
+
+        assertNull(graph.liveCache.styles())
     }
 
     private fun assertNothingOfAnnaIsLeft() {

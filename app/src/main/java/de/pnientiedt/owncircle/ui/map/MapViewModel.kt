@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.ZoneId
 
 private const val TODAY_MILLIS = 5 * 60_000L
@@ -41,24 +42,38 @@ class MapViewModel(
     /** The circle on the map. */
     val selected: StateFlow<String?> = _selected
 
-    /** null until the backend has said. */
-    var circles by mutableStateOf<List<CircleRef>?>(null)
+    /** What was kept of the last visit; it is there before the server has answered. */
+    private val kept = live.cache
+
+    /** null until known, from the last visit or from the backend. */
+    var circles by mutableStateOf(kept.circleRefs())
         private set
-    var circle by mutableStateOf<Circle?>(null)
+    var circle by mutableStateOf(_selected.value?.let(kept::circle))
         private set
-    var styles by mutableStateOf<MapStyles?>(null)
+    var styles by mutableStateOf(kept.styles())
         private set
 
     /** The settings of the server were asked for, whether it answered or not. */
     var stylesAsked by mutableStateOf(false)
         private set
+    private var stylesHeard = false
+
+    /** The backend has said who one is and which circles there are. */
+    private var heard = false
+
+    /** The circle whose details the backend has given last. */
+    private var detailsOf: String? = null
 
     /** The person tapped on the map, whose card is shown. */
     var picked by mutableStateOf<String?>(null)
 
-    /** The segments of today by person. */
-    var today by mutableStateOf(emptyMap<String, List<Segment>>())
-        private set
+    private data class Stripes(val circleId: String, val date: String, val members: Map<String, List<Segment>>)
+
+    private var stripes by mutableStateOf(_selected.value?.let(::keptStripes))
+
+    /** The segments of today by person; those of yesterday are none. */
+    val today: Map<String, List<Segment>>
+        get() = stripes?.takeIf { it.date == date() }?.members.orEmpty()
     /** Where each person was seen since their last place, by person. */
     var trails by mutableStateOf(emptyMap<String, List<Fix>>())
         private set
@@ -74,7 +89,17 @@ class MapViewModel(
     val ownColor: Int
         get() = circle?.members?.firstOrNull { it.personId == self }?.color ?: preferences.getInt("color", 0)
 
+    init {
+        _selected.value?.let(live::show)
+    }
+
+    private fun date() = Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+
+    private fun keptStripes(id: String) = date().let { date -> kept.today(id, date)?.let { Stripes(id, date, it) } }
+
     private fun show(loaded: Circle) {
+        detailsOf = loaded.id
+        kept.saveCircle(loaded)
         circle = loaded
         loaded.members.firstOrNull { it.personId == self }?.let { preferences.edit { putInt("color", it.color) } }
     }
@@ -82,6 +107,11 @@ class MapViewModel(
     fun select(id: String) {
         picked = null
         preferences.edit { putString("circle", id) }
+        if (id != _selected.value) {
+            kept.circle(id)?.let { circle = it }
+            stripes = keptStripes(id)
+            live.show(id)
+        }
         _selected.value = id
     }
 
@@ -94,7 +124,7 @@ class MapViewModel(
             coroutineScope {
                 // Without the circles there may be nothing to show at all.
                 launch {
-                    while (circles == null) {
+                    while (!heard) {
                         delay(RETRY_MILLIS)
                         load()
                     }
@@ -111,7 +141,7 @@ class MapViewModel(
                         return@collectLatest
                     }
                     live.start(id)
-                    if (circle?.id != id) details(id)
+                    if (detailsOf != id) details(id)
                     while (true) {
                         loadToday(id)
                         delay(TODAY_MILLIS - (now() - todayAt).coerceIn(0, TODAY_MILLIS - 1))
@@ -128,10 +158,11 @@ class MapViewModel(
         val others = circles?.filter { it.id != id }
         circles = others
         live.forget(id)
+        others?.let(kept::saveCircleRefs)
         if (_selected.value != id) return
         circle = null
         picked = null
-        today = emptyMap()
+        stripes = null
         trails = emptyMap()
         todayOf = null
         val next = others?.firstOrNull()?.id
@@ -153,8 +184,12 @@ class MapViewModel(
     }
 
     private suspend fun load() {
-        if (styles == null) {
-            styles = quietly { config().mapStyles }
+        if (!stylesHeard) {
+            quietly { config().mapStyles }?.let {
+                stylesHeard = true
+                styles = it
+                kept.saveStyles(it)
+            }
             stylesAsked = true
         }
         attempt {
@@ -165,6 +200,8 @@ class MapViewModel(
             // Also circles looked at before a restart, of which only the kept state knows.
             val known = circles.orEmpty().map { it.id } + listOfNotNull(_selected.value) + live.kept()
             circles = mine
+            heard = true
+            kept.saveCircleRefs(mine)
             (known - mine.map { it.id }.toSet()).distinct().forEach(::left)
             val id = _selected.value ?: mine.firstOrNull()?.id ?: return@attempt
             if (id != _selected.value) select(id)
@@ -181,17 +218,21 @@ class MapViewModel(
         val new = members.map { it.personId } - shown.members.map { it.personId }.toSet() - askedFor
         if (new.isEmpty()) return
         askedFor += new
-        circle = quietly { backend.circle(shown.id) } ?: return
+        show(quietly { backend.circle(shown.id) } ?: return)
     }
 
     private suspend fun loadToday(id: String) {
         if (id == todayOf && now() - todayAt in 0 until TODAY_MILLIS) return
-        if (id != todayOf) today = emptyMap()
+        if (id != todayOf && stripes?.circleId != id) stripes = keptStripes(id)
+        val date = date()
         val loaded = quietly { backend.today(id, ZoneId.systemDefault().id) }
         // Also after a failure: never more often than every five minutes.
         todayOf = id
         todayAt = now()
-        if (loaded != null) today = loaded.members.associate { it.personId to it.segments }
+        if (loaded == null) return
+        val members = loaded.members.associate { it.personId to it.segments }
+        stripes = Stripes(id, date, members)
+        kept.saveToday(id, date, members)
     }
 
     /** For what the map can do without. */
